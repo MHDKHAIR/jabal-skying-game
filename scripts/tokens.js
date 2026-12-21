@@ -18,6 +18,9 @@ const phases = {
   "2 · Visuals and audio": [
     "src/view.js",
     "src/skier.js",
+    "src/motion.js",
+    "src/kit.js",
+    "src/tailor.js",
     "src/effects.js",
     "src/audio.js",
   ],
@@ -26,6 +29,7 @@ const phases = {
   "5 · Testing and tools": [
     "tests/simulation.test.js",
     "tests/freestyle.test.js",
+    "tests/motion.test.js",
     "scripts/offline.js",
     "scripts/tokens.js",
   ],

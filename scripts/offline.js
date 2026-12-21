@@ -12,22 +12,7 @@ function data(name, mime = "image/png") {
 }
 const images = { alps: data("alps.png"), fir: data("fir.png") };
 const result = await build({
-  plugins: [
-    {
-      name: "offline-images",
-      enforce: "pre",
-      transform(code, id) {
-        if (!id.endsWith("/src/view.js")) return;
-        const changed = code.replace(
-          'loader.loadAsync("/" + file + ".png")',
-          () => "loader.loadAsync((" + JSON.stringify(images) + ")[file])",
-        );
-        if (changed === code)
-          throw new Error("Offline texture substitution failed");
-        return changed;
-      },
-    },
-  ],
+  define: { "import.meta.env.JABAL_TEXTURES": JSON.stringify(images) },
   build: {
     write: false,
     assetsInlineLimit: 150000,

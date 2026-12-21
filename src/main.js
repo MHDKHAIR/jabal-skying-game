@@ -25,6 +25,7 @@ let view,
   last = 0,
   acc = 0,
   noticeTimer;
+const locker = { angle: 0.48, pose: "stand", zoom: false };
 function notify(message) {
   clearTimeout(noticeTimer);
   $("#toast").textContent = message;
@@ -151,23 +152,61 @@ async function graphics() {
   }
 }
 async function character() {
-  if (!(await graphics())) return;
+  if (!(await graphics()) || mode !== "menu" || panel) return;
   candidate = profile.skier;
+  Object.assign(locker, { angle: 0.48, pose: "stand", zoom: false });
   dialog(
     "Character",
-    `<div class="model">${circle("prev", "ChevronLeft", "Previous character")}<div class="stage"></div>${circle("next", "ChevronRight", "Next character")}</div>
-  <div class="name"></div>${button("select", "Check", "Select skier", "primary")}`,
+    `<div class="locker">
+    <div class="model">
+      <div class="scenery"><img alt="" /></div>
+      <div class="stage"></div>
+      <span class="rotate">${icon("Rotate3D")} Drag to rotate</span>
+      ${circle("zoom", "ZoomIn", "Inspect gear")}
+      ${circle("prev", "ChevronLeft", "Previous character")}
+      ${circle("next", "ChevronRight", "Next character")}
+    </div>
+    <div class="equipment">
+      <div class="lineup" role="group" aria-label="Skier">
+      ${game.skiers.map((s, i) => `<button data-action="rider" data-index="${i}"><span class="swatch" style="--coat:${s.coat};--yoke:${s.yoke};--pants:${s.pants}"></span><span>${s.name}<small>${s.kit}</small></span>${icon("Check")}</button>`).join("")}
+      </div>
+      <div class="stances" role="group" aria-label="Preview pose">
+        ${["stand", "carve", "tuck"].map((pose, i) => `<button data-action="pose" data-pose="${pose}" aria-pressed="${i === 0}">${["Stand", "Carve", "Tuck"][i]}</button>`).join("")}
+      </div>
+      ${button("select", "Check", "Select skier", "primary")}
+    </div>
+  </div>`,
     "skier",
   );
+  $(".scenery img").src = view.panoramaUrl;
   $(".stage").append(canvas);
   canvas.hidden = false;
   choose(0);
 }
 function choose(n) {
   candidate = (candidate + n + game.skiers.length) % game.skiers.length;
-  $(".name").textContent =
-    game.skiers[candidate].name + "   /   " + two(candidate + 1);
+  document
+    .querySelectorAll(".lineup button")
+    .forEach((btn, i) => btn.setAttribute("aria-pressed", i === candidate));
 }
+let drag = null;
+canvas.addEventListener("pointerdown", (e) => {
+  if (panel !== "skier") return;
+  canvas.setPointerCapture(e.pointerId);
+  drag = { id: e.pointerId, x: e.clientX, angle: locker.angle };
+});
+canvas.addEventListener("pointermove", (e) => {
+  if (drag?.id === e.pointerId)
+    locker.angle = drag.angle + (e.clientX - drag.x) * 0.012;
+});
+canvas.addEventListener("lostpointercapture", () => {
+  drag = null;
+});
+modal.addEventListener("keydown", (e) => {
+  if (panel !== "skier" || !["ArrowLeft", "ArrowRight"].includes(e.key)) return;
+  e.preventDefault();
+  locker.angle += e.key === "ArrowLeft" ? -0.18 : 0.18;
+});
 function pause() {
   if (mode !== "run") return;
   mode = "pause";
@@ -266,7 +305,7 @@ async function start(park = false) {
   if (document.hidden) pause();
 }
 function renderRun(dt) {
-  view.draw(run, profile.snow, dt, !!keys.brake);
+  view.draw(run, profile.snow, dt, keys);
   wind(
     profile.sound,
     run.speed,
@@ -347,7 +386,7 @@ function renderRun(dt) {
 function frame(t) {
   const dt = Math.max(0, Math.min(0.15, (t - last) / 1000));
   last = t;
-  if (panel === "skier") view.preview(candidate, t / 1000);
+  if (panel === "skier") view.preview(candidate, t / 1000, locker);
   if (mode === "run") {
     acc += dt;
     const passed = run.passed,
@@ -418,6 +457,26 @@ document.addEventListener("click", async (e) => {
       return achievements();
     case "skier":
       return character();
+    case "rider":
+      return choose(
+        Number(e.target.closest("button").dataset.index) - candidate,
+      );
+    case "pose":
+      locker.pose = e.target.closest("button").dataset.pose;
+      document
+        .querySelectorAll(".stances button")
+        .forEach((btn) =>
+          btn.setAttribute("aria-pressed", btn.dataset.pose === locker.pose),
+        );
+      return;
+    case "zoom": {
+      locker.zoom = !locker.zoom;
+      const btn = e.target.closest("button");
+      btn.title = locker.zoom ? "Show full skier" : "Inspect gear";
+      btn.setAttribute("aria-label", btn.title);
+      btn.innerHTML = icon(locker.zoom ? "ZoomOut" : "ZoomIn");
+      return;
+    }
     case "next":
       return choose(1);
     case "prev":

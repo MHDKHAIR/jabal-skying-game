@@ -17,7 +17,9 @@ Run `npm run offline` to package a single `JABAL.html` with textures, fonts and 
 
 ## Play
 
-Choose a character, select Clear or Snowy and press **Start skiing**. Gravity starts the descent. Snowy conditions reduce visibility and increase drag. Change weather mid-run from Pause and resume to see the transition.
+Open **Character** to try Luca, Nora, Felix or Mia. Drag or use the left and right arrow keys to rotate the preview. Use the magnifier for a closer look. Switch between **Stand**, **Carve** and **Tuck** to see how each skier moves. Press **Select skier** to save. All four share the same handling.
+
+Select Clear or Snowy and press **Start skiing**. Gravity starts the descent. Snowy conditions reduce visibility and increase drag. Change weather mid-run from Pause and resume to see the transition.
 
 For a first trick, choose **Freestyle park**. Stay straight and press **F** or tap **Backflip** before the first ramp. The skier launches automatically off the blue arrows. Ride the 12 ramps for points, or jump anywhere on either course.
 
@@ -52,9 +54,10 @@ The browser stores the selected skier, sound, weather, downhill time, best trick
 
 ## Scope and implementation
 
-Version 0.2 has two bounded courses with about 700 metres of vertical drop. Additional mountains, lifts, villages, multiplayer and full-body motion capture remain future work.
+Version 0.3 has two bounded courses with about 700 metres of vertical drop. Additional mountains, lifts, villages, multiplayer and full-body motion capture remain future work.
 
 - Vanilla JavaScript and Three.js render the scene. The scene loads on demand after opening the character picker or starting a run.
+- The custom articulated skier uses two-bone inverse kinematics to position knees and elbows. Pole strokes, edging, braking, grab reach and landing compression respond to the simulation. The character viewer runs the same pose solver. Each outfit combines shaped fabric panels, a curved reflective visor, ski boots and bindings into 18 meshes. The visor shader approximates a mountain reflection.
 - A fixed-step simulation advances the skier at 90 Hz. The custom contact model samples both skis and weights them during turns. Airborne motion follows gravity in world space with horizontal drag. Rotations use assisted timing with a tuck modifier. Rigged ragdolls and independently simulated ski bodies remain future work. Terrain and tree positions are deterministic.
 - The menu art, distant panorama and fir cutout are generated assets. The skier, terrain, markings, particles and wind audio are procedural. Fonts come from Fontsource and icons from Lucide.
-- Run `npm test` for physics and progression checks. Run `npm run tokens -- --files` to reproduce the [phase counts](TOKENS.md).
+- Run `npm test` for rig, physics and progression checks. Run `npm run tokens -- --files` to reproduce the [phase counts](TOKENS.md).

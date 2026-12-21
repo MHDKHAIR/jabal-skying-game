@@ -1,6 +1,7 @@
 import * as T from "three";
 import { createSkier, skiers } from "./skier.js";
 export { skiers };
+import { previewPose } from "./motion.js";
 import { landscape } from "./landscape.js";
 import { effects } from "./effects.js";
 import { surface, clamp } from "./mountain.js";
@@ -79,10 +80,28 @@ export function createView(canvas) {
   const camera = new T.PerspectiveCamera(58, 1, 0.08, 470);
   const locker = new T.Scene();
   const portrait = new T.PerspectiveCamera(30, 1, 0.1, 10);
-  portrait.position.set(0, 1.33, 4.35);
-  portrait.lookAt(0, 0.8, 0);
-  lights(locker);
-  const riders = skiers.map(createSkier);
+  const fill = lights(locker);
+  fill.sun.position.set(-4, 6, 5);
+  fill.sun.intensity = 2.84;
+  const rim = new T.DirectionalLight(0xbde5ff, 3.8);
+  rim.position.set(1, 2, -4);
+  locker.add(rim);
+  const riders = [];
+  const shadow = new T.Mesh(
+    new T.PlaneGeometry(3, 2.4),
+    new T.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      vertexShader: `varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+      fragmentShader: `varying vec2 v;void main(){vec2 p=v-.5;gl_FragColor=vec4(.02,.07,.16,.51*exp(-dot(p,p)*22.));}`,
+    }),
+  );
+  shadow.rotation.x = -Math.PI * 0.5;
+  locker.add(shadow);
+  const textures = import.meta.env.JABAL_TEXTURES ?? {
+    alps: "/alps.png",
+    fir: "/fir.png",
+  };
   const loader = new T.TextureLoader();
   let setup, terrain, sky, fx, light, weather, player, pine, cameraHeight;
   const courses = new Map();
@@ -91,7 +110,7 @@ export function createView(canvas) {
     euler = new T.Euler();
   function prepare() {
     return (setup ??= Promise.all(
-      ["alps", "fir"].map((file) => loader.loadAsync("/" + file + ".png")),
+      ["alps", "fir"].map((file) => loader.loadAsync(textures[file])),
     )
       .then(([map, fir]) => {
         map.colorSpace = fir.colorSpace = T.SRGBColorSpace;
@@ -132,20 +151,44 @@ export function createView(canvas) {
   }
   function select(index) {
     player?.root.removeFromParent();
-    player = riders[index];
+    player = riders[index] ??= createSkier(skiers[index]);
     player.root.position.set(0, 0, 0);
     player.root.rotation.set(0, 0, 0);
   }
-  function preview(index, t) {
+  let lastPreview = 0;
+  function preview(index, t, settings) {
+    const changed =
+      player !== riders[index] || !player || player.root.parent !== locker;
+    if (!changed && t - lastPreview < 1 / 40) return;
     if (scale !== maxScale) {
       scale = maxScale;
       renderer.setPixelRatio(scale);
     }
+    if (changed) {
+      select(index);
+      locker.add(player.root);
+    }
+    const dt = changed ? 0 : t - lastPreview;
+    lastPreview = t;
     size(portrait);
-    select(index);
-    locker.add(player.root);
-    player.root.rotation.y = Math.PI + Math.sin(t * 0.92) * 0.88;
-    player.pose(0, 0, 0, t * 2, 0);
+    const { zoom, angle, pose } = settings;
+    const stage = previewPose(pose, t);
+    const c = zoom
+      ? pose === "tuck"
+        ? 1.02
+        : pose === "carve"
+          ? 1.18
+          : 1.38
+      : pose === "tuck"
+        ? 0.71
+        : 0.82;
+    const dist =
+      (zoom ? 2.08 : 4.47) *
+      Math.max(1, (zoom ? 0.64 : 0.89) / portrait.aspect);
+    portrait.position.set(0, c + (zoom ? 0.11 : 0.64), dist);
+    portrait.lookAt(0, c * skiers[index].scale, 0);
+    player.root.rotation.y = Math.PI + angle;
+    player.pose(stage, {}, dt);
     renderer.render(locker, portrait);
   }
   function start(index, snow, park) {
@@ -173,7 +216,8 @@ export function createView(canvas) {
     fx.update = effects(fx);
     weather = Number(snow);
   }
-  function draw(r, snow, dt, brake) {
+  function draw(r, snow, dt, controls) {
+    const brake = !!controls.brake;
     adapt(dt);
     size(camera);
     weather += (Number(snow) - weather) * Math.min(1, dt * 1.65);
@@ -192,37 +236,27 @@ export function createView(canvas) {
     ambient.intensity = 1.64 + 0.96 * weather;
     terrain(d);
     const air = r.air;
-    const airborne = clamp(jump * 2, 0, 1);
-    const crouch = clamp(
-      0.17 +
-        0.75 * tuck +
-        0.68 * r.impact +
-        airborne * (air?.active ? 0.47 : 0.12) +
-        0.26 * Math.abs(lean),
-      0,
-      1,
-    );
+    const motion = player.pose(r, controls, dt);
     const root = player.root;
     root.rotation.set(r.pitch, -turn, r.bank, "YXZ");
     root.position.set(x, y + 0.017 + jump, -d);
     if (air) {
       // Rotate the rigid skier and skis about the hips while keeping the camera upright.
-      pivot.set(0, 0.77, 0).applyQuaternion(root.quaternion);
+      pivot
+        .set(0, 0.77 * player.root.scale.x, 0)
+        .applyQuaternion(root.quaternion);
       root.position.add(pivot);
       spin.setFromEuler(euler.set(air.pitch, air.yaw, air.roll, "YXZ"));
       root.quaternion.multiply(spin);
-      root.position.sub(pivot.set(0, 0.77, 0).applyQuaternion(root.quaternion));
-    } else if (r.stun) {
-      root.rotateZ(1.33);
+      root.position.sub(
+        pivot
+          .set(0, 0.77 * player.root.scale.x, 0)
+          .applyQuaternion(root.quaternion),
+      );
+    } else if (motion.fall) {
+      root.rotateZ(1.33 * motion.fall);
+      root.position.y += 0.14 * motion.fall;
     }
-    player.pose(
-      lean,
-      crouch,
-      airborne,
-      r.time * 5,
-      Number(brake && !air),
-      air?.grab ?? 0,
-    );
     fx.update(r, weather, dt, brake);
     const back = 4.32 + 0.035 * r.speed + Math.min(1.9, jump * 0.29);
     const target = y + back * 0.29 + 1.69 + jump * 0.975 - r.impact * 0.14;
@@ -244,5 +278,5 @@ export function createView(canvas) {
     camera.updateProjectionMatrix();
     renderer.render(scene, camera);
   }
-  return { prepare, preview, start, draw };
+  return { prepare, preview, start, draw, panoramaUrl: textures.alps };
 }

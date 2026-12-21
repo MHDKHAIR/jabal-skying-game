@@ -1,5 +1,8 @@
 import {
   createElement,
+  Rotate3D,
+  ZoomIn,
+  ZoomOut,
   Sun,
   Snowflake,
   Volume2,
@@ -25,6 +28,9 @@ import {
   TriangleAlert,
 } from "lucide";
 const icons = {
+  Rotate3D,
+  ZoomIn,
+  ZoomOut,
   Sun,
   Snowflake,
   Volume2,

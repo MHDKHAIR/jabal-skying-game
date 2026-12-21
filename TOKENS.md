@@ -1,4 +1,17 @@
-# Source token report · v0.2.0
+# Source token report · v0.3.0
+
+| Phase                                    |     v0.2.0 |     v0.3.0 |  Net change |
+| ---------------------------------------- | ---------: | ---------: | ----------: |
+| 1 · Foundation, controls and ski physics |     14,842 |     16,972 |      +2,130 |
+| 2 · Visuals and audio                    |      6,723 |     15,528 |      +8,805 |
+| 3 · Mountain and freestyle terrain       |      3,567 |      3,567 |           0 |
+| 4 · Progression                          |        648 |        648 |           0 |
+| 5 · Tests and build tools                |      3,115 |      4,384 |      +1,269 |
+| **Total**                                | **28,895** | **41,099** | **+12,204** |
+
+This release added a rotatable character preview, new outfits and equipment, a two-bone pose solver and animation tests. Net changes measure the size of the source tree. Billed usage and conversation token counts were unavailable.
+
+## Freestyle update · v0.2.0
 
 | Phase                                    |     v0.1.0 |     v0.2.0 | Net change |
 | ---------------------------------------- | ---------: | ---------: | ---------: |
@@ -9,7 +22,7 @@
 | 5 · Tests and build tools                |      1,325 |      3,115 |     +1,790 |
 | **Total**                                | **19,401** | **28,895** | **+9,494** |
 
-This comparison covers the current source files, including the new freestyle simulation, tests and offline packager. It excludes the bundled HTML. Net changes measure the size of the source tree. No API billing or agent session usage records were available.
+This version introduced the freestyle simulation, tests and offline packager.
 
 ## Initial snapshot · v0.1.0
 
