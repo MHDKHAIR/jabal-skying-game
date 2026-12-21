@@ -1,5 +1,9 @@
 import {
   createElement,
+  Map,
+  Footprints,
+  CableCar,
+  Backpack,
   Rotate3D,
   ZoomIn,
   ZoomOut,
@@ -28,6 +32,10 @@ import {
   TriangleAlert,
 } from "lucide";
 const icons = {
+  Map,
+  Footprints,
+  CableCar,
+  Backpack,
   Rotate3D,
   ZoomIn,
   ZoomOut,

@@ -1,0 +1,189 @@
+import {
+  clamp,
+  finish,
+  limit,
+  line,
+  powderDepth,
+  surface,
+  trees,
+  gates,
+  lips,
+} from "./mountain.js";
+
+export const routes = [
+  { lane: -2, name: "Glacier", color: "#855ded" },
+  { lane: -1, name: "Larch Forest", color: "#16867d" },
+  { lane: 0, name: "Slalom", color: "#e33f25" },
+  { lane: 1, name: "Sun Bowl", color: "#1971ce" },
+  { lane: 2, name: "Eagle Ridge", color: "#9d4c86" },
+];
+export const stations = ["Summit", "Alpine Village", "Valley"].map(
+  (name, i) => ({ name, x: 36, d: 18 + i * 1176 }),
+);
+export const destinations = [
+  ...stations.map(({ name, x, d }) => ({ name, x: x - 2, d: d - 10 })),
+  ...routes.map(({ name, lane }) => ({ name, x: line(0, lane), d: 0 })),
+];
+export const chalets = stations.flatMap(({ x, d }, i) =>
+  [
+    [-12, 7],
+    [12, 7],
+    [13, 22],
+    [-13, 23],
+    ...(i
+      ? [
+          [24, 18],
+          [25, 3],
+          [-13, -11],
+        ]
+      : []),
+  ].map(([a, b]) => ({ x: x + a, d: d + b })),
+);
+export const towers = Array.from({ length: 25 }, (_, i) => 18 + i * 98);
+export function cable(d) {
+  const i = clamp(Math.floor((d - 18) / 98), 0, 23);
+  const t = (d - towers[i]) / 98;
+  const top = (j) => surface(36, towers[j], false) + (j % 12 === 0 ? 7.25 : 16);
+  return top(i) * (1 - t) + top(i + 1) * t - 4 * t * (1 - t) * 1.25;
+}
+export function nearby(r) {
+  if (r.park || r.air || r.stun || r.ride) return -1;
+  return stations.findIndex((s) => Math.hypot(s.x - r.x, s.d - r.d) <= 16);
+}
+export function setTravel(r, travel) {
+  if (
+    !["ski", "tour", "boots"].includes(travel) ||
+    r.ride ||
+    r.done ||
+    r.air ||
+    r.stun
+  )
+    return false;
+  if (r.travel === travel) return true;
+  r.travel = travel;
+  Object.assign(r, {
+    speed: 0,
+    walkSpeed: 0,
+    lean: 0,
+    tuck: 0,
+    load: 0,
+    impact: 0,
+    pending: null,
+    landing: null,
+    sink: 0,
+    gait: 0,
+    stride: 0,
+  });
+  if (travel === "ski")
+    r.turn = clamp(Math.atan2(Math.sin(r.turn), Math.cos(r.turn)), -1, 1);
+  r.resets++;
+  return true;
+}
+
+export function travelTo(r, index) {
+  const point = destinations[index];
+  if (!point || r.park || r.air || r.stun || r.ride) return false;
+  r.explore = true;
+  setTravel(r, "boots");
+  Object.assign(r, {
+    x: point.x,
+    d: point.d,
+    turn: 0,
+    treeIndex: 0,
+    walkSpeed: 0,
+    speed: 0,
+    gait: 0,
+    stride: 0,
+    depth: 0,
+    sink: 0,
+    pitch: 0,
+    bank: 0,
+    landing: null,
+  });
+  r.resets++;
+  return true;
+}
+
+export function board(r, to) {
+  const from = nearby(r);
+  if (from < 0 || !stations[to] || Math.abs(from - to) !== 1) return false;
+  setTravel(r, "boots");
+  r.explore = true;
+  r.ride = { from, to, elapsed: 0 };
+  r.speed = r.walkSpeed = 0;
+  r.x = 36;
+  r.d = stations[from].d;
+  r.resets++;
+  return true;
+}
+export function advanceLift(r, dt) {
+  const ride = r.ride;
+  ride.elapsed += dt;
+  const t = Math.min(1, ride.elapsed / 30);
+  r.d =
+    stations[ride.from].d + (stations[ride.to].d - stations[ride.from].d) * t;
+  if (t >= 1) {
+    r.ride = null;
+    travelTo(r, ride.to);
+    r.rides++;
+  }
+}
+export function blocked(x, d, park) {
+  if (
+    !park &&
+    chalets.some((h) => Math.abs(x - h.x) < 4.4 && Math.abs(d - h.d) < 4.1)
+  )
+    return true;
+  if (!park && Math.abs(x - 36) < 1 && towers.some((t) => Math.abs(d - t) < 1))
+    return true;
+  return false;
+}
+function walkable(r, x, d) {
+  if (blocked(x, d, r.park)) return false;
+  for (let i = r.treeIndex; i < trees.length && trees[i].d < d + 1; i++) {
+    const t = trees[i];
+    if (r.park && Math.abs(t.x) < 18) continue;
+    if ((x - t.x) ** 2 + (d - t.d) ** 2 < 0.8) return false;
+  }
+  return true;
+}
+
+export function walk(r, k, snow, dt) {
+  const tour = r.travel === "tour";
+  const steer = Number(!!k.right) - Number(!!k.left);
+  r.turn += steer * dt * (tour ? 1.87 : 2.35);
+  r.turn = Math.atan2(Math.sin(r.turn), Math.cos(r.turn));
+  const forward = Number(!!k.push) - Number(!!k.brake);
+  const dx = Math.sin(r.turn),
+    dd = Math.cos(r.turn);
+  r.depth = powderDepth(r.x, r.d, r.park, snow);
+  r.sink = Math.min(0.058, r.depth * 0.16);
+  const ground = (x, d) => surface(x, d, r.park);
+  const y = ground(r.x, r.d);
+  const slope = ground(r.x + dx, r.d + dd) - y;
+  r.pitch = Math.atan(slope);
+  r.bank = Math.atan(ground(r.x + dd, r.d - dx) - y);
+  const pace =
+    (tour ? 2.45 : 1.75) * (k.tuck ? 1.53 : 1) * (forward < 0 ? 0.65 : 1);
+  const target =
+    (forward * pace * (1 - r.depth * 0.61)) /
+    (1 + Math.max(0, forward * slope));
+  r.walkSpeed += (target - r.walkSpeed) * (1 - Math.exp(-13 * dt));
+  if (Math.abs(r.walkSpeed) < 0.008) r.walkSpeed = 0;
+  const x = clamp(r.x + dx * r.walkSpeed * dt, -limit, limit),
+    d = clamp(r.d + dd * r.walkSpeed * dt, 0, finish);
+  while (r.treeIndex > 0 && trees[r.treeIndex - 1].d > d - 2) r.treeIndex--;
+  while (trees[r.treeIndex]?.d < d - 2) r.treeIndex++;
+  const ox = r.x,
+    od = r.d;
+  if (walkable(r, x, r.d)) r.x = x;
+  if (walkable(r, r.x, d)) r.d = d;
+  const dist = Math.hypot(r.x - ox, r.d - od);
+  r.speed = dist / dt;
+  r.walked += dist;
+  r.stride += (dist * Math.sign(r.walkSpeed) * Math.PI) / (tour ? 0.79 : 0.65);
+  r.gait += (Math.min(1, r.speed * 1.1) - r.gait) * (1 - Math.exp(-dt * 12));
+  // Passing a gate or lip on foot cannot earn a point or block the next one.
+  while (gates[r.gateIndex]?.d <= r.d) r.gateIndex++;
+  while (lips[r.lipIndex] <= r.d) r.lipIndex++;
+}

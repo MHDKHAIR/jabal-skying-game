@@ -376,6 +376,16 @@ export function ski(parent, style, s) {
       box(black, [0, 0.086, 0.146], [0.105, 0.106, 0.08], 0.018);
       box(accent, [0, 0.135, 0.152], [0.081, 0.018, 0.047]);
       box(steel, [0, 0.078, -0.207], [0.117, 0.064, 0.08], 0.01);
+    },
+    "rubber",
+  );
+}
+export function boot(parent, style, s) {
+  const { accent, panels } = style;
+  return part(
+    parent,
+    "Ski boot",
+    ({ box, loft }) => {
       box(black, [0, 0.078, -0.046], [0.125, 0.045, 0.322], 0.013);
       box(panels, [0, 0.14, -0.054], [0.127, 0.106, 0.279], 0.039);
       loft(black, [

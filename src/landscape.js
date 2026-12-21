@@ -1,5 +1,14 @@
 import * as T from "three";
-import { finish, line, surface, lips, trees, gates } from "./mountain.js";
+import { village } from "./village.js";
+import {
+  finish,
+  lanes,
+  line,
+  surface,
+  lips,
+  trees,
+  gates,
+} from "./mountain.js";
 
 import { snowSurface } from "./snow.js";
 // Sample the exact two triangles rendered in a cell, including the denser
@@ -31,6 +40,7 @@ export function meshHeight({ xs, ds, position }, x, d) {
 }
 
 export function landscape(scene, fir, park) {
+  const town = park ? null : village(scene);
   const height = (x, d) => surface(x, d, park);
   const ground = snowSurface(park, fir);
   const rider = { value: new T.Vector3() };
@@ -162,7 +172,7 @@ export function landscape(scene, fir, park) {
       }
     for (let d = start + 16; d < start + 128; d += 32) {
       for (const s of [-1, 1]) {
-        for (const lane of park ? [0] : [-1, 0, 1]) {
+        for (const lane of park ? [0] : lanes) {
           const x = park ? s * 13 : line(d, lane) + s * 10;
           post(x, d, 0.61, 0.09, 1.52, 0.09, 0x19578e);
           post(x, d, 1.31, 0.14, 0.212, 0.14, 0xffffff);
@@ -188,11 +198,13 @@ export function landscape(scene, fir, park) {
     });
     chunk.add(poles);
   }
-  function draw(d, weather, x, y) {
+  function draw(d, weather, x, y, r) {
+    town?.(r);
     rider.value.set(x, y + 0.83, -d);
     ground.userData.storm.value = weather;
     for (const { start, chunk } of chunks)
-      chunk.visible = start + 128 > d - 12 && start < d + 340;
+      chunk.visible =
+        start + 128 > d - (r.travel === "ski" ? 12 : 340) && start < d + 340;
   }
 
   draw.height = (x, d) => meshHeight(chunks[Math.floor((d + 64) / 128)], x, d);

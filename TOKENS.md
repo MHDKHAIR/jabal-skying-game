@@ -1,4 +1,17 @@
-# Source token report · v0.4.0
+# Source token report · v0.5.0
+
+| Phase                                    |     v0.4.0 |     v0.5.0 |  Net change |
+| ---------------------------------------- | ---------: | ---------: | ----------: |
+| 1 · Foundation, controls and ski physics |     17,406 |     21,918 |      +4,512 |
+| 2 · Visuals and audio                    |     16,768 |     19,011 |      +2,243 |
+| 3 · Mountain and freestyle terrain       |      6,032 |     10,925 |      +4,893 |
+| 4 · Progression                          |        688 |        754 |         +66 |
+| 5 · Tests and build tools                |      5,733 |      7,590 |      +1,857 |
+| **Total**                                | **46,627** | **60,198** | **+13,571** |
+
+This release added walking on skis and in boots, a horizontal ski carrier, bootprints, two runs, gondolas, villages, the interactive map and two achievements. Phase 1 includes the map controls. Phase 3 includes resort travel and walking logic. Counts measure source size. Billed usage and conversation token counts were unavailable.
+
+## Snow and forests · v0.4.0
 
 | Phase                                    |     v0.3.0 |     v0.4.0 | Net change |
 | ---------------------------------------- | ---------: | ---------: | ---------: |

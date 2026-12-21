@@ -1,6 +1,6 @@
 import * as T from "three";
 import { surface } from "./mountain.js";
-import { tracks } from "./tracks.js";
+import { tracks, bootprints } from "./tracks.js";
 
 function particles(scene, n, size) {
   const geometry = new T.BufferGeometry();
@@ -39,9 +39,11 @@ export function effects(scene, height, scale) {
   ]);
   const dust = [];
   const trace = tracks(scene, height);
+  const prints = bootprints(scene, height);
   let emitted = 0;
   return (run, weather, dt, brake) => {
-    trace(run, brake, scale);
+    trace(run, run.travel === "tour" ? 0 : brake, scale);
+    prints(run, scale);
     const { x, d, time, turn, lean } = run;
     const y = surface(x, d, run.park);
     snow.cloud.visible = weather > 0.01;
@@ -58,7 +60,7 @@ export function effects(scene, height, scale) {
       );
       snow.pos.needsUpdate = true;
     }
-    if (!run.air && run.speed > 1 && dt > 0) {
+    if (run.travel === "ski" && !run.air && run.speed > 1 && dt > 0) {
       // Throw powder outwards from the tails. A loaded outer edge, braking
       // or a landing generates a wider, taller fan.
       const loose = run.depth + 0.05 * weather;

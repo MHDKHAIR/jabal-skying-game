@@ -43,6 +43,13 @@ export const goals = [
     250,
     (r) => r.offPiste >= 150,
   ],
+  ["First hike", "Walk 40 m in boots or on skis", 125, (r) => r.walked >= 40],
+  [
+    "Above the pines",
+    "Ride a gondola between stations",
+    175,
+    (r) => r.rides > 0,
+  ],
 ];
 export const xp = (profile) =>
   goals.reduce(

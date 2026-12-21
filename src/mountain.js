@@ -18,7 +18,12 @@ export function height(x, d) {
     Math.max(0, Math.abs(x) - 170) ** 2 * 0.004
   );
 }
+export const lanes = [-2, -1, 0, 1, 2];
 export function line(d, lane = 0) {
+  if (Math.abs(lane) === 2)
+    return (
+      Math.sign(lane) * (154 + 9 * Math.sin(d / 73) + 5 * Math.sin(d / 39))
+    );
   return (
     12 * Math.sin(d / 68) -
     7 * Math.sin(d / 39) +
@@ -30,7 +35,10 @@ export function trailOffset(x, d, park) {
   if (park) return x;
   const centre = line(d);
   const span = 88 + 11 * Math.cos(d / 50);
-  return x - centre - clamp(Math.round((x - centre) / span), -1, 1) * span;
+  const offset =
+    x - centre - clamp(Math.round((x - centre) / span), -1, 1) * span;
+  const outer = x - line(d, x < 0 ? -2 : 2);
+  return Math.abs(offset) < Math.abs(outer) ? offset : outer;
 }
 
 // Loose snow depth in metres. The piste boundary feathers into wind drifts.
@@ -92,6 +100,18 @@ for (const [x, d, h] of [
 
 // Jitter within each row changes the order. The collision loop stops at the
 // first tree beyond the skier, so the complete list must be sorted.
+// Keep new pistes and village squares clear of obstacles.
+for (let i = trees.length - 1; i >= 0; i--) {
+  const { x, d } = trees[i];
+  if (
+    Math.abs(trailOffset(x, d, false)) < 12.5 ||
+    (x > 16 &&
+      x < 69 &&
+      Math.abs(d - 18 - 1176 * Math.round((d - 18) / 1176)) < 33) ||
+    Math.abs(x - 36) < 6
+  )
+    trees.splice(i, 1);
+}
 trees.sort((a, b) => a.d - b.d);
 
 // A straight park line with space on either side to bypass the jumps.

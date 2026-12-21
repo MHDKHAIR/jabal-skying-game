@@ -3,6 +3,7 @@ import { createSkier, skiers } from "./skier.js";
 export { skiers };
 import { previewPose } from "./motion.js";
 import { landscape } from "./landscape.js";
+import { cable, chalets } from "./resort.js";
 import { effects } from "./effects.js";
 import { surface, clamp } from "./mountain.js";
 
@@ -154,6 +155,7 @@ export function createView(canvas) {
     player = riders[index] ??= createSkier(skiers[index]);
     player.root.position.set(0, 0, 0);
     player.root.rotation.set(0, 0, 0);
+    player.root.visible = true;
   }
   let lastPreview = 0;
   function preview(index, t, settings) {
@@ -184,7 +186,10 @@ export function createView(canvas) {
         : 0.82;
     const dist =
       (zoom ? 2.08 : 4.47) *
-      Math.max(1, (zoom ? 0.64 : 0.89) / portrait.aspect);
+      Math.max(
+        1,
+        (zoom ? 0.64 : pose === "boots" ? 1.04 : 0.89) / portrait.aspect,
+      );
     portrait.position.set(0, c + (zoom ? 0.11 : 0.64), dist);
     portrait.lookAt(0, c * skiers[index].scale, 0);
     player.root.rotation.y = Math.PI + angle;
@@ -225,7 +230,8 @@ export function createView(canvas) {
     const { sun, ambient } = light;
     sky.storm.value = weather;
     sky.wide.value = camera.aspect;
-    sky.look.value = turn * 0.091;
+    const walking = r.travel !== "ski";
+    sky.look.value = walking ? 0.14 * Math.sin(turn) : turn * 0.091;
     scene.fog.near = 94 - 90 * weather;
     scene.fog.far = 350 - 264 * weather;
     scene.fog.color.set(0xbdd6ef).lerp(new T.Color(0xd0dbe7), weather);
@@ -233,11 +239,17 @@ export function createView(canvas) {
     sun.target.position.set(x, y, -d);
     sun.intensity = 2.54 - weather * 2.24;
     ambient.intensity = 1.52 + 1.29 * weather;
-    terrain(d, weather, x, y + jump);
+    terrain(d, weather, x, y + jump, r);
     const air = r.air;
     const motion = player.pose(r, controls, dt);
     const root = player.root;
-    root.rotation.set(r.pitch, -turn, r.bank, "YXZ");
+    root.visible = !r.ride;
+    root.rotation.set(
+      walking ? 0 : r.pitch,
+      -turn,
+      walking ? 0 : r.bank,
+      "YXZ",
+    );
     root.position.set(x, y + 0.017 + jump - r.sink, -d);
     if (air) {
       // Rotate the rigid skier and skis about the hips while keeping the camera upright.
@@ -273,7 +285,36 @@ export function createView(canvas) {
       -lean * 0.038,
       "YXZ",
     );
+    if (walking) {
+      cameraHeight = null;
+      let back = Math.max(4.05, 2.52 / camera.aspect);
+      const dx = Math.sin(turn),
+        dd = Math.cos(turn);
+      // Keep the follow camera outside cabin walls and above the snow.
+      if (!r.park)
+        for (let b = 0.35; b < back; b += 0.2) {
+          if (
+            chalets.some(
+              (h) =>
+                Math.abs(h.x - x + b * dx) < 4.2 &&
+                Math.abs(h.d - d + b * dd) < 3.8,
+            )
+          )
+            back = Math.max(0.82, b - 0.25);
+        }
+      const cx = x - back * dx,
+        cd = d - back * dd;
+      const eye = Math.max(surface(cx, cd, r.park) + 1.2, y + 2.24);
+      camera.position.set(cx, eye, -cd);
+      camera.lookAt(x, y + 1.01, -d);
+    }
+    if (r.ride) {
+      const carX = r.ride.to < r.ride.from ? 34 : 38;
+      camera.position.set(carX - 5, cable(d) + 0.35, 7 - d);
+      camera.lookAt(carX, cable(d) - 2.4, -d);
+    }
     camera.fov = 56 + r.speed * 0.22 + Math.min(6, jump * 1.25);
+    if (walking) camera.fov = 52;
     camera.updateProjectionMatrix();
     renderer.render(scene, camera);
   }

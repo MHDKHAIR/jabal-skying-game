@@ -69,7 +69,7 @@ export function tracks(scene, height) {
     cursor++;
   }
   return (r, brake, scale = 1) => {
-    if (r.air || r.stun || r.speed < 0.35) {
+    if (r.travel === "boots" || r.ride || r.air || r.stun || r.speed < 0.35) {
       previous = null;
       return;
     }
@@ -105,5 +105,54 @@ export function tracks(scene, height) {
       }
     }
     previous = target;
+  };
+}
+
+// Alternate heel and toe stamps at the planted foot. Tilt the prints to
+// match the local pitch and cross-slope just as the boots do.
+export function bootprints(scene, height) {
+  const limit = 96;
+  const geometry = new T.PlaneGeometry(1, 1);
+  geometry.rotateX(-Math.PI / 2);
+  const material = new T.MeshBasicMaterial({
+    color: 0x547497,
+    opacity: 0.46,
+    transparent: true,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -2,
+  });
+  const marks = new T.InstancedMesh(geometry, material, limit * 2);
+  marks.count = 0;
+  marks.frustumCulled = false;
+  scene.add(marks);
+  const step = new T.Object3D();
+  let last = null,
+    index = 0;
+  return (run, scale) => {
+    if (run.travel !== "boots" || run.ride || run.gait < 0.25) {
+      last = null;
+      return;
+    }
+    const beat = Math.floor(run.stride / Math.PI + 0.5);
+    if (beat !== last && last !== null) {
+      const side = beat % 2 === 0 ? -1 : 1;
+      const { x, d, turn, pitch, bank } = run;
+      step.rotation.set(pitch, -turn, bank, "YXZ");
+      const a = side * scale * 0.113;
+      for (const toe of [0, 1]) {
+        const f = (toe ? 0.12 : -0.064) * scale;
+        const px = x + a * Math.cos(turn) + f * Math.sin(turn);
+        const pd = d - a * Math.sin(turn) + f * Math.cos(turn);
+        step.position.set(px, height(px, pd) + 0.012, -pd);
+        step.scale.set(0.132 * scale, 1, (toe ? 0.19 : 0.106) * scale);
+        step.updateMatrix();
+        marks.setMatrixAt(index++ % (limit * 2), step.matrix);
+      }
+      marks.count = Math.min(index, limit * 2);
+      marks.instanceMatrix.needsUpdate = true;
+    }
+    last = beat;
   };
 }

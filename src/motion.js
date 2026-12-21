@@ -39,6 +39,12 @@ export function previewPose(pose, t) {
   const turn = pose === "carve" ? Math.sin(t * 1.72) * 0.87 : 0;
   return {
     time: t,
+    travel: pose === "boots" ? "boots" : "ski",
+    carry: true,
+    stride: t * 4,
+    gait: 0.8,
+    pitch: 0,
+    bank: 0,
     lean: turn,
     turn,
     tuck: pose === "tuck" ? 1 : 0,
@@ -87,7 +93,73 @@ export function makeMotion() {
   return update;
 }
 
+// Ground travel uses the direction of the slope under each boot. Keep
+// the torso upright, plant the support foot and lift the opposite heel.
+function walkingPose(style, r) {
+  const boots = r.travel === "boots";
+  const cycle = r.stride,
+    gait = r.gait;
+  const swing = Math.sin(cycle) * gait;
+  const step = Math.cos(cycle) * gait;
+  const slope = Math.tan(r.pitch),
+    cross = Math.tan(r.bank);
+  const low = boots ? 0.056 : 0;
+  const hips = vec(
+    0.032 * step,
+    0.985 - low - 0.03 * Math.abs(swing) - 0.058 * Math.abs(slope) * gait,
+    0.016,
+  );
+  const spine = q(
+    -0.074 - 0.098 * gait - 0.12 * Math.max(0, slope),
+    0.135 * swing,
+    -0.045 * step,
+  );
+  const head = q(0.054 + 0.065 * gait, -0.13 * swing, 0.03 * step);
+  const sides = [-1, 1].map((s) => {
+    const lift = unit(s * step);
+    const z = -s * swing * (boots ? 0.245 : 0.34);
+    const x = s * (boots ? 0.111 : 0.155);
+    const foot = vec(
+      x,
+      x * cross - slope * z - low + lift * (boots ? 0.135 : 0.057),
+      z,
+    );
+    const orient = q(r.pitch - (boots ? 0.36 : 0.045) * lift, 0, r.bank);
+    const ankle = vec(0, 0.154, -0.02).applyQuaternion(orient).add(foot);
+    const hip = vec(s * 0.102 * style.build, 0, 0).add(hips);
+    const leg = bend(ankle, hip, vec(0.08 * s, 0, -1), 0.43, 0.452);
+    const shoulder = vec(s * 0.196 * style.build, 0.472, 0)
+      .applyQuaternion(spine)
+      .add(hips);
+    const hand = vec(
+      s * 0.335,
+      0.985 - low + 0.056 * lift,
+      -0.21 + 0.215 * s * swing,
+    );
+    const arm = bend(shoulder, hand, vec(s * 0.32, -0.18, 1), 0.327, 0.326);
+    const wrist = arm.end;
+    const angle = 0.62 - 0.21 * s * swing - r.pitch * 0.73;
+    const tip = wrist
+      .clone()
+      .add(vec(s * 0.19, -1.1616 * Math.cos(angle), 1.1616 * Math.sin(angle)));
+    return {
+      s,
+      foot,
+      orient,
+      ankle,
+      knee: leg.joint,
+      hip: leg.end,
+      shoulder,
+      elbow: arm.joint,
+      wrist,
+      tip,
+    };
+  });
+  return { hips, spine, head, sides };
+}
+
 export function skeleton(style, r, m) {
+  if (r.travel === "boots" || r.travel === "tour") return walkingPose(style, r);
   const { lean, tuck, time, speed } = r;
   const { flight, brake, shock, compact, drive, stroke, grab, fall } = m;
   const edge = lean * (1 - flight) * unit(speed / 9);

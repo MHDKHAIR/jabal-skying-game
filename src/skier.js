@@ -1,6 +1,6 @@
 import * as T from "three";
 import { part, cut, black, trim, steel, white } from "./tailor.js";
-import { helmet, jacket, ski, pole } from "./kit.js";
+import { helmet, jacket, ski, boot, pole } from "./kit.js";
 import { makeMotion, skeleton } from "./motion.js";
 
 export const skiers = [
@@ -77,7 +77,8 @@ function segment(mesh) {
 
 function limbs(parent, style, s) {
   const { coat, yoke, panels, accent, pants } = style;
-  const foot = ski(parent, style, s);
+  const foot = boot(parent, style, s);
+  const board = ski(parent, style, s);
   const grip = segment(pole(parent, style, s));
   const thigh = segment(
     part(parent, "Thigh", ({ loft, box, cord }) => {
@@ -179,10 +180,22 @@ function limbs(parent, style, s) {
       box(trim, [s * 0.057, 0.062, 0], [0.015, 0.026, 0.067]);
     }),
   );
-  return (state) => {
+  return (state, r, rack) => {
     const { wrist, tip, elbow, shoulder, hip, knee, ankle } = state;
     foot.position.copy(state.foot);
     foot.quaternion.copy(state.orient);
+    const carry = r.travel === "boots";
+    board.visible = !carry || r.carry;
+    if (carry) {
+      if (board.parent !== rack) rack.add(board);
+      // Local ski length along world X, topsheet and bindings facing rearward.
+      board.position.set(0.126, s * 0.066, 0);
+      board.quaternion.set(0.5, 0.5, 0.5, 0.5);
+    } else {
+      if (board.parent !== parent) parent.add(board);
+      board.position.copy(state.foot);
+      board.quaternion.copy(state.orient);
+    }
     grip(wrist, tip);
     fore(wrist, elbow);
     upper(elbow, shoulder);
@@ -202,6 +215,10 @@ export function createSkier(style) {
     oval(style.pants, [0, 0, 0.026], [0.193, 0.123, 0.14]),
   );
   const legs = [-1, 1].map((s) => limbs(root, style, s));
+  const rack = new T.Group();
+  rack.name = "Lumbar ski carrier";
+  root.add(rack);
+  let straps;
   const smooth = makeMotion();
   function pose(r, controls, dt) {
     const state = smooth(r, controls, dt);
@@ -210,7 +227,22 @@ export function createSkier(style) {
     coat.quaternion.copy(joints.spine);
     pelvis.position.copy(joints.hips);
     head.quaternion.copy(joints.head);
-    for (let i = 0; i < 2; i++) legs[i](joints.sides[i]);
+    rack.visible = r.travel === "boots" && !!r.carry;
+    if (rack.visible) {
+      rack.position.copy(joints.hips);
+      rack.position.y += 0.082;
+      rack.position.z += 0.34;
+      if (!straps)
+        straps = part(rack, "Carrier straps", ({ box }) => {
+          box(black, [0, 0, -0.041], [0.64, 0.13, 0.06], 0.018);
+          for (const x of [-0.26, 0.26]) {
+            box(black, [x, 0, 0.005], [0.048, 0.275, 0.065], 0.009);
+            box(style.accent, [x, 0.025, 0.041], [0.053, 0.052, 0.013]);
+            box(steel, [x, 0.027, 0.05], [0.031, 0.016, 0.006]);
+          }
+        });
+    }
+    for (let i = 0; i < 2; i++) legs[i](joints.sides[i], r, rack);
     return state;
   }
   return { root, pose };

@@ -1,3 +1,4 @@
+import { chalets, towers } from "./resort.js";
 import * as T from "three";
 import { lips, trees, random, clamp } from "./mountain.js";
 
@@ -80,6 +81,30 @@ function shadeMap(park, fir) {
     c.drawImage(stamp, -0.22, -1.46, 0.44, 1.54);
     c.restore();
   }
+  // Static cast shadows and contact darkening around the resort.
+  if (!park) {
+    c.fillStyle = "#989898";
+    for (const { x, d } of chalets) {
+      c.beginPath();
+      c.moveTo(x - 4, d - 3.5);
+      c.lineTo(x + 4, d - 3.5);
+      c.lineTo(x + 12, d - 0.5);
+      c.lineTo(x + 12, d + 7);
+      c.lineTo(x + 4, d + 8);
+      c.lineTo(x - 4, d + 3.5);
+      c.fill();
+      c.fillStyle = "#454545";
+      c.fillRect(x - 4.25, d - 3.75, 8.5, 7.5);
+      c.fillStyle = "#989898";
+    }
+    for (const d of towers) {
+      c.save();
+      c.translate(36, d);
+      c.rotate(0.36);
+      c.fillRect(0, -0.4, (d - 18) % 1176 === 0 ? 10 : 21, 0.8);
+      c.restore();
+    }
+  }
   if (park) {
     for (const lip of lips) {
       for (const side of [-1, 1]) {
@@ -136,6 +161,8 @@ export function snowSurface(park, fir) {
         float span=88.+11.*cos(p.y/50.);
         float u=p.x-12.*sin(p.y/68.)+7.*sin(p.y/39.);
         u=park?p.x:u-span*clamp(floor(u/span+.5),-1.,1.);
+        float outerLane=p.x-sign(p.x)*(154.+9.*sin(p.y/73.)+5.*sin(p.y/39.));
+        if(!park && abs(p.x)>110. && abs(outerLane)<abs(u))u=outerLane;
         vec3 drift=texture2D(relief,p*vec2(.042,.073)).xyz-.5;
         vec3 detail=texture2D(relief,p*vec2(.19,.29)).xyz-.5;
         vec3 grain=texture2D(relief,p*.82).xyz-.5;

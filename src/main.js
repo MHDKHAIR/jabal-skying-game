@@ -1,5 +1,14 @@
 import "@fontsource/barlow-condensed/latin-900-italic.css";
 import "./style.css";
+import {
+  setTravel,
+  travelTo,
+  board,
+  nearby,
+  stations,
+  advanceLift,
+} from "./resort.js";
+import { resortMap } from "./map.js";
 import { icon } from "./icons.js";
 import { newRun, step, recover } from "./run.js";
 import { load, save, goals, xp, check } from "./progress.js";
@@ -71,7 +80,8 @@ function menu() {
       <div class="brand"><h1>JABAL</h1><div class="subtitle"><i></i>ALPINE SKIING</div></div>
       <nav aria-label="Main menu">
       ${button("start", "Play", "Start skiing" + icon("ArrowRight"), "primary")}
-      ${button("park", "Wind", 'Freestyle park <span class="new">NEW</span>')}
+      ${button("map", "Map", "Explore mountain")}
+      ${button("park", "Wind", "Freestyle park")}
       ${button("skier", "UserRound", "Character")}
       ${button("goals", "Trophy", "Achievements")}
       ${button("controls", "Gamepad2", "Controls")}
@@ -113,6 +123,11 @@ function achievements() {
 }
 function controls() {
   const list = [
+    ["Ski / Walk on skis / Boots", "1 / 2 / 3"],
+    ["Show or hide skis on pack", "B in boots"],
+    ["Walk forward / back", "W / S"],
+    ["Turn / walk faster", "A or D / Shift"],
+    ["Mountain map", "M outside park"],
     ["Steer", "A / D or ← / →"],
     ["Push", "W or ↑"],
     ["Brake", "S or ↓"],
@@ -171,7 +186,7 @@ async function character() {
       ${game.skiers.map((s, i) => `<button data-action="rider" data-index="${i}"><span class="swatch" style="--coat:${s.coat};--yoke:${s.yoke};--pants:${s.pants}"></span><span>${s.name}<small>${s.kit}</small></span>${icon("Check")}</button>`).join("")}
       </div>
       <div class="stances" role="group" aria-label="Preview pose">
-        ${["stand", "carve", "tuck"].map((pose, i) => `<button data-action="pose" data-pose="${pose}" aria-pressed="${i === 0}">${["Stand", "Carve", "Tuck"][i]}</button>`).join("")}
+        ${["stand", "carve", "tuck", "boots"].map((pose, i) => `<button data-action="pose" data-pose="${pose}" aria-pressed="${i === 0}">${["Stand", "Carve", "Tuck", "Boots"][i]}</button>`).join("")}
       </div>
       ${button("select", "Check", "Select skier", "primary")}
     </div>
@@ -217,8 +232,8 @@ function pause() {
     `<p>${run.park ? "Freestyle park" : "Zermatt"} · ${num(run.d)} m of ${num(finish)} m · ${num(run.score)} pts</p>
     ${weather()}
     <nav>${button("resume", "Play", "Resume", "primary")}
-    ${button("restart", "RotateCcw", "Restart run")}
-    ${button("recover", "Mountain", "Recover to trail")}
+    ${button("restart", "RotateCcw", run.explore ? "Return to summit" : "Restart run")}
+    ${button("recover", "Mountain", run.ride ? "Finish ride" : "Recover to trail")}
     ${button("sound", profile.sound ? "Volume2" : "VolumeX", profile.sound ? "Mute sound" : "Enable sound")}
     ${button("menu", "House", "Main menu")}</nav>`,
     "pause",
@@ -251,7 +266,7 @@ function results() {
     false,
   );
 }
-async function start(park = false) {
+async function start(park = false, destination = null) {
   close();
   mode = "loading";
   keys = {};
@@ -274,12 +289,18 @@ async function start(park = false) {
     return;
   }
   run = newRun(park);
+  if (destination !== null) travelTo(run, destination);
   close();
   canvas.hidden = false;
   $("#cover").hidden = true;
   screen.innerHTML = `<div class="hud">
     <header><div class="readout">${icon("Flag")}<b id="gates"></b><span id="time"></span></div>
-    ${circle("pause", "Pause", "Pause game")}</header>
+    <div class="tools">${park ? "" : circle("map", "Map", "Mountain map")}${circle("pause", "Pause", "Pause game")}</div></header>
+    <div class="locomotion" role="group" aria-label="Travel mode">
+      ${["Ski", "Walk on skis", "Boots"].map((label, i) => '<button data-action="travel" data-travel="' + modes[i] + '"><kbd>' + (i + 1) + "</kbd>" + label + "</button>").join("")}
+    </div>
+    <button class="carry" data-action="carry" hidden>${icon("Backpack")}<span></span></button>
+    <div class="boarding"></div>
     <div class="score"><strong id="points">0</strong> PTS</div>
     <div id="trick" hidden><b></b><small></small><div class="rotation"><i></i></div></div>
     <div class="meter"><div><b id="speed"></b> km/h</div><small id="alt"></small><small id="depth" hidden></small></div>
@@ -304,12 +325,86 @@ async function start(park = false) {
   renderRun(0);
   if (document.hidden) pause();
 }
+const modes = ["ski", "tour", "boots"];
+function openMap() {
+  if (mode === "run") {
+    if (run.park || run.air || run.stun || run.ride)
+      return notify("Map available on the mountain while grounded");
+    keys = {};
+    wind(false);
+    mode = "map";
+  }
+  dialog(
+    "Mountain map",
+    resortMap(mode === "map" ? run : null),
+    "mountain-map",
+  );
+}
+function switchMode(travel) {
+  if (mode !== "run" || !setTravel(run, travel)) return;
+  keys = {};
+  travelHud();
+}
+function toggleCarry() {
+  if (mode !== "run" || run.ride || run.travel !== "boots") return;
+  run.carry = !run.carry;
+  travelHud();
+}
+function travelHud() {
+  const hud = $(".hud");
+  const station = nearby(run);
+  const key = [
+    run.travel,
+    run.carry,
+    !!run.air,
+    !!run.stun,
+    run.ride?.to,
+    station,
+  ].join("/");
+  if (hud.dataset.state === key) return;
+  hud.dataset.state = key;
+  const walking = run.travel !== "ski";
+  const boots = run.travel === "boots";
+  hud.classList.toggle("walking", walking);
+  hud.classList.toggle("riding", !!run.ride);
+  hud.classList.toggle("busy", !!run.air || !!run.stun);
+  $(".carry").hidden = !boots || !!run.ride;
+  $(".carry span").textContent = run.carry ? "Hide skis" : "Carry skis";
+  $(".carry").setAttribute("aria-pressed", run.carry);
+  document
+    .querySelectorAll("[data-travel]")
+    .forEach((b) =>
+      b.setAttribute("aria-pressed", b.dataset.travel === run.travel),
+    );
+  const buttons = document.querySelectorAll(".ground button");
+  buttons[2].textContent = walking ? "↓" : "Brake";
+  buttons[3].textContent = walking ? "↑" : "Jump";
+  buttons[2].setAttribute("aria-label", walking ? "Back" : "Brake");
+  buttons[3].setAttribute("aria-label", walking ? "Forward" : "Jump");
+  buttons[3].dataset.key = walking ? "push" : "jump";
+  $(".boarding").innerHTML = run.ride
+    ? button("skip", "CableCar", "Skip to " + stations[run.ride.to].name)
+    : station < 0
+      ? ""
+      : stations
+          .map(({ name }, i) =>
+            Math.abs(i - station) === 1
+              ? '<button data-action="ride" data-station="' +
+                i +
+                '">' +
+                icon("CableCar") +
+                name +
+                "</button>"
+              : "",
+          )
+          .join("");
+}
 function renderRun(dt) {
   view.draw(run, profile.snow, dt, keys);
   wind(
     profile.sound,
     run.speed,
-    run.jump
+    run.jump || run.travel !== "ski"
       ? 0
       : (Math.abs(run.lean) + Number(!!keys.brake)) * (1 - run.depth) +
           run.depth * 0.22,
@@ -321,16 +416,20 @@ function renderRun(dt) {
   depth.hidden = run.depth < 0.1;
   if (!depth.hidden)
     depth.textContent = "Powder · " + Math.round(run.depth * 100) + " cm";
-  $("#gates").textContent = run.park
-    ? run.launches + " / " + lips.length
-    : run.passed + " / " + gates.length;
+  $("#gates").textContent = run.explore
+    ? num(run.walked) + " m"
+    : run.park
+      ? run.launches + " / " + lips.length
+      : run.passed + " / " + gates.length;
   $("#time").textContent = clock(run.time);
   $(".progress i").style.width = (run.d / finish) * 100 + "%";
   const touch = matchMedia("(pointer:coarse)").matches;
   const { air, landing } = run;
   const next = lips[run.lipIndex];
   const distance = next - run.d;
-  const spot = run.park && distance > 0 && distance < 55;
+  travelHud();
+  const spot =
+    run.travel === "ski" && run.park && distance > 0 && distance < 55;
   const queued = $(".queue");
   queued.hidden = !!air || !spot || !!run.stun;
   queued.textContent = run.pending ? "Cancel flip" : "Backflip";
@@ -342,6 +441,9 @@ function renderRun(dt) {
     hint = touch
       ? "Tap a trick · Finish upright"
       : "W / S  Flip    ·    A / D  Spin    ·    Q / E  Roll    ·    Z / X  Grab";
+  else if (run.ride) hint = "";
+  else if (run.travel !== "ski")
+    hint = touch ? "" : "W / S  Walk    ·    A / D  Turn    ·    Shift  Faster";
   else if (Math.abs(run.x) > 199) hint = "Turn back toward the trails";
   else if (spot)
     hint =
@@ -395,6 +497,7 @@ function frame(t) {
   last = t;
   if (panel === "skier") view.preview(candidate, t / 1000, locker);
   if (mode === "run") {
+    const beat = Math.floor(run.stride / Math.PI + 0.5);
     acc += dt;
     const passed = run.passed,
       previousLanding = run.landing;
@@ -404,7 +507,14 @@ function frame(t) {
       keys.trick = null;
       acc -= 1 / 90;
     }
-    if (profile.sound && previousLanding !== run.landing)
+    if (
+      profile.sound &&
+      run.travel !== "ski" &&
+      run.gait > 0.25 &&
+      Math.floor(run.stride / Math.PI + 0.5) !== beat
+    )
+      thump(run.travel === "boots" ? 0.36 : 0.18, false);
+    if (profile.sound && run.landing && previousLanding !== run.landing)
       thump(run.stun ? 1 : run.impact, !!run.stun);
     if (run.bestTrick > profile.record) {
       profile.record = run.bestTrick;
@@ -420,7 +530,8 @@ function frame(t) {
   requestAnimationFrame(frame);
 }
 function dismiss() {
-  if (mode === "pause") resume();
+  if (mode === "map") resume();
+  else if (mode === "pause") resume();
   else if (mode === "finish") {
     close();
     menu();
@@ -435,6 +546,31 @@ document.addEventListener("click", async (e) => {
   if (!action) return;
   if (profile.sound) initSound();
   switch (action) {
+    case "travel":
+      return switchMode(e.target.closest("button").dataset.travel);
+    case "carry":
+      return toggleCarry();
+    case "map":
+      return openMap();
+    case "visit": {
+      const id = Number(e.target.closest("button").dataset.place);
+      if (mode === "menu") return start(false, id);
+      if (mode === "map") {
+        travelTo(run, id);
+        return resume();
+      }
+      return;
+    }
+    case "ride":
+      if (
+        mode === "run" &&
+        board(run, Number(e.target.closest("button").dataset.station))
+      )
+        keys = {};
+      return;
+    case "skip":
+      if (run.ride) advanceLift(run, 30);
+      return;
     case "queue":
       if (mode === "run" && run.park) {
         if (run.air) keys.trick = "back";
@@ -446,12 +582,16 @@ document.addEventListener("click", async (e) => {
     case "park":
       return start(true);
     case "restart":
-      return start(run.park);
+      return start(run.park, run.explore ? 0 : null);
     case "pause":
       return pause();
     case "resume":
       return resume();
     case "recover":
+      if (run.ride) {
+        advanceLift(run, 30);
+        return resume();
+      }
       run.hits++;
       recover(run);
       return resume();
@@ -470,6 +610,7 @@ document.addEventListener("click", async (e) => {
       );
     case "pose":
       locker.pose = e.target.closest("button").dataset.pose;
+      if (locker.pose === "boots") locker.angle = Math.PI + 0.24;
       document
         .querySelectorAll(".stances button")
         .forEach((btn) =>
@@ -552,7 +693,14 @@ const bindings = {
   Space: "jump",
 };
 window.addEventListener("keydown", (e) => {
-  if (mode !== "run" || e.ctrlKey || e.altKey || e.metaKey) return;
+  if (e.ctrlKey || e.altKey || e.metaKey || e.repeat) return;
+  if (e.code === "KeyM" && (mode === "map" || mode === "run"))
+    return mode === "map" ? resume() : openMap();
+  if (mode !== "run") return;
+  if (e.code === "KeyB") return toggleCarry();
+  if (/^Digit[123]$/.test(e.code))
+    return switchMode(modes[Number(e.code[5]) - 1]);
+  if (run.ride && e.code !== "Escape") return;
   if (
     !bindings[e.code] &&
     !tricks[e.code] &&
@@ -560,7 +708,7 @@ window.addEventListener("keydown", (e) => {
   )
     return;
   e.preventDefault();
-  if (e.repeat) return;
+
   if (e.code === "Escape") {
     pause();
     return;
@@ -568,6 +716,7 @@ window.addEventListener("keydown", (e) => {
   if (
     e.code === "KeyF" &&
     run.park &&
+    run.travel === "ski" &&
     !run.stun &&
     !run.air &&
     lips[run.lipIndex] - run.d < 55

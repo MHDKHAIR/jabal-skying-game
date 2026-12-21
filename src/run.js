@@ -1,4 +1,5 @@
 import {
+  lanes,
   powderDepth,
   clamp,
   finish,
@@ -11,10 +12,20 @@ import {
 } from "./mountain.js";
 import { flight, rotate, grade } from "./freestyle.js";
 
+import { advanceLift, walk, blocked, setTravel } from "./resort.js";
 const gravity = 9.81;
 export function newRun(park = false) {
   return {
     park,
+    travel: "ski",
+    carry: true,
+    walked: 0,
+    walkSpeed: 0,
+    gait: 0,
+    stride: 0,
+    explore: false,
+    ride: null,
+    rides: 0,
     x: 0,
     d: 0,
     speed: 5,
@@ -58,13 +69,16 @@ export function newRun(park = false) {
   };
 }
 export function recover(run) {
-  const lanes = run.park ? [0] : [-1, 0, 1].map((n) => line(run.d, n));
-  run.x = lanes.sort((a, b) => Math.abs(a - run.x) - Math.abs(b - run.x))[0];
+  if (run.ride) return;
+  const centres = run.park ? [0] : lanes.map((n) => line(run.d, n));
+  run.x = centres.sort((a, b) => Math.abs(a - run.x) - Math.abs(b - run.x))[0];
   run.resets++;
   Object.assign(run, {
     depth: 0,
     sink: 0,
-    speed: 4,
+    speed: run.travel === "ski" ? 4 : 0,
+    walkSpeed: 0,
+    gait: 0,
     turn: 0,
     lean: 0,
     jump: 0,
@@ -190,12 +204,14 @@ function glide(r, k, snow, dt) {
 export function step(r, k, snow, dt) {
   if (r.done) return;
   r.time += dt;
+  if (r.ride) return advanceLift(r, dt);
   if (r.stun > 0) {
     r.stun -= dt;
     if (r.stun <= 0) recover(r);
     return;
   }
   r.invincible = Math.max(0, r.invincible - dt);
+  if (r.travel !== "ski") return walk(r, k, snow, dt);
   r.impact *= Math.exp(-dt * 7);
   r.tuck += (Number(!!k.tuck) - r.tuck) * dt * 7;
   const ground = surface(r.x, r.d, r.park);
@@ -258,6 +274,7 @@ export function step(r, k, snow, dt) {
     if (Math.abs(r.x - g.x) < 6) r.passed++;
   }
   if (!r.invincible && !r.stun) {
+    if (r.jump < 7 && blocked(r.x, r.d, r.park)) crash(r, "Obstacle");
     while (trees[r.treeIndex]?.d < r.d - 1) r.treeIndex++;
     for (let i = r.treeIndex; i < trees.length && trees[i].d <= r.d + 1; i++) {
       const t = trees[i];
@@ -268,5 +285,10 @@ export function step(r, k, snow, dt) {
       }
     }
   }
-  r.done = r.d >= finish && !r.air;
+  if (r.d >= finish && !r.air) {
+    if (r.explore) {
+      setTravel(r, "boots");
+      r.turn = Math.PI;
+    } else r.done = true;
+  }
 }
