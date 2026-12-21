@@ -1,9 +1,12 @@
 import * as T from "three";
 import { createSkier, skiers } from "./skier.js";
 export { skiers };
+export { snapshot, interpolate } from "./suspension.js";
 import { previewPose } from "./motion.js";
 import { landscape } from "./landscape.js";
 import { cable, chalets } from "./resort.js";
+import { orbitCamera } from "./orbit.js";
+import { suspension } from "./suspension.js";
 import { effects } from "./effects.js";
 import { surface, clamp } from "./mountain.js";
 
@@ -14,16 +17,18 @@ function panorama(scene, map) {
       storm: { value: 0 },
       wide: { value: 1 },
       look: { value: 0 },
+      tilt: { value: 0 },
     },
     vertexShader: `
     varying vec2 v;
     void main(){v=uv; gl_Position=vec4(position.xy,1.,1.);}`,
     fragmentShader: `
     uniform sampler2D photo;
-    uniform float storm,wide,look;
+    uniform float storm,wide,look,tilt;
     varying vec2 v;
     void main(){
-      vec2 uv=vec2(0.54+look+(v.x-.5)*min(.8,wide*.28),(v.y-.55)*.76+.47);
+      vec2 uv=vec2(0.54+look+(v.x-.5)*min(.8,wide*.28),(v.y-.55)*.76+.47+tilt);
+      uv.x=1.-abs(mod(uv.x,2.)-1.);
       vec3 mountain=texture2D(photo,clamp(uv,vec2(0.),vec2(1.))).rgb;
       float fog=clamp(.65+abs(v.y-.66)*1.3,0.,1.);
       vec3 overcast=mix(vec3(.48,.57,.67),vec3(.78,.83,.88),v.y);
@@ -47,6 +52,8 @@ function lights(scene) {
 }
 
 export function createView(canvas) {
+  const orbit = orbitCamera(),
+    focus = new T.Vector3();
   const renderer = new T.WebGLRenderer({
     canvas,
     antialias: true,
@@ -104,7 +111,7 @@ export function createView(canvas) {
     fir: "/fir.png",
   };
   const loader = new T.TextureLoader();
-  let setup, terrain, sky, fx, light, weather, player, pine, cameraHeight;
+  let setup, terrain, sky, fx, light, weather, player, pine, support;
   const courses = new Map();
   const pivot = new T.Vector3(),
     spin = new T.Quaternion(),
@@ -197,7 +204,8 @@ export function createView(canvas) {
     renderer.render(locker, portrait);
   }
   function start(index, snow, park) {
-    cameraHeight = null;
+    support = suspension();
+    orbit.reset();
     if (!courses.has(park)) {
       const group = new T.Group();
       const draw = landscape(group, pine, park);
@@ -239,18 +247,19 @@ export function createView(canvas) {
     sun.target.position.set(x, y, -d);
     sun.intensity = 2.54 - weather * 2.24;
     ambient.intensity = 1.52 + 1.29 * weather;
-    terrain(d, weather, x, y + jump, r);
+    terrain(d, weather, x, y + jump, r, orbit.active);
     const air = r.air;
-    const motion = player.pose(r, controls, dt);
+    const body = support(r, dt, terrain.height);
+    const motion = player.pose(r, controls, dt, body);
     const root = player.root;
     root.visible = !r.ride;
     root.rotation.set(
-      walking ? 0 : r.pitch,
+      walking ? 0 : body.pitch,
       -turn,
-      walking ? 0 : r.bank,
+      walking ? 0 : body.bank,
       "YXZ",
     );
-    root.position.set(x, y + 0.017 + jump - r.sink, -d);
+    root.position.set(x, body.y + 0.017 - r.sink, -d);
     if (air) {
       // Rotate the rigid skier and skis about the hips while keeping the camera upright.
       pivot
@@ -268,15 +277,11 @@ export function createView(canvas) {
       root.rotateZ(1.33 * motion.fall);
       root.position.y += 0.14 * motion.fall;
     }
-    fx.update(r, weather, dt, motion.brake);
-    const back = 4.32 + 0.035 * r.speed + Math.min(1.9, jump * 0.29);
-    const target = y + back * 0.29 + 1.69 + jump * 0.975 - r.impact * 0.14;
-    if (cameraHeight === null || Math.abs(cameraHeight - target) > 4)
-      cameraHeight = target;
-    cameraHeight += (target - cameraHeight) * (1 - Math.exp(-20 * dt));
+    fx.update(r, weather, dt, motion.brake, orbit.active);
+    const { back, cameraY } = body;
     camera.position.set(
       x - back * Math.sin(turn * 0.49),
-      cameraHeight,
+      cameraY,
       back * Math.cos(turn * 0.49) - d,
     );
     camera.rotation.set(
@@ -286,7 +291,6 @@ export function createView(canvas) {
       "YXZ",
     );
     if (walking) {
-      cameraHeight = null;
       let back = Math.max(4.05, 2.52 / camera.aspect);
       const dx = Math.sin(turn),
         dd = Math.cos(turn);
@@ -315,8 +319,20 @@ export function createView(canvas) {
     }
     camera.fov = 56 + r.speed * 0.22 + Math.min(6, jump * 1.25);
     if (walking) camera.fov = 52;
+    focus.set(x, body.y + 1, -d);
+    if (r.ride)
+      focus.set(r.ride.to < r.ride.from ? 34 : 38, cable(d) - 2.4, -d);
+    orbit.apply(camera, focus, r.park, !!r.ride);
+    sky.tilt.value = 0;
+    if (orbit.active) {
+      const delta = camera.position.clone().sub(focus);
+      sky.look.value =
+        -0.285 * Math.sin(orbit.yaw) - 0.12 * (1 - Math.cos(orbit.yaw));
+      sky.tilt.value =
+        0.64 * (0.33 - Math.atan2(delta.y, Math.hypot(delta.x, delta.z)));
+    }
     camera.updateProjectionMatrix();
     renderer.render(scene, camera);
   }
-  return { prepare, preview, start, draw, panoramaUrl: textures.alps };
+  return { orbit, prepare, preview, start, draw, panoramaUrl: textures.alps };
 }

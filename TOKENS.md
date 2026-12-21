@@ -1,4 +1,17 @@
-# Source token report · v0.5.0
+# Source token report · v0.5.1
+
+| Phase                                    |     v0.5.0 |     v0.5.1 | Net change |
+| ---------------------------------------- | ---------: | ---------: | ---------: |
+| 1 · Foundation, controls and ski physics |     21,918 |     22,812 |       +894 |
+| 2 · Visuals and audio                    |     19,011 |     21,120 |     +2,109 |
+| 3 · Mountain and freestyle terrain       |     10,925 |     10,931 |         +6 |
+| 4 · Progression                          |        754 |        754 |          0 |
+| 5 · Tests and build tools                |      7,590 |      9,694 |     +2,104 |
+| **Total**                                | **60,198** | **65,311** | **+5,113** |
+
+This update smooths skier motion, adds independent ski contact and landing compression, and lets players orbit the camera with a mouse or touchscreen. Run `npm run tokens` to reproduce these source counts with the o200k_base encoding. Conversation and billed token usage were unavailable.
+
+## Resort update · v0.5.0
 
 | Phase                                    |     v0.4.0 |     v0.5.0 |  Net change |
 | ---------------------------------------- | ---------: | ---------: | ----------: |

@@ -198,13 +198,14 @@ export function landscape(scene, fir, park) {
     });
     chunk.add(poles);
   }
-  function draw(d, weather, x, y, r) {
+  function draw(d, weather, x, y, r, orbit) {
     town?.(r);
     rider.value.set(x, y + 0.83, -d);
     ground.userData.storm.value = weather;
     for (const { start, chunk } of chunks)
       chunk.visible =
-        start + 128 > d - (r.travel === "ski" ? 12 : 340) && start < d + 340;
+        start + 128 > d - (r.travel === "ski" && !orbit ? 12 : 340) &&
+        start < d + 340;
   }
 
   draw.height = (x, d) => meshHeight(chunks[Math.floor((d + 64) / 128)], x, d);

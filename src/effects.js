@@ -41,7 +41,7 @@ export function effects(scene, height, scale) {
   const trace = tracks(scene, height);
   const prints = bootprints(scene, height);
   let emitted = 0;
-  return (run, weather, dt, brake) => {
+  return (run, weather, dt, brake, orbit) => {
     trace(run, run.travel === "tour" ? 0 : brake, scale);
     prints(run, scale);
     const { x, d, time, turn, lean } = run;
@@ -55,7 +55,7 @@ export function effects(scene, height, scale) {
           i,
           ((a + time * 2.7) % 40) - 20,
           12 - ((b + time * 3.1) % 22),
-          ((c + d) % 38) - 32,
+          ((c + d) % 38) - (orbit || run.travel !== "ski" ? 19 : 32),
         ),
       );
       snow.pos.needsUpdate = true;

@@ -18,6 +18,8 @@ const phases = {
   ],
   "2 · Visuals and audio": [
     "src/view.js",
+    "src/suspension.js",
+    "src/orbit.js",
     "src/skier.js",
     "src/motion.js",
     "src/kit.js",
@@ -38,6 +40,8 @@ const phases = {
     "tests/simulation.test.js",
     "tests/freestyle.test.js",
     "tests/motion.test.js",
+    "tests/suspension.test.js",
+    "tests/orbit.test.js",
     "tests/snow.test.js",
     "tests/resort.test.js",
     "scripts/offline.js",

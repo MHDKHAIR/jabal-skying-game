@@ -1519,3 +1519,45 @@ main nav button[data-action="map"] {
     bottom: calc(5% + 78px);
   }
 }
+#screen:has(.hud) {
+  touch-action: none;
+  cursor: grab;
+}
+#screen.orbiting {
+  cursor: grabbing;
+}
+.recenter[hidden] {
+  display: none;
+}
+.recenter {
+  position: absolute;
+  top: calc(var(--edge) + 62px);
+  left: var(--side);
+  padding: 0 14px;
+  height: 38px;
+  gap: 7px;
+  color: white;
+  background: #081d34cf;
+  backdrop-filter: blur(14px);
+  border: 1px solid #ffffff55;
+  border-radius: 32px;
+  font-size: 13px;
+  font-weight: 650;
+}
+.recenter svg {
+  width: 17px;
+}
+.recenter:hover {
+  background: #132e4a;
+}
+@media (max-width: 940px), (pointer: coarse) {
+  .recenter {
+    width: 38px;
+    padding: 0;
+    top: calc(var(--edge) + 56px);
+    left: 3%;
+  }
+  .recenter span {
+    display: none;
+  }
+}

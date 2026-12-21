@@ -21,6 +21,12 @@ Open **Character** to try Luca, Nora, Felix or Mia. Drag or use the left and rig
 
 Select Clear or Snowy and press **Start skiing**. Gravity starts the descent. Snowy conditions reduce visibility and increase drag. Change weather mid-run from Pause and resume to see the transition.
 
+### Camera
+
+Drag with the left or right mouse button to look all the way around your skier. Drag vertically to tilt and scroll the wheel to zoom. On a touchscreen, drag anywhere on the scene away from the controls. The camera follows your skier or gondola and holds the direction you choose, even as you turn. Steering stays the same.
+
+Press **C**, double-click the scene or select **Reset view** to return to the chase camera.
+
 ### Walking and exploration
 
 Select **Explore mountain** and choose one of three lift stations or five trailheads. You arrive in boots. Open the map again with **M** or the map button. The orange dot marks your position. Choosing a destination during a timed run switches to free exploration. Opening and closing the map alone preserves the run. The map and lifts are on the main mountain. Both walking modes also work in the freestyle park.
@@ -77,11 +83,12 @@ The browser stores the selected skier, sound, weather, downhill time, best trick
 
 ## Scope and implementation
 
-Version 0.5 has one bounded alpine resort with about 700 metres of vertical drop and a separate freestyle park. The map uses a wider cross-slope scale for readability. The chalet buildings have exteriors only. Travel and gear changes are simplified. Additional mountains, multiplayer and full-body motion capture remain future work.
+Version 0.5.1 has one bounded alpine resort with about 700 metres of vertical drop and a separate freestyle park. The map uses a wider cross-slope scale for readability. The chalet buildings have exteriors only. Travel and gear changes are simplified. Additional mountains, multiplayer and full-body motion capture remain future work.
 
 - Vanilla JavaScript and Three.js render the scene. The scene loads on demand after opening the character picker or starting a run.
 - The custom articulated skier uses two-bone inverse kinematics to position knees and elbows. Pole strokes, edging, braking, grab reach and landing compression respond to the simulation. The character viewer runs the same pose solver. Each outfit combines shaped fabric panels, a curved reflective visor, ski boots and bindings into 20 meshes, with a separate strap mesh when carrying skis. The visor shader approximates a mountain reflection.
 - A fixed-step simulation advances the skier at 90 Hz. The custom contact model samples both skis and weights them during turns. Airborne motion follows gravity in world space with horizontal drag. Rotations use assisted timing with a tuck modifier. Rigged ragdolls and independently simulated ski bodies remain future work. Terrain and tree positions are deterministic.
+- The camera and skier share an interpolated position between simulation steps. Each ski follows the snow mesh independently. As the knees flex over uneven ground, damped springs smooth the upper body's motion. Landing impacts briefly deepen the crouch. These changes affect the animation and leave scoring and ski physics unchanged.
 - The snow shader combines a procedural relief texture with curved grooming grooves and a baked shadow mask. Tree crowns use curved, crossed image planes. Branches between the skier and camera fade out. Tracks follow the visible terrain triangles, retaining up to 240 recent paired segments. They are visual and do not permanently deform the surface.
 - The snow model approximates flotation and resistance using local drift depth, edge load and speed. It is tuned for accessible play. Powder depth is simulated, independent of actual conditions at Zermatt.
 - The menu art, distant panorama and fir cutout are generated assets. The skier, terrain, markings, particles and wind audio are procedural. Fonts come from Fontsource and icons from Lucide.

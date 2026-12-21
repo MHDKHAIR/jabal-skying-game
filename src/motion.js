@@ -158,7 +158,7 @@ function walkingPose(style, r) {
   return { hips, spine, head, sides };
 }
 
-export function skeleton(style, r, m) {
+export function skeleton(style, r, m, support) {
   if (r.travel === "boots" || r.travel === "tour") return walkingPose(style, r);
   const { lean, tuck, time, speed } = r;
   const { flight, brake, shock, compact, drive, stroke, grab, fall } = m;
@@ -182,7 +182,7 @@ export function skeleton(style, r, m) {
   );
   const hips = vec(
     0.315 * edge + 0.009 * idle,
-    0.992 - 0.333 * low - 0.044 * flight + 0.006 * idle,
+    0.992 - 0.333 * low - 0.044 * flight + 0.006 * idle - 0.065 * shock,
     0.048 + 0.202 * low - 0.053 * drive,
   );
   const spine = q(
@@ -209,6 +209,7 @@ export function skeleton(style, r, m) {
       0.235 * s * brake + 0.055 * s * flight,
       -0.46 * edge + 0.21 * s * hold,
     );
+    support?.plant(foot, orient, style.scale, edge, 0.235 * s * brake);
     const ankle = vec(0, 0.154, -0.02).applyQuaternion(orient).add(foot);
     const hip = vec(s * 0.102 * style.build, 0, 0)
       .applyAxisAngle(vec(0, 1, 0), 0.24 * edge)

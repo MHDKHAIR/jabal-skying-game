@@ -24,7 +24,8 @@ const profile = load();
 const num = (n) => Math.round(n).toLocaleString("en-US");
 const two = (n) => String(n).padStart(2, "0");
 const clock = (t) => two(Math.floor(t / 60)) + ":" + two(Math.floor(t % 60));
-let view,
+let previousTick,
+  view,
   game,
   run,
   mode = "menu",
@@ -128,6 +129,9 @@ function controls() {
     ["Walk forward / back", "W / S"],
     ["Turn / walk faster", "A or D / Shift"],
     ["Mountain map", "M outside park"],
+    ["Look around", "Drag the mouse"],
+    ["Zoom in or out", "Mouse wheel"],
+    ["Reset camera", "C or double-click"],
     ["Steer", "A / D or ← / →"],
     ["Push", "W or ↑"],
     ["Brake", "S or ↓"],
@@ -224,6 +228,7 @@ modal.addEventListener("keydown", (e) => {
 });
 function pause() {
   if (mode !== "run") return;
+  stopOrbitDrag();
   mode = "pause";
   keys = {};
   wind(false);
@@ -246,6 +251,7 @@ function resume() {
   last = performance.now();
 }
 function results() {
+  stopOrbitDrag();
   mode = "finish";
   wind(false);
   if (run.park) profile.parkBest = Math.max(run.score, profile.parkBest);
@@ -288,7 +294,9 @@ async function start(park = false, destination = null) {
     );
     return;
   }
+  stopOrbitDrag();
   run = newRun(park);
+  previousTick = null;
   if (destination !== null) travelTo(run, destination);
   close();
   canvas.hidden = false;
@@ -301,6 +309,7 @@ async function start(park = false, destination = null) {
     </div>
     <button class="carry" data-action="carry" hidden>${icon("Backpack")}<span></span></button>
     <div class="boarding"></div>
+    <button data-action="recenter" class="recenter" aria-label="Reset camera" title="Reset camera (C)" hidden>${icon("RotateCcw")}<span>Reset view</span></button>
     <div class="score"><strong id="points">0</strong> PTS</div>
     <div id="trick" hidden><b></b><small></small><div class="rotation"><i></i></div></div>
     <div class="meter"><div><b id="speed"></b> km/h</div><small id="alt"></small><small id="depth" hidden></small></div>
@@ -331,6 +340,7 @@ function openMap() {
     if (run.park || run.air || run.stun || run.ride)
       return notify("Map available on the mountain while grounded");
     keys = {};
+    stopOrbitDrag();
     wind(false);
     mode = "map";
   }
@@ -400,7 +410,12 @@ function travelHud() {
           .join("");
 }
 function renderRun(dt) {
-  view.draw(run, profile.snow, dt, keys);
+  view.draw(
+    game.interpolate(previousTick, run, acc * 90),
+    profile.snow,
+    dt,
+    keys,
+  );
   wind(
     profile.sound,
     run.speed,
@@ -461,8 +476,8 @@ function renderRun(dt) {
             : "F  Queue backflip");
   else if (run.time < 6 && !run.stun)
     hint = touch
-      ? "Hold arrows to steer"
-      : "A / D  Steer    ·    Space  Jump    ·    W / S  Flip in air";
+      ? "Hold arrows to steer · Drag to look"
+      : "A / D  Steer    ·    Space  Jump    ·    Drag to look";
   $("#hint").textContent = hint;
   const card = $("#trick");
   card.hidden = !air && (!landing || run.time - landing.time > 2.1);
@@ -502,6 +517,7 @@ function frame(t) {
     const passed = run.passed,
       previousLanding = run.landing;
     while (acc >= 1 / 90) {
+      previousTick = game.snapshot(run);
       step(run, keys, Number(profile.snow), 1 / 90);
       keys.jump = false;
       keys.trick = null;
@@ -546,6 +562,8 @@ document.addEventListener("click", async (e) => {
   if (!action) return;
   if (profile.sound) initSound();
   switch (action) {
+    case "recenter":
+      return recenter();
     case "travel":
       return switchMode(e.target.closest("button").dataset.travel);
     case "carry":
@@ -697,6 +715,7 @@ window.addEventListener("keydown", (e) => {
   if (e.code === "KeyM" && (mode === "map" || mode === "run"))
     return mode === "map" ? resume() : openMap();
   if (mode !== "run") return;
+  if (e.code === "KeyC") return recenter();
   if (e.code === "KeyB") return toggleCarry();
   if (/^Digit[123]$/.test(e.code))
     return switchMode(modes[Number(e.code[5]) - 1]);
@@ -738,6 +757,59 @@ window.addEventListener("keyup", (e) => {
   if (bindings[e.code] && bindings[e.code] !== "jump")
     keys[bindings[e.code]] = false;
 });
+// Capture only the snow view. HUD buttons, multi-touch steering and the
+// separate character viewer retain their own pointer handling.
+let cameraDrag = null;
+function stopOrbitDrag() {
+  if (cameraDrag && screen.hasPointerCapture(cameraDrag.id))
+    screen.releasePointerCapture(cameraDrag.id);
+  cameraDrag = null;
+  screen.classList.remove("orbiting");
+}
+function recenter() {
+  stopOrbitDrag();
+  view.orbit.reset();
+  $(".recenter").hidden = true;
+}
+const onSnow = (e) => mode === "run" && !e.target.closest("button");
+screen.addEventListener("pointerdown", (e) => {
+  if (!onSnow(e) || cameraDrag || ![0, 2].includes(e.button)) return;
+  screen.setPointerCapture(e.pointerId);
+  cameraDrag = { id: e.pointerId, x: e.clientX, y: e.clientY };
+  screen.classList.add("orbiting");
+});
+screen.addEventListener("pointermove", (e) => {
+  if (!cameraDrag || e.pointerId !== cameraDrag.id || mode !== "run") return;
+  const dx = e.clientX - cameraDrag.x,
+    dy = e.clientY - cameraDrag.y;
+  if (!dx && !dy) return;
+  view.orbit.rotate(dx, dy, screen.clientWidth, screen.clientHeight);
+  cameraDrag.x = e.clientX;
+  cameraDrag.y = e.clientY;
+  $(".recenter").hidden = false;
+});
+screen.addEventListener("lostpointercapture", (e) => {
+  if (cameraDrag?.id === e.pointerId) stopOrbitDrag();
+});
+screen.addEventListener("contextmenu", (e) => {
+  if (onSnow(e)) e.preventDefault();
+});
+screen.addEventListener("dblclick", (e) => {
+  if (onSnow(e)) recenter();
+});
+screen.addEventListener(
+  "wheel",
+  (e) => {
+    if (!onSnow(e) || e.ctrlKey || e.metaKey) return;
+    e.preventDefault();
+    view.orbit.zoom(
+      e.deltaY *
+        (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? screen.clientHeight : 1),
+    );
+    $(".recenter").hidden = false;
+  },
+  { passive: false },
+);
 screen.addEventListener("pointerdown", (e) => {
   const key = e.target.dataset.key;
   if (!key) return;
