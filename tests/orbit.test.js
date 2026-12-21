@@ -69,3 +69,22 @@ test("a low angle stays above the terrain and stops before chalet walls", () => 
   assert.ok(town.focus.distanceTo(town.camera.position) < 3);
   assert.ok(-town.camera.position.z > h.d + 4.5);
 });
+
+test("a portrait orbit keeps the gondola windows and roof in frame", () => {
+  const { camera, focus, orbit } = setup();
+  camera.aspect = 390 / 844;
+  camera.fov = 52;
+  camera.updateProjectionMatrix();
+  orbit.setAngle(-Math.PI / 2, 0.115, 3.65);
+  orbit.apply(camera, focus, true, true);
+  camera.updateMatrixWorld();
+  for (const x of [-1.2, 1.2])
+    for (const y of [-1.22, 1.26])
+      for (const z of [-1.06, 1.06]) {
+        const edge = focus
+          .clone()
+          .add(new Vector3(x, y, z))
+          .project(camera);
+        assert.ok(Math.abs(edge.x) < 0.9 && Math.abs(edge.y) < 0.9);
+      }
+});

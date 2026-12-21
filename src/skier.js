@@ -220,8 +220,8 @@ export function createSkier(style) {
   root.add(rack);
   let straps;
   const smooth = makeMotion();
-  function pose(r, controls, dt, support) {
-    const state = smooth(r, controls, dt);
+  function pose(r, controls, dt, support, recorded) {
+    const state = recorded ?? smooth(r, controls, dt);
     const joints = skeleton(style, r, state, support);
     coat.position.copy(joints.hips);
     coat.quaternion.copy(joints.spine);

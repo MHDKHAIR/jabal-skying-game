@@ -1,6 +1,9 @@
 import * as T from "three";
 import { createSkier, skiers } from "./skier.js";
 export { skiers };
+export { recorder } from "./replay.js";
+export { replayPlayer } from "./player.js";
+import { fps, sample } from "./replay.js";
 export { snapshot, interpolate } from "./suspension.js";
 import { previewPose } from "./motion.js";
 import { landscape } from "./landscape.js";
@@ -53,6 +56,7 @@ function lights(scene) {
 
 export function createView(canvas) {
   const orbit = orbitCamera(),
+    review = orbitCamera(),
     focus = new T.Vector3();
   const renderer = new T.WebGLRenderer({
     canvas,
@@ -111,7 +115,16 @@ export function createView(canvas) {
     fir: "/fir.png",
   };
   const loader = new T.TextureLoader();
-  let setup, terrain, sky, fx, light, weather, player, pine, support;
+  let setup,
+    terrain,
+    sky,
+    fx,
+    playbackFx,
+    light,
+    liveWeather,
+    player,
+    pine,
+    support;
   const courses = new Map();
   const pivot = new T.Vector3(),
     spin = new T.Quaternion(),
@@ -216,23 +229,92 @@ export function createView(canvas) {
     terrain = courses.get(park).draw;
     select(index);
     scene.add(player.root);
-    if (fx) {
-      fx.traverse((o) => {
-        o.geometry?.dispose();
-        o.material?.map?.dispose();
-        o.material?.dispose();
-      });
-      scene.remove(fx);
-    }
-    fx = new T.Group();
-    scene.add(fx);
-    fx.update = effects(fx, terrain.height, player.root.scale.x);
-    weather = Number(snow);
+    disposeEffects(fx);
+    disposeEffects(playbackFx);
+    playbackFx = null;
+    fx = createEffects();
+    liveWeather = Number(snow);
   }
-  function draw(r, snow, dt, controls) {
+  function disposeEffects(group) {
+    if (!group) return;
+    group.traverse((o) => {
+      o.geometry?.dispose();
+      o.material?.map?.dispose();
+      o.material?.dispose();
+      if (o.isInstancedMesh) o.dispose();
+    });
+    scene.remove(group);
+  }
+  function createEffects() {
+    const group = new T.Group();
+    scene.add(group);
+    group.update = effects(group, terrain.height, player.root.scale.x);
+    return group;
+  }
+
+  // Rebuild recent marks on a seek. Live ski tracks, springs and camera
+  // angles remain untouched while reviewing the recording.
+  let cursor;
+  function beginReplay() {
+    playbackFx ??= createEffects();
+    fx.visible = false;
+    playbackFx.visible = true;
+    playbackFx.update.reset();
+    cursor = -1;
+    review.reset();
+  }
+  function endReplay() {
+    fx.visible = true;
+    playbackFx.visible = false;
+  }
+  function playback(frames, position, dt) {
+    const current = sample(frames, position);
+    const tick = Math.floor(position);
+    if (cursor < 0 || tick < cursor || tick - cursor > fps) {
+      playbackFx.update.reset();
+      cursor = Math.max(0, tick - 3 * fps) - 1;
+    }
+    while (cursor < tick) {
+      const { r, weather, motion } = frames[++cursor];
+      if (cursor % 3 === 0)
+        playbackFx.update(
+          r,
+          weather,
+          3 / fps,
+          motion.brake,
+          review.active,
+          true,
+        );
+    }
+    draw(current.r, current.weather, dt, {}, current);
+    return current.r;
+  }
+
+  function photo() {
+    // Capture just the scene at a consistent resolution, even if dynamic
+    // resolution reduced the on-screen drawing buffer during play.
+    const w = canvas.clientWidth,
+      h = canvas.clientHeight;
+    try {
+      renderer.setPixelRatio(1);
+      const ratio = 1920 / Math.max(w, h);
+      renderer.setSize(Math.round(w * ratio), Math.round(h * ratio), false);
+      renderer.render(scene, camera);
+      return canvas.toDataURL("image/jpeg", 0.96);
+    } finally {
+      renderer.setPixelRatio(scale);
+      renderer.setSize(w, h, false);
+      renderer.render(scene, camera);
+    }
+  }
+
+  function draw(r, snow, dt, controls, recorded) {
     adapt(dt);
     size(camera);
-    weather += (Number(snow) - weather) * Math.min(1, dt * 1.65);
+    if (!recorded)
+      liveWeather += (Number(snow) - liveWeather) * Math.min(1, dt * 1.65);
+    const weather = recorded ? recorded.weather : liveWeather;
+    const cameraControl = recorded ? review : orbit;
     const { x, d, turn, lean, tuck, jump } = r,
       y = surface(x, d, r.park);
     const { sun, ambient } = light;
@@ -247,10 +329,10 @@ export function createView(canvas) {
     sun.target.position.set(x, y, -d);
     sun.intensity = 2.54 - weather * 2.24;
     ambient.intensity = 1.52 + 1.29 * weather;
-    terrain(d, weather, x, y + jump, r, orbit.active);
+    terrain(d, weather, x, y + jump, r, cameraControl.active);
     const air = r.air;
-    const body = support(r, dt, terrain.height);
-    const motion = player.pose(r, controls, dt, body);
+    const body = support(r, dt, terrain.height, recorded?.body);
+    const motion = player.pose(r, controls, dt, body, recorded?.motion);
     const root = player.root;
     root.visible = !r.ride;
     root.rotation.set(
@@ -277,7 +359,9 @@ export function createView(canvas) {
       root.rotateZ(1.33 * motion.fall);
       root.position.y += 0.14 * motion.fall;
     }
-    fx.update(r, weather, dt, motion.brake, orbit.active);
+    if (recorded)
+      playbackFx.update(r, weather, 0, motion.brake, cameraControl.active);
+    else fx.update(r, weather, dt, motion.brake, cameraControl.active);
     const { back, cameraY } = body;
     camera.position.set(
       x - back * Math.sin(turn * 0.49),
@@ -322,17 +406,30 @@ export function createView(canvas) {
     focus.set(x, body.y + 1, -d);
     if (r.ride)
       focus.set(r.ride.to < r.ride.from ? 34 : 38, cable(d) - 2.4, -d);
-    orbit.apply(camera, focus, r.park, !!r.ride);
+    cameraControl.apply(camera, focus, r.park, !!r.ride);
     sky.tilt.value = 0;
-    if (orbit.active) {
+    if (cameraControl.active) {
       const delta = camera.position.clone().sub(focus);
       sky.look.value =
-        -0.285 * Math.sin(orbit.yaw) - 0.12 * (1 - Math.cos(orbit.yaw));
+        -0.285 * Math.sin(cameraControl.yaw) -
+        0.12 * (1 - Math.cos(cameraControl.yaw));
       sky.tilt.value =
         0.64 * (0.33 - Math.atan2(delta.y, Math.hypot(delta.x, delta.z)));
     }
     camera.updateProjectionMatrix();
     renderer.render(scene, camera);
   }
-  return { orbit, prepare, preview, start, draw, panoramaUrl: textures.alps };
+  return {
+    orbit,
+    review,
+    beginReplay,
+    endReplay,
+    playback,
+    photo,
+    prepare,
+    preview,
+    start,
+    draw,
+    panoramaUrl: textures.alps,
+  };
 }

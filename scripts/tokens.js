@@ -11,6 +11,7 @@ const phases = {
     "public/peak.svg",
     "src/icons.js",
     "src/main.js",
+    "src/player.js",
     "src/map.js",
     "src/style.css",
     "src/run.js",
@@ -18,6 +19,7 @@ const phases = {
   ],
   "2 · Visuals and audio": [
     "src/view.js",
+    "src/replay.js",
     "src/suspension.js",
     "src/orbit.js",
     "src/skier.js",
@@ -42,6 +44,7 @@ const phases = {
     "tests/motion.test.js",
     "tests/suspension.test.js",
     "tests/orbit.test.js",
+    "tests/replay.test.js",
     "tests/snow.test.js",
     "tests/resort.test.js",
     "scripts/offline.js",

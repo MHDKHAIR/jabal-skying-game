@@ -65,13 +65,13 @@ function spring(rate) {
   };
 }
 
-export function suspension() {
+export function bodyFilter() {
   const pitch = spring(20),
     bank = spring(17),
     extension = spring(29),
     distance = spring(16);
   let resets;
-  return (r, dt, height) => {
+  return (r, dt) => {
     const reset = resets !== r.resets || dt === 0 || r.travel !== "ski";
     resets = r.resets;
     const ground = surface(r.x, r.d, r.park);
@@ -96,6 +96,21 @@ export function suspension() {
       reset,
     );
     const cameraY = y + back * 0.29 + 1.69 - r.jump * 0.025;
+    return { pitch: bodyPitch, bank: bodyBank, y, cameraY, back };
+  };
+}
+
+export function suspension() {
+  const filter = bodyFilter();
+  return (r, dt, height, recorded) => {
+    const {
+      pitch: bodyPitch,
+      bank: bodyBank,
+      y,
+      cameraY,
+      back,
+    } = recorded ?? filter(r, dt);
+    const planted = !r.air && !r.stun && r.travel === "ski";
     const rotation = new Quaternion().setFromEuler(
       new Euler(bodyPitch, -r.turn, bodyBank, "YXZ"),
     );

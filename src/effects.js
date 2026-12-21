@@ -1,5 +1,5 @@
 import * as T from "three";
-import { surface } from "./mountain.js";
+import { surface, random } from "./mountain.js";
 import { tracks, bootprints } from "./tracks.js";
 
 function particles(scene, n, size) {
@@ -27,21 +27,22 @@ function particles(scene, n, size) {
   return { cloud, pos, mat };
 }
 export function effects(scene, height, scale) {
+  const pattern = random(1978);
   const snow = particles(scene, 2400, 0.081);
   const spray = particles(scene, 480, 0.105);
   const plume = particles(scene, 160, 0.57);
   plume.mat.blending = T.NormalBlending;
   plume.mat.color.set(0xe4f3ff);
   const flakes = Array.from({ length: snow.pos.count }, () => [
-    Math.random() * 40,
-    Math.random() * 22,
-    Math.random() * 38,
+    pattern() * 40,
+    pattern() * 22,
+    pattern() * 38,
   ]);
   const dust = [];
   const trace = tracks(scene, height);
   const prints = bootprints(scene, height);
   let emitted = 0;
-  return (run, weather, dt, brake, orbit) => {
+  function update(run, weather, dt, brake, orbit, history = false) {
     trace(run, run.travel === "tour" ? 0 : brake, scale);
     prints(run, scale);
     const { x, d, time, turn, lean } = run;
@@ -49,7 +50,7 @@ export function effects(scene, height, scale) {
     snow.cloud.visible = weather > 0.01;
     snow.mat.opacity = weather * 0.98;
     snow.cloud.position.set(x, y, -d);
-    if (snow.cloud.visible) {
+    if (!history && snow.cloud.visible) {
       flakes.forEach(([a, b, c], i) =>
         snow.pos.setXYZ(
           i,
@@ -63,6 +64,7 @@ export function effects(scene, height, scale) {
     if (run.travel === "ski" && !run.air && run.speed > 1 && dt > 0) {
       // Throw powder outwards from the tails. A loaded outer edge, braking
       // or a landing generates a wider, taller fan.
+      const rand = history ? random(Math.round(run.time * 90)) : Math.random;
       const loose = run.depth + 0.05 * weather;
       const pressure =
         0.085 + Math.abs(lean) + brake + run.impact * 4 + loose * 2.7;
@@ -70,11 +72,11 @@ export function effects(scene, height, scale) {
       const dx = Math.sin(turn),
         dd = Math.cos(turn);
       for (; emitted >= 1; emitted--) {
-        const side = Math.random() < 0.5 + lean * 0.32 ? -1 : 1;
-        const cross = side * (0.14 + Math.random() * 0.12);
-        const velocity = side * (0.65 + Math.random() * 1.7) - lean * 2.2;
-        const back = Math.random() * 2.2;
-        const ahead = -0.42 - Math.random() * 0.39;
+        const side = rand() < 0.5 + lean * 0.32 ? -1 : 1;
+        const cross = side * (0.14 + rand() * 0.12);
+        const velocity = side * (0.65 + rand() * 1.7) - lean * 2.2;
+        const back = rand() * 2.2;
+        const ahead = -0.42 - rand() * 0.39;
         const px = x + cross * dd + ahead * dx,
           pd = d - cross * dx + ahead * dd;
         dust.push({
@@ -83,8 +85,8 @@ export function effects(scene, height, scale) {
           z: -pd,
           vx: velocity * dd - back * dx,
           vz: velocity * dx + back * dd,
-          vy: Math.random() * (1.35 + pressure * 0.54 + 1.6 * loose),
-          age: -dt * Math.random(),
+          vy: rand() * (1.35 + pressure * 0.54 + 1.6 * loose),
+          age: -dt * rand(),
         });
       }
     }
@@ -107,5 +109,11 @@ export function effects(scene, height, scale) {
     plume.cloud.geometry.setDrawRange(0, Math.ceil(dust.length / 3));
     spray.mat.opacity = 0.34;
     plume.mat.opacity = 0.17 + 0.46 * run.depth;
+  }
+  update.reset = () => {
+    trace.reset();
+    prints.reset();
+    emitted = dust.length = 0;
   };
+  return update;
 }

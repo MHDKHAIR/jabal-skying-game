@@ -27,6 +27,25 @@ Drag with the left or right mouse button to look all the way around your skier. 
 
 Press **C**, double-click the scene or select **Reset view** to return to the chase camera.
 
+### Instant replay and photos
+
+Press **V** during a run or choose **Instant replay** in Pause or on the results screen. The game freezes while you review up to the last 20 seconds. Replay opens in a side view, starting one second before the most recent jump at half speed when possible. With no jumps it plays the last five seconds at normal speed. Drag the timeline to review earlier moments.
+
+For a first action shot, queue a backflip in the freestyle park with **F**, land it, then press **V**. Select the diamond under the timeline to freeze the jump at its highest point above the snow. Drag to frame the skier and choose **Save photo**. The browser downloads a JPEG with a 1,920-pixel long edge and no interface.
+
+| Replay action                       | Control                                         |
+| ----------------------------------- | ----------------------------------------------- |
+| Play or pause                       | Space or the play button                        |
+| Step one frame                      | Left or right arrow, or the buttons beside Play |
+| Go to the beginning or end          | Home or End                                     |
+| Freeze at a jump peak               | Select its diamond                              |
+| Change speed                        | 0.25×, 0.5× or 1×                               |
+| Frame a shot                        | Chase, Side, Front or Above, then drag or zoom  |
+| Download the current photo          | P or Save photo                                 |
+| Return to the run, Pause or results | V, Escape or the top-right button               |
+
+Replay is silent. It uses a separate camera and leaves live time, scores and achievements unchanged. The clip stays in memory for the current run only. Save photos before restarting, leaving the run or reloading. Replay reconstructs the spray and recent tracks, so individual snow particles can differ from live play.
+
 ### Walking and exploration
 
 Select **Explore mountain** and choose one of three lift stations or five trailheads. You arrive in boots. Open the map again with **M** or the map button. The orange dot marks your position. Choosing a destination during a timed run switches to free exploration. Opening and closing the map alone preserves the run. The map and lifts are on the main mountain. Both walking modes also work in the freestyle park.
@@ -83,12 +102,13 @@ The browser stores the selected skier, sound, weather, downhill time, best trick
 
 ## Scope and implementation
 
-Version 0.5.1 has one bounded alpine resort with about 700 metres of vertical drop and a separate freestyle park. The map uses a wider cross-slope scale for readability. The chalet buildings have exteriors only. Travel and gear changes are simplified. Additional mountains, multiplayer and full-body motion capture remain future work.
+Version 0.6.0 has one bounded alpine resort with about 700 metres of vertical drop and a separate freestyle park. The map uses a wider cross-slope scale for readability. The chalet buildings have exteriors only. Travel and gear changes are simplified. Additional mountains, multiplayer and full-body motion capture remain future work.
 
 - Vanilla JavaScript and Three.js render the scene. The scene loads on demand after opening the character picker or starting a run.
 - The custom articulated skier uses two-bone inverse kinematics to position knees and elbows. Pole strokes, edging, braking, grab reach and landing compression respond to the simulation. The character viewer runs the same pose solver. Each outfit combines shaped fabric panels, a curved reflective visor, ski boots and bindings into 20 meshes, with a separate strap mesh when carrying skis. The visor shader approximates a mountain reflection.
 - A fixed-step simulation advances the skier at 90 Hz. The custom contact model samples both skis and weights them during turns. Airborne motion follows gravity in world space with horizontal drag. Rotations use assisted timing with a tuck modifier. Rigged ragdolls and independently simulated ski bodies remain future work. Terrain and tree positions are deterministic.
 - The camera and skier share an interpolated position between simulation steps. Each ski follows the snow mesh independently. As the knees flex over uneven ground, damped springs smooth the upper body's motion. Landing impacts briefly deepen the crouch. These changes affect the animation and leave scoring and ski physics unchanged.
+- A circular buffer keeps 1,801 samples at 90 Hz including both endpoints. Replay interpolates recorded motion and suspension, reconstructs joint positions on the snow and cuts across fast travel and recovery. Replaying a jump never calls the scoring logic.
 - The snow shader combines a procedural relief texture with curved grooming grooves and a baked shadow mask. Tree crowns use curved, crossed image planes. Branches between the skier and camera fade out. Tracks follow the visible terrain triangles, retaining up to 240 recent paired segments. They are visual and do not permanently deform the surface.
 - The snow model approximates flotation and resistance using local drift depth, edge load and speed. It is tuned for accessible play. Powder depth is simulated, independent of actual conditions at Zermatt.
 - The menu art, distant panorama and fir cutout are generated assets. The skier, terrain, markings, particles and wind audio are procedural. Fonts come from Fontsource and icons from Lucide.

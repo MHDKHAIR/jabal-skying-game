@@ -68,7 +68,7 @@ export function tracks(scene, height) {
     }
     cursor++;
   }
-  return (r, brake, scale = 1) => {
+  function update(r, brake, scale = 1) {
     if (r.travel === "boots" || r.ride || r.air || r.stun || r.speed < 0.35) {
       previous = null;
       return;
@@ -105,7 +105,13 @@ export function tracks(scene, height) {
       }
     }
     previous = target;
+  }
+  update.reset = () => {
+    geometry.setDrawRange(0, 0);
+    cursor = 0;
+    previous = null;
   };
+  return update;
 }
 
 // Alternate heel and toe stamps at the planted foot. Tilt the prints to
@@ -130,7 +136,7 @@ export function bootprints(scene, height) {
   const step = new T.Object3D();
   let last = null,
     index = 0;
-  return (run, scale) => {
+  function update(run, scale) {
     if (run.travel !== "boots" || run.ride || run.gait < 0.25) {
       last = null;
       return;
@@ -154,5 +160,10 @@ export function bootprints(scene, height) {
       marks.instanceMatrix.needsUpdate = true;
     }
     last = beat;
+  }
+  update.reset = () => {
+    marks.count = index = 0;
+    last = null;
   };
+  return update;
 }

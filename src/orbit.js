@@ -38,7 +38,16 @@ export function orbitCamera() {
     );
     // Raise the ray over the snow, including any ridge between the two ends.
     // Shorten it before a chalet instead of letting a wall hide the skier.
-    const desired = riding ? Math.max(radius, 3.4) : radius;
+    // Leave room for the cabin's near face and its full width on phones.
+    const desired = riding
+      ? Math.max(
+          radius,
+          1.65 +
+            1.65 /
+              (Math.tan((camera.fov * Math.PI) / 360) *
+                Math.min(1, camera.aspect)),
+        )
+      : radius;
     let reach = desired,
       rise = offset.y;
     for (let i = 1; i <= 32; i++) {
@@ -73,6 +82,12 @@ export function orbitCamera() {
     },
     get pitch() {
       return pitch;
+    },
+    setAngle(azimuth, elevation, distance) {
+      active = true;
+      yaw = azimuth;
+      pitch = elevation;
+      radius = distance;
     },
     rotate,
     zoom,

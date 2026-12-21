@@ -25,6 +25,8 @@ const num = (n) => Math.round(n).toLocaleString("en-US");
 const two = (n) => String(n).padStart(2, "0");
 const clock = (t) => two(Math.floor(t / 60)) + ":" + two(Math.floor(t % 60));
 let previousTick,
+  recording,
+  playback,
   view,
   game,
   run,
@@ -129,6 +131,10 @@ function controls() {
     ["Walk forward / back", "W / S"],
     ["Turn / walk faster", "A or D / Shift"],
     ["Mountain map", "M outside park"],
+    ["Instant replay / return", "V"],
+    ["Replay play / pause", "Space"],
+    ["Replay step one frame", "← / →"],
+    ["Save replay photo", "P"],
     ["Look around", "Drag the mouse"],
     ["Zoom in or out", "Mouse wheel"],
     ["Reset camera", "C or double-click"],
@@ -150,6 +156,7 @@ function controls() {
     "Controls",
     `<p>Beyond the blue markers, deeper snow slows your turns and cushions landings. Jump anywhere or ride straight over the blue arrows in Freestyle park. Tap a direction in the air for one full rotation. Tap again to chain tricks. Finish upright to score.</p>
     ${list.map(([text, key]) => `<div class="row">${text}<kbd>${key}</kbd></div>`).join("")}
+    <p>Choose Instant replay in Pause or after finishing. Drag the timeline to rewind up to 20 seconds. Select a diamond to freeze a jump at its peak. Drag the scene to frame a photo.</p>
     <p>On touchscreens, tap Backflip near a ramp to queue it. Controls switch to tricks in midair. Hold Grab for at least 0.2 seconds. Tap early to leave time for landing.</p>`,
     "controls",
   );
@@ -226,7 +233,39 @@ modal.addEventListener("keydown", (e) => {
   e.preventDefault();
   locker.angle += e.key === "ArrowLeft" ? -0.18 : 0.18;
 });
+function openReplay() {
+  if (!["pause", "run", "finish"].includes(mode)) return;
+  const source = mode;
+  stopOrbitDrag();
+  keys = {};
+  wind(false);
+  clearTimeout(noticeTimer);
+  $("#toast").textContent = "";
+  modal.close();
+  $(".hud").hidden = true;
+  mode = "replay";
+  function exit() {
+    stopOrbitDrag();
+    playback.close();
+    playback = null;
+    $(".hud").hidden = false;
+    mode = source;
+    last = performance.now();
+    if (source !== "run") modal.showModal();
+    else if (document.hidden) pause();
+  }
+  playback = game.replayPlayer(
+    screen,
+    view,
+    recording.clip(),
+    exit,
+    notify,
+    source === "finish" ? "Results" : source === "pause" ? "Back" : "Resume",
+  );
+  last = performance.now();
+}
 function pause() {
+  if (mode === "replay") return playback.pause();
   if (mode !== "run") return;
   stopOrbitDrag();
   mode = "pause";
@@ -237,6 +276,7 @@ function pause() {
     `<p>${run.park ? "Freestyle park" : "Zermatt"} · ${num(run.d)} m of ${num(finish)} m · ${num(run.score)} pts</p>
     ${weather()}
     <nav>${button("resume", "Play", "Resume", "primary")}
+    ${button("replay", "Clapperboard", "Instant replay")}
     ${button("restart", "RotateCcw", run.explore ? "Return to summit" : "Restart run")}
     ${button("recover", "Mountain", run.ride ? "Finish ride" : "Recover to trail")}
     ${button("sound", profile.sound ? "Volume2" : "VolumeX", profile.sound ? "Mute sound" : "Enable sound")}
@@ -267,7 +307,7 @@ function results() {
     <div class="row">Landed combos <b>${run.combos}</b></div>
     <div class="row">Top speed <b>${num(run.top)} km/h</b></div>
     <div class="row">Distance <b>${num(run.distance)} m</b></div>
-    <nav>${button("restart", "RotateCcw", "Ski again", "primary")}${button("menu", "House", "Main menu")}</nav>`,
+    <nav>${button("restart", "RotateCcw", "Ski again", "primary")}${button("replay", "Clapperboard", "Instant replay")}${button("menu", "House", "Main menu")}</nav>`,
     "results",
     false,
   );
@@ -298,6 +338,8 @@ async function start(park = false, destination = null) {
   run = newRun(park);
   previousTick = null;
   if (destination !== null) travelTo(run, destination);
+  recording = game.recorder();
+  recording.record(run, keys, profile.snow);
   close();
   canvas.hidden = false;
   $("#cover").hidden = true;
@@ -477,7 +519,7 @@ function renderRun(dt) {
   else if (run.time < 6 && !run.stun)
     hint = touch
       ? "Hold arrows to steer · Drag to look"
-      : "A / D  Steer    ·    Space  Jump    ·    Drag to look";
+      : "A / D  Steer    ·    Space  Jump    ·    Drag to look    ·    V  Replay";
   $("#hint").textContent = hint;
   const card = $("#trick");
   card.hidden = !air && (!landing || run.time - landing.time > 2.1);
@@ -510,15 +552,17 @@ function renderRun(dt) {
 function frame(t) {
   const dt = Math.max(0, Math.min(0.15, (t - last) / 1000));
   last = t;
+  if (mode === "replay") playback.draw(dt);
   if (panel === "skier") view.preview(candidate, t / 1000, locker);
   if (mode === "run") {
     const beat = Math.floor(run.stride / Math.PI + 0.5);
     acc += dt;
     const passed = run.passed,
       previousLanding = run.landing;
-    while (acc >= 1 / 90) {
+    while (!run.done && acc >= 1 / 90) {
       previousTick = game.snapshot(run);
       step(run, keys, Number(profile.snow), 1 / 90);
+      recording.record(run, keys, profile.snow);
       keys.jump = false;
       keys.trick = null;
       acc -= 1 / 90;
@@ -562,6 +606,8 @@ document.addEventListener("click", async (e) => {
   if (!action) return;
   if (profile.sound) initSound();
   switch (action) {
+    case "replay":
+      return openReplay();
     case "recenter":
       return recenter();
     case "travel":
@@ -711,7 +757,10 @@ const bindings = {
   Space: "jump",
 };
 window.addEventListener("keydown", (e) => {
-  if (e.ctrlKey || e.altKey || e.metaKey || e.repeat) return;
+  if (e.ctrlKey || e.altKey || e.metaKey) return;
+  if (mode === "replay") return playback.key(e);
+  if (e.repeat) return;
+  if (e.code === "KeyV") return openReplay();
   if (e.code === "KeyM" && (mode === "map" || mode === "run"))
     return mode === "map" ? resume() : openMap();
   if (mode !== "run") return;
@@ -768,10 +817,21 @@ function stopOrbitDrag() {
 }
 function recenter() {
   stopOrbitDrag();
+  if (playback) return playback.angle("Chase");
   view.orbit.reset();
   $(".recenter").hidden = true;
 }
-const onSnow = (e) => mode === "run" && !e.target.closest("button");
+const onSnow = (e) =>
+  (mode === "run" || mode === "replay") &&
+  !e.target.closest("button, input, .film-console");
+function cameraControl() {
+  if (playback) {
+    playback.angle("Free");
+    return view.review;
+  }
+  $(".recenter").hidden = false;
+  return view.orbit;
+}
 screen.addEventListener("pointerdown", (e) => {
   if (!onSnow(e) || cameraDrag || ![0, 2].includes(e.button)) return;
   screen.setPointerCapture(e.pointerId);
@@ -779,14 +839,13 @@ screen.addEventListener("pointerdown", (e) => {
   screen.classList.add("orbiting");
 });
 screen.addEventListener("pointermove", (e) => {
-  if (!cameraDrag || e.pointerId !== cameraDrag.id || mode !== "run") return;
+  if (!cameraDrag || e.pointerId !== cameraDrag.id) return;
   const dx = e.clientX - cameraDrag.x,
     dy = e.clientY - cameraDrag.y;
   if (!dx && !dy) return;
-  view.orbit.rotate(dx, dy, screen.clientWidth, screen.clientHeight);
+  cameraControl().rotate(dx, dy, screen.clientWidth, screen.clientHeight);
   cameraDrag.x = e.clientX;
   cameraDrag.y = e.clientY;
-  $(".recenter").hidden = false;
 });
 screen.addEventListener("lostpointercapture", (e) => {
   if (cameraDrag?.id === e.pointerId) stopOrbitDrag();
@@ -802,11 +861,10 @@ screen.addEventListener(
   (e) => {
     if (!onSnow(e) || e.ctrlKey || e.metaKey) return;
     e.preventDefault();
-    view.orbit.zoom(
+    cameraControl().zoom(
       e.deltaY *
         (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? screen.clientHeight : 1),
     );
-    $(".recenter").hidden = false;
   },
   { passive: false },
 );
