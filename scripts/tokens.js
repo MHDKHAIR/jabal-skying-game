@@ -1,0 +1,47 @@
+import { readFileSync, readdirSync } from "node:fs";
+import { encode } from "gpt-tokenizer/encoding/o200k_base";
+
+// Count each file once, including whitespace. This is a source inventory.
+// It has no access to the agent session or API usage records.
+const phases = {
+  "1 · Foundation": [
+    ".gitignore",
+    "package.json",
+    "index.html",
+    "public/peak.svg",
+    "src/icons.js",
+    "src/main.js",
+    "src/style.css",
+    "src/run.js",
+  ],
+  "2 · Visuals and audio": [
+    "src/view.js",
+    "src/skier.js",
+    "src/effects.js",
+    "src/audio.js",
+  ],
+  "3 · Mountain": ["src/mountain.js", "src/landscape.js"],
+  "4 · Progression": ["src/progress.js"],
+  "5 · Testing and tools": ["tests/simulation.test.js", "scripts/tokens.js"],
+};
+const seen = new Set();
+let total = 0;
+for (const [phase, files] of Object.entries(phases)) {
+  let count = 0;
+  for (const file of files) {
+    if (seen.has(file)) throw new Error("Duplicate file " + file);
+    seen.add(file);
+    const size = encode(readFileSync(file, "utf8")).length;
+    if (process.argv.includes("--files")) console.log(file, size);
+    count += size;
+  }
+  total += count;
+  console.log(phase.padEnd(27), count.toLocaleString("en-US"));
+}
+for (const dir of ["src", "scripts", "tests"]) {
+  for (const file of readdirSync(dir, { recursive: true })) {
+    if (/\.(css|js|ts|html)$/.test(file) && !seen.has(dir + "/" + file))
+      throw new Error("Assign a phase to " + file);
+  }
+}
+console.log("Total source tokens".padEnd(27), total.toLocaleString("en-US"));

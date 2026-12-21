@@ -1,0 +1,60 @@
+export const goals = [
+  ["First tracks", "Ski 100 m in one run", 100, (r) => r.distance >= 100],
+  ["Air time", "Land a jump", 100, (r) => r.bestAir > 0],
+  [
+    "Into the trees",
+    "Venture 70 m from the centre",
+    150,
+    (r) => Math.abs(r.x) >= 70,
+  ],
+  [
+    "Gate keeper",
+    "Pass 5 gates in a single descent",
+    150,
+    (r) => r.passed >= 5,
+  ],
+  ["Full throttle", "Reach 90 km/h", 200, (r) => r.top >= 90],
+  ["Powder day", "Ski 500 m in snowy weather", 200, (r) => r.powder >= 500],
+  ["Valley bound", "Finish a descent", 250, (r) => r.done],
+  [
+    "Clean line",
+    "Finish with no crashes or resets",
+    350,
+    (r) => r.done && !r.hits,
+  ],
+  [
+    "Slalom ace",
+    "Pass all 24 gates in one descent",
+    500,
+    (r) => r.passed === 24,
+  ],
+];
+export const xp = (profile) =>
+  goals.reduce(
+    (sum, [, , value], i) => sum + (profile.earned.includes(i) ? value : 0),
+    0,
+  );
+export function save(profile) {
+  try {
+    localStorage.setItem("jabal-v1", JSON.stringify(profile));
+  } catch {}
+}
+export function load() {
+  const initial = { skier: 0, snow: false, sound: true, earned: [], best: 0 };
+  try {
+    return { ...initial, ...JSON.parse(localStorage.getItem("jabal-v1")) };
+  } catch {
+    return initial;
+  }
+}
+export function check(r, p) {
+  const unlocked = [];
+  goals.forEach(([name, , points, test], i) => {
+    if (!p.earned.includes(i) && test(r)) {
+      p.earned.push(i);
+      unlocked.push(name + "  ·  +" + points + " XP");
+    }
+  });
+  if (unlocked.length) save(p);
+  return unlocked;
+}
