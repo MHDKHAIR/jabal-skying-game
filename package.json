@@ -1,11 +1,12 @@
 {
   "name": "jabal-skiing",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "offline": "node scripts/offline.js",
     "preview": "vite preview",
     "test": "node --test tests/*.test.js",
     "tokens": "node scripts/tokens.js"

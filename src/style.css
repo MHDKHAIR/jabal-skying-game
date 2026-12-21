@@ -685,3 +685,258 @@ dialog .weather button {
     height: 170px;
   }
 }
+.new {
+  font-size: 10px;
+  font-weight: 850;
+  letter-spacing: 0.085em;
+  border-radius: 4px;
+  padding: 4px 7px;
+  background: var(--accent);
+  margin-left: auto;
+}
+.score {
+  position: absolute;
+  right: calc(var(--side) + 60px);
+  top: var(--edge);
+  background: #081c33bf;
+  border: 1px solid #fff5;
+  border-radius: 16px;
+  padding: 9px 14px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  letter-spacing: 0.06em;
+  font-weight: 700;
+  font-size: 12px;
+}
+.score strong {
+  font: italic 900 26px/1.1 var(--title);
+  letter-spacing: 0;
+}
+#trick {
+  position: absolute;
+  left: 50%;
+  top: 12%;
+  transform: translateX(-50%);
+  text-align: center;
+  min-width: 212px;
+  width: max-content;
+  max-width: 90%;
+  padding: 13px 22px 15px;
+  border-radius: 14px;
+  background: linear-gradient(120deg, #0b223bea, #0a1a2ed9);
+  box-shadow: 0 6px 20px #0e345327;
+  overflow: hidden;
+  pointer-events: none;
+}
+#trick b {
+  display: block;
+  font: italic 900 clamp(22px, 3.8vh, 38px)/1 var(--title);
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+#trick small {
+  font-weight: 620;
+  font-size: 14px;
+}
+.rotation {
+  height: 4px;
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  background: #fff3;
+}
+.rotation i {
+  height: 100%;
+  display: block;
+  background: #7ccaff;
+}
+.land .rotation i {
+  background: #75efce;
+}
+.land small {
+  color: #75efce;
+}
+.fall .rotation i {
+  background: var(--accent);
+}
+.fall small {
+  color: #ffad98;
+}
+body:has(#trick:not([hidden])) #toast {
+  top: auto;
+  bottom: 16%;
+  font-size: 14px;
+}
+.touch.aerial {
+  display: none;
+}
+@media (pointer: coarse), (max-width: 760px) {
+  .flying .ground {
+    display: none;
+  }
+  .flying .aerial {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 7px;
+    max-width: 420px;
+    margin: auto;
+  }
+  .aerial button {
+    width: auto;
+    height: 44px;
+    font-size: 14px;
+    border-radius: 13px;
+    background: #0a1f37ce;
+  }
+  .aerial button:nth-child(n) {
+    margin: 0;
+    font-size: 14px;
+  }
+  .aerial button:nth-child(3),
+  .aerial button:nth-child(4) {
+    background: #e03b1e;
+  }
+  .aerial button:active {
+    background: #5085b2;
+  }
+  .flying #hint {
+    display: none;
+  }
+  .flying .meter {
+    bottom: calc(5% + 99px);
+  }
+  #hint {
+    top: auto;
+    bottom: calc(6% + 147px);
+  }
+  #trick {
+    top: 15%;
+  }
+  body:has(#trick:not([hidden])) #toast {
+    bottom: 30%;
+    font-size: 12px;
+    width: max-content;
+    max-width: 90%;
+    padding: 9px 14px;
+  }
+}
+@media (max-width: 620px) {
+  .score {
+    right: calc(var(--side) + 46px);
+    padding: 8px 9px;
+    font-size: 10px;
+    gap: 4px;
+  }
+  .score strong {
+    font-size: 21px;
+  }
+  .readout {
+    padding: 10px;
+    gap: 7px;
+    font-size: 14px;
+  }
+  .readout span {
+    padding-left: 7px;
+  }
+  .readout svg {
+    width: 16px;
+  }
+}
+@media (max-height: 620px) and (orientation: landscape) {
+  nav {
+    gap: 0;
+    margin-top: 3vh;
+  }
+  main nav button {
+    height: 7.7vh;
+  }
+  #trick {
+    top: 5%;
+    padding: 8px 13px 12px;
+    min-width: 135px;
+    max-width: 40%;
+  }
+  #trick small {
+    font-size: 12px;
+  }
+  .score {
+    right: calc(var(--side) + 44px);
+    padding: 5px 10px;
+  }
+  .readout {
+    padding: 9px;
+    font-size: 13px;
+  }
+  #hint {
+    bottom: 4%;
+    font-size: 12px;
+  }
+  .flying .meter {
+    bottom: 4%;
+  }
+  .touch button {
+    height: 46px;
+    width: 50px;
+  }
+  .aerial button:nth-child(n) {
+    height: 36px;
+    width: auto;
+    font-size: 13px;
+  }
+  #hint:not(:empty) {
+    padding: 8px 12px;
+    max-width: 52%;
+    white-space: normal;
+  }
+}
+
+.queue {
+  display: none;
+}
+@media (pointer: coarse), (max-width: 760px) {
+  .queue:not([hidden]) {
+    display: flex;
+    position: absolute;
+    bottom: calc(4% + 78px);
+    right: 4%;
+    padding: 13px 18px;
+    font-size: 15px;
+    border-radius: 26px;
+    background: #ed4424;
+    font-weight: 700;
+    touch-action: manipulation;
+  }
+  .queue[aria-pressed="true"] {
+    background: #10263be8;
+    border: 1px solid #fff9;
+  }
+}
+@media (max-width: 760px) and (orientation: portrait) {
+  #hint {
+    bottom: auto;
+    top: 15%;
+    width: max-content;
+  }
+  body:has(#trick:not([hidden])) #toast {
+    bottom: auto;
+    top: 26%;
+    max-width: 85%;
+  }
+  #toast:not(:empty) {
+    width: max-content;
+    max-width: 88%;
+    font-size: 13px;
+  }
+}
+@media (max-height: 620px) and (orientation: landscape) {
+  .queue:not([hidden]) {
+    bottom: calc(4% + 55px);
+    font-size: 13px;
+    padding: 10px 12px;
+  }
+  .flying .meter {
+    bottom: calc(5% + 83px);
+  }
+}

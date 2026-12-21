@@ -1,5 +1,13 @@
 import * as T from "three";
-import { finish, line, height, trees, gates, random } from "./mountain.js";
+import {
+  finish,
+  line,
+  surface,
+  lips,
+  trees,
+  gates,
+  random,
+} from "./mountain.js";
 
 function texture(w, h, paint) {
   const canvas = document.createElement("canvas");
@@ -12,7 +20,7 @@ function texture(w, h, paint) {
   return map;
 }
 
-function snowSurface() {
+function snowSurface(park) {
   const rand = random(1234);
   const detail = texture(512, 512, (c) => {
     const pixels = c.createImageData(512, 512);
@@ -35,12 +43,40 @@ function snowSurface() {
     c.translate(512, 128);
     c.scale(2, 2);
     for (let d = -64; d < 2496; d++) {
+      if (park) {
+        c.fillStyle = "#f8fcff";
+        c.fillRect(-13, d, 26, 1.1);
+        continue;
+      }
       for (let lane = -1; lane <= 1; lane++) {
         c.fillStyle = lane === 0 ? "#f8fcff" : "#eff6ff";
         c.fillRect(line(d, lane) - 10, d, 20, 1.1);
       }
     }
+    if (park) {
+      for (const lip of lips) {
+        for (const side of [-1, 1]) {
+          c.fillStyle = "#6598c5";
+          c.fillRect(5 * side - 0.18, lip - 14, 0.36, 14);
+          c.fillStyle = "#ed492c";
+          c.fillRect(5 * side - 0.18, lip - 2, 0.36, 2);
+        }
+        c.fillStyle = "#2a669c";
+        c.fillRect(-5, lip - 0.6, 10, 0.6);
+        c.strokeStyle = "#5489b6";
+        c.lineWidth = 0.65;
+        for (let i = 0; i < 3; i++) {
+          const d = lip - 10 + i * 2.7;
+          c.beginPath();
+          c.moveTo(-2, d);
+          c.lineTo(0, d + 1.4);
+          c.lineTo(2, d);
+          c.stroke();
+        }
+      }
+    }
     for (const t of trees) {
+      if (park && Math.abs(t.x) < 18) continue;
       c.save();
       c.translate(t.x, t.d);
       c.rotate(0.49);
@@ -63,14 +99,22 @@ function snowSurface() {
       "uniform sampler2D albedo;\n" +
       shader.fragmentShader.replace(
         "#include <map_fragment>",
-        "#include <map_fragment>\n diffuseColor *= texture2D(albedo, vMapUv / vec2(64.,320.));",
+        `#include <map_fragment>
+         diffuseColor *= texture2D(albedo, vMapUv / vec2(64.,320.));
+         float track = vMapUv.x * 84.;
+         float fade = 1. - smoothstep(.08,.47,fwidth(track));
+         diffuseColor.rgb *= 1. + fade * .043 * sin(track*6.283185);
+         vec2 grain = floor(vMapUv * 420.);
+         float crystal = fract(52.982 * fract(dot(grain,vec2(.06711,.005837))));
+         diffuseColor.rgb += step(.995,crystal) * .32 * fade;`,
       );
   };
   return mat;
 }
 
-export function landscape(scene, fir) {
-  const ground = snowSurface();
+export function landscape(scene, fir, park) {
+  const height = (x, d) => surface(x, d, park);
+  const ground = snowSurface(park);
   const pine = new T.MeshBasicMaterial({
     map: fir,
     alphaTest: 0.47,
@@ -84,11 +128,24 @@ export function landscape(scene, fir) {
     const chunk = new T.Group();
     scene.add(chunk);
     chunks.push({ start, chunk });
-    const grid = new T.PlaneGeometry(512, 128, 192, 48);
+    // Add closely spaced rows and columns around each takeoff for a precise lip.
+    const nearLip = park && lips.some((d) => d >= start - 5 && d < start + 142);
+    const xs = Array.from({ length: 193 }, (_, i) => ((i - 96) * 512) / 192);
+    const ds = Array.from({ length: 49 }, (_, i) => start + (i * 128) / 48);
+    if (nearLip) {
+      xs.push(-5, 5);
+      for (const lip of lips)
+        for (let i = -14; i <= 5; i++) {
+          if (lip + i > start && lip + i < start + 128) ds.push(lip + i);
+        }
+      xs.sort((a, b) => a - b);
+      ds.sort((a, b) => a - b);
+    }
+    const grid = new T.PlaneGeometry(512, 128, xs.length - 1, ds.length - 1);
     const { position, uv } = grid.attributes;
     for (let i = 0; i < position.count; i++) {
-      const x = position.getX(i),
-        d = start + 64 + position.getY(i);
+      const x = xs[i % xs.length],
+        d = ds[ds.length - 1 - Math.floor(i / xs.length)];
       position.setXYZ(i, x, height(x, d), -d);
       uv.setXY(i, (x + 256) / 512, (d + 64) / 2560);
     }
@@ -96,7 +153,10 @@ export function landscape(scene, fir) {
     const snow = new T.Mesh(grid, ground);
     snow.receiveShadow = true;
     chunk.add(snow);
-    const local = trees.filter((t) => t.d >= start && t.d < start + 128);
+    const local = trees.filter(
+      (t) =>
+        t.d >= start && t.d < start + 128 && (!park || Math.abs(t.x) >= 18),
+    );
     const forest = new T.InstancedMesh(plane, pine, local.length * 2);
     local.forEach(({ x, d, h }, i) => {
       ob.position.set(x, height(x, d) + h * 0.46, -d);
@@ -115,19 +175,31 @@ export function landscape(scene, fir) {
     const posts = [];
     const post = (x, d, y, w, h, depth, c) =>
       posts.push({ x, d, y: height(x, d) + y, w, h, depth, c });
-    for (const { x, d } of gates) {
-      if (d < start || d >= start + 128) continue;
-      for (const s of [-1, 1]) {
-        post(x + s * 6, d, 1.25, 0.085, 2.85, 0.085, 0xfa3216);
-        post(x + s * 6.72, d, 2.12, 1.42, 0.84, 0.05, 0xff3816);
-        post(x + s * 6.72, d, 2.12, 0.51, 0.133, 0.066, 0xffffff);
-        post(x + s * 6.72, d, 2.12, 0.133, 0.51, 0.066, 0xffffff);
+    if (park)
+      for (const d of lips) {
+        if (d < start || d >= start + 128) continue;
+        for (const s of [-1, 1]) {
+          const x = s * 5;
+          post(x, d, 1, 0.11, 2.1, 0.11, 0x203951);
+          post(x + s * 0.36, d, 1.58, 0.72, 1.14, 0.055, 0xff3f18);
+          for (let i = 0; i < 3; i++)
+            post(x + s * 0.36, d, 1.39 + i * 0.24, 0.44, 0.087, 0.07, 0xffffff);
+        }
       }
-    }
+    if (!park)
+      for (const { x, d } of gates) {
+        if (d < start || d >= start + 128) continue;
+        for (const s of [-1, 1]) {
+          post(x + s * 6, d, 1.25, 0.085, 2.85, 0.085, 0xfa3216);
+          post(x + s * 6.72, d, 2.12, 1.42, 0.84, 0.05, 0xff3816);
+          post(x + s * 6.72, d, 2.12, 0.51, 0.133, 0.066, 0xffffff);
+          post(x + s * 6.72, d, 2.12, 0.133, 0.51, 0.066, 0xffffff);
+        }
+      }
     for (let d = start + 16; d < start + 128; d += 32) {
       for (const s of [-1, 1]) {
-        for (const lane of [-1, 0, 1]) {
-          const x = line(d, lane) + s * 10;
+        for (const lane of park ? [0] : [-1, 0, 1]) {
+          const x = park ? s * 13 : line(d, lane) + s * 10;
           post(x, d, 0.61, 0.09, 1.52, 0.09, 0x19578e);
           post(x, d, 1.31, 0.14, 0.212, 0.14, 0xffffff);
         }

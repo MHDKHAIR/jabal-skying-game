@@ -13,9 +13,13 @@ npm run dev
 
 Open the URL Vite prints. For a production build, run `npm run build` and serve `dist/` at the origin root, or run `npm run preview` to check the build locally.
 
+Run `npm run offline` to package a single `JABAL.html` with textures, fonts and JavaScript embedded. Open the file in a WebGL 2 browser. Local file storage policies vary between browsers.
+
 ## Play
 
 Choose a character, select Clear or Snowy and press **Start skiing**. Gravity starts the descent. Snowy conditions reduce visibility and increase drag. Change weather mid-run from Pause and resume to see the transition.
+
+For a first trick, choose **Freestyle park**. Stay straight and press **F** or tap **Backflip** before the first ramp. The skier launches automatically off the blue arrows. Ride the 12 ramps for points, or jump anywhere on either course.
 
 | Action                 | Key                   |
 | ---------------------- | --------------------- |
@@ -27,15 +31,30 @@ Choose a character, select Clear or Snowy and press **Start skiing**. Gravity st
 | Reset to nearest trail | R                     |
 | Pause or resume        | Escape                |
 
-Touch controls cover steering, braking, jumping and pause. On a tree collision the skier automatically recovers. A crash or manual reset forfeits the Clean line achievement for that run.
+### Freestyle controls
 
-The browser stores the selected skier, sound, weather, personal best and nine one-time achievements in local storage. XP advances the player one level per 500 points. A reload ends the active run. Saves are local to the same browser and site.
+| Action                                                | Key                   |
+| ----------------------------------------------------- | --------------------- |
+| Queue or cancel a backflip within 55 m of a park ramp | F                     |
+| Frontflip or backflip in flight                       | W / S or up / down    |
+| Left or right 360° spin                               | A / D or left / right |
+| Left or right side flip                               | Q / E                 |
+| Left or right ski grab                                | Hold Z / X for 0.2 s  |
+| Tuck to rotate faster                                 | Hold Shift            |
+
+Tap a direction once per rotation. A second tap queues another trick. On a longer jump try a double flip or a spin with a grab. A grab scores once per ski per jump. Touch controls change to tricks during flight. You can also tap Backflip while approaching a park ramp.
+
+Landing quality depends on orientation relative to the snow and impact speed. Multipliers range from 0.5× for unstable to 2× for perfect. A crash forfeits that jump's points. The personal best time is for downhill only. Park runs compete on total points.
+
+On a tree collision the skier automatically recovers. A crash or manual reset forfeits the Clean line achievement for that run.
+
+The browser stores the selected skier, sound, weather, downhill time, best trick, best complete park score and 13 one-time achievements in local storage. XP advances the player one level per 500 points. A reload ends the active run. Saves are local to the same browser and site.
 
 ## Scope and implementation
 
-This first build has one bounded downhill area with about 700 metres of vertical drop. Additional mountains, lifts, villages, multiplayer and full-body motion capture remain future work.
+Version 0.2 has two bounded courses with about 700 metres of vertical drop. Additional mountains, lifts, villages, multiplayer and full-body motion capture remain future work.
 
 - Vanilla JavaScript and Three.js render the scene. The scene loads on demand after opening the character picker or starting a run.
-- A fixed-step simulation advances the skier at 90 Hz. The camera, joint poses and snow effects respond to speed and steering. Terrain and tree positions are deterministic.
+- A fixed-step simulation advances the skier at 90 Hz. The custom contact model samples both skis and weights them during turns. Airborne motion follows gravity in world space with horizontal drag. Rotations use assisted timing with a tuck modifier. Rigged ragdolls and independently simulated ski bodies remain future work. Terrain and tree positions are deterministic.
 - The menu art, distant panorama and fir cutout are generated assets. The skier, terrain, markings, particles and wind audio are procedural. Fonts come from Fontsource and icons from Lucide.
 - Run `npm test` for physics and progression checks. Run `npm run tokens -- --files` to reproduce the [phase counts](TOKENS.md).

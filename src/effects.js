@@ -1,5 +1,5 @@
 import * as T from "three";
-import { height } from "./mountain.js";
+import { surface } from "./mountain.js";
 
 function particles(scene, n, size) {
   const geometry = new T.BufferGeometry();
@@ -51,7 +51,7 @@ export function effects(scene) {
     idx = 0;
   return (run, weather, dt, brake) => {
     const { x, d, time, turn, lean } = run;
-    const y = height(x, d);
+    const y = surface(x, d, run.park);
     snow.cloud.visible = weather > 0.01;
     snow.mat.opacity = weather * 0.98;
     snow.cloud.position.set(x, y, -d);
@@ -74,20 +74,23 @@ export function effects(scene) {
       if (prev && Math.hypot(x - prev[0][0], d - prev[0][1]) < 3) {
         for (let i = 0; i < 2; i++)
           for (const [a, b] of [prev[i], p[i]]) {
-            points.setXYZ(idx++ % 400, a, height(a, b) + 0.047, -b);
+            points.setXYZ(idx++ % 400, a, surface(a, b, run.park) + 0.047, -b);
           }
         points.needsUpdate = true;
       }
       prev = p;
       const amount =
-        (0.2 + Math.abs(lean) + Number(brake)) * run.speed * dt * 24;
+        (0.15 + Math.abs(lean) + Number(brake) + run.impact * 4) *
+        run.speed *
+        dt *
+        24;
       for (let j = 0; j < amount; j++)
         dust.push({
           x: x + Math.random() * 0.42 - 0.21,
           y: y + 0.08,
           z: -d,
           vx: (Math.random() - 0.5) * 3 - lean * 3,
-          vy: Math.random() * 3,
+          vy: Math.random() * (2 + run.impact * 3),
           age: 0,
         });
     } else prev = null;

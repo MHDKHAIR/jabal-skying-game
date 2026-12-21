@@ -28,6 +28,15 @@ export const goals = [
     500,
     (r) => r.passed === 24,
   ],
+  ["Upside down", "Land a front, back or side flip", 200, (r) => r.flips > 0],
+  ["Full circle", "Land a 360° spin", 150, (r) => r.spins > 0],
+  ["Combo artist", "Land two tricks in one jump", 300, (r) => r.combos > 0],
+  [
+    "Park regular",
+    "Land five scoring jumps in one park run",
+    400,
+    (r) => r.park && r.landed >= 5,
+  ],
 ];
 export const xp = (profile) =>
   goals.reduce(
@@ -40,7 +49,15 @@ export function save(profile) {
   } catch {}
 }
 export function load() {
-  const initial = { skier: 0, snow: false, sound: true, earned: [], best: 0 };
+  const initial = {
+    skier: 0,
+    snow: false,
+    sound: true,
+    earned: [],
+    best: 0,
+    record: 0,
+    parkBest: 0,
+  };
   try {
     return { ...initial, ...JSON.parse(localStorage.getItem("jabal-v1")) };
   } catch {

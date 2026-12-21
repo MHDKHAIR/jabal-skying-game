@@ -49,3 +49,26 @@ for (let d = -10; d < finish + 70; d += 6) {
 // Jitter within each row changes the order. The collision loop stops at the
 // first tree beyond the skier, so the complete list must be sorted.
 trees.sort((a, b) => a.d - b.d);
+
+// A straight park line with space on either side to bypass the jumps.
+// The same surface is sampled by the ski contacts and the visible snow mesh.
+export const lips = Array.from({ length: 12 }, (_, i) => 45 + 200 * i);
+export function parkBase(x, d) {
+  return (
+    -0.29 * d +
+    0.6 * Math.sin(x / 17) +
+    Math.max(0, Math.abs(x) - 170) ** 2 * 0.004
+  );
+}
+export function ramp(x, d) {
+  const i = Math.round((d - 45) / 200);
+  if (i < 0 || i >= lips.length) return 0;
+  const offset = d - lips[i];
+  if (offset < -14 || offset > 5) return 0;
+  const side = clamp((8 - Math.abs(x)) / 3, 0, 1);
+  const rise = offset <= 0 ? (1 + offset / 14) ** 2 : 1 - offset / 5;
+  return side * rise * (i === 0 ? 2.85 : 2.55);
+}
+export function surface(x, d, park) {
+  return park ? parkBase(x, d) + ramp(x, d) : height(x, d);
+}

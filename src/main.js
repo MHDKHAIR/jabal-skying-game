@@ -3,8 +3,9 @@ import "./style.css";
 import { icon } from "./icons.js";
 import { newRun, step, recover } from "./run.js";
 import { load, save, goals, xp, check } from "./progress.js";
-import { finish, altitude, height, gates } from "./mountain.js";
-import { initSound, wind } from "./audio.js";
+import { displayTrick } from "./freestyle.js";
+import { finish, altitude, surface, gates, lips } from "./mountain.js";
+import { initSound, wind, thump } from "./audio.js";
 
 const $ = (s) => document.querySelector(s);
 const screen = $("#screen"),
@@ -69,6 +70,7 @@ function menu() {
       <div class="brand"><h1>JABAL</h1><div class="subtitle"><i></i>ALPINE SKIING</div></div>
       <nav aria-label="Main menu">
       ${button("start", "Play", "Start skiing" + icon("ArrowRight"), "primary")}
+      ${button("park", "Wind", 'Freestyle park <span class="new">NEW</span>')}
       ${button("skier", "UserRound", "Character")}
       ${button("goals", "Trophy", "Achievements")}
       ${button("controls", "Gamepad2", "Controls")}
@@ -98,7 +100,7 @@ function dialog(title, content, id, canClose = true) {
 function achievements() {
   dialog(
     "Achievements",
-    `<p>${profile.earned.length} of ${goals.length} unlocked · ${num(xp(profile))} XP earned</p>
+    `<p>${profile.earned.length} of ${goals.length} unlocked · ${num(xp(profile))} XP earned</p><p>Best trick · ${num(profile.record)} pts<br>Best park run · ${num(profile.parkBest)} pts</p>
   ${goals
     .map(([title, desc, value], i) => {
       const done = profile.earned.includes(i);
@@ -115,14 +117,20 @@ function controls() {
     ["Brake", "S or ↓"],
     ["Tuck for speed", "Shift"],
     ["Jump", "Space"],
+    ["Queue park backflip", "F before ramp"],
+    ["Front / back flip", "W / S or ↑ / ↓"],
+    ["Spin 360°", "A / D or ← / →"],
+    ["Side flip", "Q / E"],
+    ["Grab a ski", "Hold Z / X"],
+    ["Rotate faster", "Shift"],
     ["Recover to trail", "R"],
     ["Pause or resume", "Esc"],
   ];
   dialog(
     "Controls",
-    `<p>Gravity gets you moving. Follow the red gates or explore the forest trails. Reach the valley 2.4 km downhill.</p>
+    `<p>Jump anywhere or ride straight over the blue arrows in Freestyle park. Tap a direction in the air for one full rotation. Tap again to chain tricks. Finish upright to score.</p>
     ${list.map(([text, key]) => `<div class="row">${text}<kbd>${key}</kbd></div>`).join("")}
-    <p>On touchscreens, hold the arrows to turn and the centre buttons to brake or jump.</p>`,
+    <p>On touchscreens, tap Backflip near a ramp to queue it. Controls switch to tricks in midair. Hold Grab for at least 0.2 seconds. Tap early to leave time for landing.</p>`,
     "controls",
   );
 }
@@ -167,7 +175,7 @@ function pause() {
   wind(false);
   dialog(
     "Paused",
-    `<p>Zermatt · ${num(run.d)} m of ${num(finish)} m</p>
+    `<p>${run.park ? "Freestyle park" : "Zermatt"} · ${num(run.d)} m of ${num(finish)} m · ${num(run.score)} pts</p>
     ${weather()}
     <nav>${button("resume", "Play", "Resume", "primary")}
     ${button("restart", "RotateCcw", "Restart run")}
@@ -186,13 +194,17 @@ function resume() {
 function results() {
   mode = "finish";
   wind(false);
-  if (!profile.best || run.time < profile.best) profile.best = run.time;
+  if (run.park) profile.parkBest = Math.max(run.score, profile.parkBest);
+  else if (!profile.best || run.time < profile.best) profile.best = run.time;
   save(profile);
   dialog(
     "Run complete",
-    `<p>Zermatt · Personal best ${clock(profile.best)}</p>
+    `<p>${run.park ? "Park best · " + num(profile.parkBest) + " pts" : "Zermatt · Personal best " + clock(profile.best)}</p>
     <div class="row">Time <b>${clock(run.time)}</b></div>
-    <div class="row">Gates <b>${run.passed} / 24</b></div>
+    <div class="row">${run.park ? "Ramps <b>" + run.launches + " / 12" : "Gates <b>" + run.passed + " / 24"}</b></div>
+    <div class="row">Freestyle score <b>${num(run.score)} pts</b></div>
+    <div class="row">Best trick <b>${num(run.bestTrick)} pts</b></div>
+    <div class="row">Landed combos <b>${run.combos}</b></div>
     <div class="row">Top speed <b>${num(run.top)} km/h</b></div>
     <div class="row">Distance <b>${num(run.distance)} m</b></div>
     <nav>${button("restart", "RotateCcw", "Ski again", "primary")}${button("menu", "House", "Main menu")}</nav>`,
@@ -200,7 +212,7 @@ function results() {
     false,
   );
 }
-async function start() {
+async function start(park = false) {
   close();
   mode = "loading";
   keys = {};
@@ -211,7 +223,7 @@ async function start() {
   }
   try {
     await view.prepare();
-    view.start(profile.skier, profile.snow);
+    view.start(profile.skier, profile.snow, park);
   } catch (error) {
     console.error(error);
     mode = "menu";
@@ -222,16 +234,30 @@ async function start() {
     );
     return;
   }
-  run = newRun();
+  run = newRun(park);
   close();
   canvas.hidden = false;
   $("#cover").hidden = true;
   screen.innerHTML = `<div class="hud">
     <header><div class="readout">${icon("Flag")}<b id="gates"></b><span id="time"></span></div>
     ${circle("pause", "Pause", "Pause game")}</header>
+    <div class="score"><strong id="points">0</strong> PTS</div>
+    <div id="trick" hidden><b></b><small></small><div class="rotation"><i></i></div></div>
     <div class="meter"><div><b id="speed"></b> km/h</div><small id="alt"></small></div>
     <div id="hint"></div><div class="progress"><i></i></div>
-    <div class="touch">${["left", "right", "brake", "jump"].map((k, i) => `<button data-key="${k}" aria-label="${k}">${["←", "→", "Brake", "Jump"][i]}</button>`).join("")}</div>
+    <button class="queue" data-action="queue" hidden>Backflip</button><div class="touch ground">${["left", "right", "brake", "jump"].map((k, i) => `<button data-key="${k}" aria-label="${k}">${["←", "→", "Brake", "Jump"][i]}</button>`).join("")}</div>
+    <div class="touch aerial">${[
+      ["leftSpin", "Spin ↶"],
+      ["rightSpin", "Spin ↷"],
+      ["front", "Front"],
+      ["back", "Back"],
+      ["leftRoll", "Roll L"],
+      ["rightRoll", "Roll R"],
+      ["grabLeft", "Grab L"],
+      ["grabRight", "Grab R"],
+    ]
+      .map(([key, label]) => `<button data-key="${key}">${label}</button>`)
+      .join("")}</div>
     </div>`;
   acc = 0;
   last = performance.now();
@@ -247,19 +273,76 @@ function renderRun(dt) {
     run.jump ? 0 : Math.abs(run.lean) + Number(!!keys.brake),
   );
   $("#speed").textContent = num(run.speed * 3.6);
-  $("#alt").textContent = num(altitude + height(run.x, run.d)) + " m altitude";
-  $("#gates").textContent = run.passed + " / " + gates.length;
+  $("#alt").textContent =
+    num(altitude + surface(run.x, run.d, run.park)) + " m altitude";
+  $("#gates").textContent = run.park
+    ? run.launches + " / " + lips.length
+    : run.passed + " / " + gates.length;
   $("#time").textContent = clock(run.time);
   $(".progress i").style.width = (run.d / finish) * 100 + "%";
-  $("#hint").textContent = run.stun
-    ? "Recovering…"
-    : Math.abs(run.x) > 199
-      ? "Turn back toward the trails"
-      : run.time < 6
-        ? matchMedia("(pointer:coarse)").matches
-          ? "Hold arrows to steer"
-          : "A / D  Steer    ·    S  Brake    ·    Space  Jump    ·    Esc  Pause"
-        : "";
+  const touch = matchMedia("(pointer:coarse)").matches;
+  const { air, landing } = run;
+  const next = lips[run.lipIndex];
+  const distance = next - run.d;
+  const spot = run.park && distance > 0 && distance < 55;
+  const queued = $(".queue");
+  queued.hidden = !!air || !spot || !!run.stun;
+  queued.textContent = run.pending ? "Cancel flip" : "Backflip";
+  queued.setAttribute("aria-pressed", !!run.pending);
+  $(".hud").classList.toggle("flying", !!air);
+  $("#points").textContent = num(run.score);
+  let hint = "";
+  if (air)
+    hint = touch
+      ? "Tap a trick · Finish upright"
+      : "W / S  Flip    ·    A / D  Spin    ·    Q / E  Roll    ·    Z / X  Grab";
+  else if (Math.abs(run.x) > 199) hint = "Turn back toward the trails";
+  else if (spot)
+    hint =
+      "Ramp in " +
+      Math.ceil(distance) +
+      " m  ·  " +
+      (Math.abs(run.x) > 5
+        ? run.x > 0
+          ? "Steer left"
+          : "Steer right"
+        : run.pending
+          ? "Backflip queued"
+          : touch
+            ? "Ride over the arrows"
+            : "F  Queue backflip");
+  else if (run.time < 6 && !run.stun)
+    hint = touch
+      ? "Hold arrows to steer"
+      : "A / D  Steer    ·    Space  Jump    ·    W / S  Flip in air";
+  $("#hint").textContent = hint;
+  const card = $("#trick");
+  card.hidden = !air && (!landing || run.time - landing.time > 2.1);
+  if (!card.hidden && !air) $("#hint").textContent = "";
+  if (!card.hidden) {
+    card.className = air ? "air" : landing.grade === "Crash" ? "fall" : "land";
+    const title = air
+      ? displayTrick(air) || "In the air"
+      : landing.name || landing.grade;
+    card.querySelector("b").textContent = title;
+    card.querySelector("small").textContent = air
+      ? run.airtime.toFixed(1) +
+        " s   ·   " +
+        run.jump.toFixed(1) +
+        " m" +
+        (air.queued ? "   ·   Next trick queued" : "")
+      : landing.reason ||
+        (landing.score
+          ? landing.grade +
+            " ×" +
+            landing.factor +
+            "   ·   +" +
+            num(landing.score) +
+            " pts"
+          : "Jump landed");
+    card.querySelector("i").style.width =
+      (air?.active ? air.rotation / 3.6 : 100) + "%";
+  }
 }
 function frame(t) {
   const dt = Math.max(0, Math.min(0.15, (t - last) / 1000));
@@ -267,11 +350,19 @@ function frame(t) {
   if (panel === "skier") view.preview(candidate, t / 1000);
   if (mode === "run") {
     acc += dt;
-    const passed = run.passed;
+    const passed = run.passed,
+      previousLanding = run.landing;
     while (acc >= 1 / 90) {
       step(run, keys, Number(profile.snow), 1 / 90);
       keys.jump = false;
+      keys.trick = null;
       acc -= 1 / 90;
+    }
+    if (profile.sound && previousLanding !== run.landing)
+      thump(run.stun ? 1 : run.impact, !!run.stun);
+    if (run.bestTrick > profile.record) {
+      profile.record = run.bestTrick;
+      save(profile);
     }
     const rewards = check(run, profile);
     if (rewards.length) notify(rewards.join("  /  "));
@@ -298,9 +389,18 @@ document.addEventListener("click", async (e) => {
   if (!action) return;
   if (profile.sound) initSound();
   switch (action) {
+    case "queue":
+      if (mode === "run" && run.park) {
+        if (run.air) keys.trick = "back";
+        else run.pending = run.pending ? null : "back";
+      }
+      return;
     case "start":
-    case "restart":
       return start();
+    case "park":
+      return start(true);
+    case "restart":
+      return start(run.park);
     case "pause":
       return pause();
     case "resume":
@@ -358,7 +458,21 @@ document.addEventListener("click", async (e) => {
 document.addEventListener("fullscreenchange", () => {
   if (mode === "menu") menu();
 });
+const tricks = {
+  KeyW: "front",
+  ArrowUp: "front",
+  KeyS: "back",
+  ArrowDown: "back",
+  KeyA: "leftSpin",
+  ArrowLeft: "leftSpin",
+  KeyD: "rightSpin",
+  ArrowRight: "rightSpin",
+  KeyQ: "leftRoll",
+  KeyE: "rightRoll",
+};
 const bindings = {
+  KeyZ: "grabLeft",
+  KeyX: "grabRight",
   ArrowLeft: "left",
   KeyA: "left",
   ArrowRight: "right",
@@ -373,27 +487,48 @@ const bindings = {
 };
 window.addEventListener("keydown", (e) => {
   if (mode !== "run" || e.ctrlKey || e.altKey || e.metaKey) return;
-  if (!bindings[e.code] && !["Escape", "KeyR"].includes(e.code)) return;
+  if (
+    !bindings[e.code] &&
+    !tricks[e.code] &&
+    !["Escape", "KeyR", "KeyF"].includes(e.code)
+  )
+    return;
   e.preventDefault();
   if (e.repeat) return;
   if (e.code === "Escape") {
     pause();
     return;
   }
+  if (
+    e.code === "KeyF" &&
+    run.park &&
+    !run.stun &&
+    !run.air &&
+    lips[run.lipIndex] - run.d < 55
+  ) {
+    run.pending = run.pending ? null : "back";
+    return;
+  }
   if (e.code === "KeyR") {
     run.hits++;
     recover(run);
   }
+  if (tricks[e.code] && (run.air || keys.jump)) {
+    keys.trick = tricks[e.code];
+    return;
+  }
   if (bindings[e.code]) keys[bindings[e.code]] = true;
 });
 window.addEventListener("keyup", (e) => {
-  if (bindings[e.code] !== "jump") keys[bindings[e.code]] = false;
+  if (bindings[e.code] && bindings[e.code] !== "jump")
+    keys[bindings[e.code]] = false;
 });
 screen.addEventListener("pointerdown", (e) => {
   const key = e.target.dataset.key;
   if (!key) return;
   e.target.setPointerCapture(e.pointerId);
-  keys[key] = true;
+  if (Object.values(tricks).includes(key)) keys.trick = key;
+  else keys[key] = true;
 });
 screen.addEventListener("lostpointercapture", (e) => {
   const k = e.target.dataset.key;

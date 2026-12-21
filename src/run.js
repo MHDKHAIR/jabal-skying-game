@@ -1,15 +1,19 @@
 import {
   clamp,
-  height,
   finish,
   limit,
   gates,
   line,
   trees,
+  surface,
+  lips,
 } from "./mountain.js";
+import { flight, rotate, grade } from "./freestyle.js";
 
-export function newRun() {
+const gravity = 9.81;
+export function newRun(park = false) {
   return {
+    park,
     x: 0,
     d: 0,
     speed: 5,
@@ -30,11 +34,26 @@ export function newRun() {
     stun: 0,
     invincible: 0,
     done: false,
+    score: 0,
+    bestTrick: 0,
+    landed: 0,
+    flips: 0,
+    spins: 0,
+    combos: 0,
+    air: null,
+    landing: null,
+    pending: null,
+    impact: 0,
+    bank: 0,
+    pitch: 0,
+    load: 0,
+    lipIndex: 0,
+    launches: 0,
+    treeIndex: 0,
   };
 }
-
 export function recover(run) {
-  const lanes = [-1, 0, 1].map((n) => line(run.d, n));
+  const lanes = run.park ? [0] : [-1, 0, 1].map((n) => line(run.d, n));
   run.x = lanes.sort((a, b) => Math.abs(a - run.x) - Math.abs(b - run.x))[0];
   Object.assign(run, {
     speed: 4,
@@ -44,10 +63,108 @@ export function recover(run) {
     vy: 0,
     stun: 0,
     invincible: 1,
+    air: null,
+    pending: null,
+    impact: 0,
+    load: 0,
+    bank: 0,
+    pitch: 0,
+    airtime: 0,
   });
 }
 
-// Integrate at a fixed timestep so turning and jump height don't depend on frame rate.
+// Sample the tip and tail along each ski. Pressure shifts to the outside ski
+// during a carve. Positive heading points right, d is horizontal distance downhill.
+export function contact(r) {
+  const dx = Math.sin(r.turn),
+    dd = Math.cos(r.turn);
+  const sample = (side, ahead) =>
+    surface(r.x + dx * ahead + side * dd, r.d + dd * ahead - side * dx, r.park);
+  const left = sample(-0.18, 0),
+    right = sample(0.18, 0);
+  const leftSlope = (sample(-0.18, 0.7) - sample(-0.18, -0.7)) / 1.4;
+  const rightSlope = (sample(0.18, 0.7) - sample(0.18, -0.7)) / 1.4;
+  const weight = 0.5 + 0.4 * r.lean;
+  const slope = weight * leftSlope + (1 - weight) * rightSlope;
+  return {
+    slope,
+    bank: Math.atan((right - left) / 0.36),
+    pitch: Math.atan(slope),
+  };
+}
+function crash(r, reason) {
+  r.pending = null;
+  r.stun = 1.18;
+  r.hits++;
+  r.speed = 0;
+  r.landing = { grade: "Crash", reason, score: 0, time: r.time };
+  r.air = null;
+  r.jump = r.vy = 0;
+}
+function takeoff(r, ground, slope, boost) {
+  r.air = flight();
+  r.air.queued = r.pending;
+  r.pending = null;
+  r.airtime = 0;
+  r.air.y = ground;
+  r.pitch = Math.atan(slope);
+  r.vy = r.speed * slope + boost;
+}
+function touchDown(r) {
+  const ski = contact(r);
+  const hit = Math.max(0, (r.speed * ski.slope - r.vy) * Math.cos(ski.pitch));
+  const result = grade(
+    r.air,
+    hit,
+    Math.hypot(r.pitch - ski.pitch, r.bank - ski.bank),
+  );
+  if (result.grade === "Crash") {
+    crash(r, result.reason);
+    return;
+  }
+  r.impact = Math.min(1, hit / 9);
+  r.landing = { ...result, time: r.time };
+  r.bestAir = Math.max(r.bestAir, r.airtime);
+  r.speed *=
+    result.grade === "Unstable" ? 0.63 : clamp(1 - hit * 0.009, 0.8, 1);
+  r.score += result.score;
+  r.bestTrick = Math.max(r.bestTrick, result.score);
+  if (result.score) r.landed++;
+  r.flips += result.tricks.filter((t) => t.includes("flip")).length;
+  r.spins += result.tricks.filter((t) => t.includes("360")).length;
+  if (result.tricks.length >= 2) r.combos++;
+  r.air = null;
+  r.jump = r.vy = 0;
+  r.pitch = ski.pitch;
+  r.bank = ski.bank;
+}
+
+function glide(r, k, snow, dt) {
+  const steer = Number(!!k.right) - Number(!!k.left);
+  r.lean += (steer - r.lean) * dt * 7;
+  // Limit turn rate at speed to avoid instantaneous heading changes.
+  const grip = 1 - 0.19 * snow;
+  const rate = clamp((steer * 1.08 - r.turn) * 3.1, -2.45, 2.45);
+  r.turn += rate * dt * grip * Math.min(1, 19 / Math.max(1, r.speed));
+  const ski = contact(r);
+  r.pitch = ski.pitch;
+  r.bank = ski.bank;
+  r.load = (r.lean * r.speed) / 28;
+  const normal = gravity * Math.cos(ski.pitch);
+  const friction = normal * (0.018 + 0.016 * snow + 0.055 * Math.abs(r.load));
+  const drag = (0.0041 + snow * 0.0013 - 0.00135 * r.tuck) * r.speed ** 2;
+  const thrust = k.brake
+    ? -13
+    : -gravity * Math.sin(ski.pitch) + (k.push ? 1.55 : 0);
+  r.speed = clamp(r.speed + dt * (thrust - drag - friction), 0, 36);
+  if (k.jump) {
+    const pop = 5.8 + 0.027 * r.speed;
+    takeoff(r, surface(r.x, r.d, r.park), ski.slope, pop);
+  }
+}
+
+// Integrate at a fixed timestep. In flight gravity acts in world space,
+// independent of what the mountain is doing underneath the skier.
 export function step(r, k, snow, dt) {
   if (r.done) return;
   r.time += dt;
@@ -57,24 +174,20 @@ export function step(r, k, snow, dt) {
     return;
   }
   r.invincible = Math.max(0, r.invincible - dt);
-  const steer = Number(!!k.right) - Number(!!k.left);
-  r.tuck += (Number(!!k.tuck) - r.tuck) * dt * 6;
-  r.lean += (steer - r.lean) * dt * 7;
-  if (k.jump && r.jump === 0) {
-    r.vy = 5.1 + 0.045 * r.speed;
-    r.airtime = 0;
-  }
-  const ground = height(r.x, r.d);
-  if (r.jump === 0) {
-    r.turn += (steer * 1.08 - r.turn) * dt * 3.1;
-    const slope =
-      ground - height(r.x + Math.sin(r.turn), r.d + Math.cos(r.turn));
-    const drag = (0.0046 + snow * 0.0014 - 0.0014 * r.tuck) * r.speed ** 2;
-    const thrust = k.brake ? -13 : 9.81 * slope + (k.push ? 1.35 : 0);
-    r.speed = clamp(
-      r.speed + dt * (thrust - drag - Math.abs(r.turn) * 0.72),
-      0,
-      36,
+  r.impact *= Math.exp(-dt * 7);
+  r.tuck += (Number(!!k.tuck) - r.tuck) * dt * 7;
+  const ground = surface(r.x, r.d, r.park);
+  if (!r.air) glide(r, k, snow, dt);
+  if (r.air) {
+    r.speed *= Math.exp(-0.0012 * r.speed * dt);
+    r.lean *= Math.exp(-6 * dt);
+    if (r.vy >= 0) r.bank *= Math.exp(-6 * dt);
+    rotate(
+      r.air,
+      k.trick,
+      r.tuck,
+      Number(!!k.grabRight) - Number(!!k.grabLeft),
+      dt,
     );
   }
   const oldD = r.d;
@@ -85,34 +198,50 @@ export function step(r, k, snow, dt) {
     r.turn = 0;
     r.speed *= 0.97;
   }
-  const drop = ground - height(r.x, r.d);
-  if (r.vy || r.jump) {
-    r.jump = Math.max(0, r.jump + r.vy * dt);
-    r.vy -= 9.81 * dt;
-    r.airtime += dt;
-    if (!r.jump) {
-      r.vy = 0;
-      r.bestAir = Math.max(r.bestAir, r.airtime);
+  const y = surface(r.x, r.d, r.park);
+  const lip = lips[r.lipIndex];
+  if (r.park && oldD < lip && r.d >= lip) {
+    r.lipIndex++;
+    if (!r.air && r.speed > 6 && Math.abs(r.x) < 5.5) {
+      const slope =
+        (surface(r.x, lip, true) - surface(r.x, lip - 0.25, true)) / 0.25;
+      takeoff(r, surface(r.x, lip, true), slope * Math.cos(r.turn), 1.2);
+      r.launches++;
     }
+    r.pending = null;
   }
-  r.distance += Math.hypot(r.speed * dt, drop);
+  if (r.air) {
+    r.airtime += dt;
+    r.air.y += r.vy * dt - (gravity * dt * dt) / 2;
+    r.vy -= gravity * dt;
+    r.jump = Math.max(0, r.air.y - y);
+    // Let the rider spot the slope progressively as the skis descend.
+    const landingSurface = contact(r);
+    const target = landingSurface.pitch;
+    if (r.vy < 0)
+      r.bank += (landingSurface.bank - r.bank) * (1 - Math.exp(-7 * dt));
+    const response = r.vy < 0 ? 6 : 1.6;
+    r.pitch += (target - r.pitch) * (1 - Math.exp(-response * dt));
+    if (!r.jump) touchDown(r);
+  }
+  r.distance += Math.hypot(r.speed * dt, ground - y);
   if (snow > 0.5) r.powder += r.speed * dt;
   r.top = Math.max(r.top, r.speed * 3.6);
   const g = gates[r.gateIndex];
-  if (g && oldD < g.d && r.d >= g.d) {
+  if (!r.park && g && oldD < g.d && r.d >= g.d) {
     r.gateIndex++;
     if (Math.abs(r.x - g.x) < 6) r.passed++;
   }
-  r.done = r.d >= finish;
-  if (!r.invincible && !r.done) {
-    for (const t of trees) {
-      if (t.d > r.d + 1) break;
-      if (t.d > r.d - 1 && (t.x - r.x) ** 2 + (t.d - r.d) ** 2 < 0.92) {
-        r.stun = 1.1;
-        r.speed = 0;
-        r.hits++;
+  if (!r.invincible && !r.stun) {
+    while (trees[r.treeIndex]?.d < r.d - 1) r.treeIndex++;
+    for (let i = r.treeIndex; i < trees.length && trees[i].d <= r.d + 1; i++) {
+      const t = trees[i];
+      if (r.park && Math.abs(t.x) < 18) continue;
+      if (r.jump < t.h && (t.x - r.x) ** 2 + (t.d - r.d) ** 2 < 0.92) {
+        crash(r, "Tree collision");
         break;
       }
     }
   }
+  r.done = r.d >= finish && !r.air;
 }

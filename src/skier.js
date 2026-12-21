@@ -123,8 +123,11 @@ export function createSkier(style) {
     const glove = oval(body, black, 0.067, 0.088, 0.071, 0, 0, 0);
     const pole = limb(body, black, null, null, 0.012, 0.008);
     const ring = oval(body, black, 0.045, 0.013, 0.045, 0, 0, 0);
-    return (lean, tuck, jump, phase, brake) => {
-      foot.position.x = s * (0.172 + brake * 0.072);
+    return (lean, tuck, jump, phase, brake, grab) => {
+      const holding = grab === s;
+      foot.position.x = s * (0.172 + brake * 0.072 + jump * 0.039);
+      foot.position.y = holding ? 0.22 * jump : 0;
+      foot.rotation.x = holding ? 0.22 : 0;
       foot.rotation.y = s * brake * 0.21;
       foot.rotation.z = -lean * 0.27;
       const k = [
@@ -132,7 +135,11 @@ export function createSkier(style) {
         0.518 - 0.09 * tuck,
         0.035 - 0.228 - 0.081 * tuck - 0.114 * jump,
       ];
-      calf([foot.position.x, 0.24, 0.024], k);
+      if (holding) {
+        k[0] += 0.09 * s;
+        k[1] += 0.14;
+      }
+      calf([foot.position.x, 0.24 + foot.position.y, 0.024], k);
       knee.position.set(...k);
       thigh(k, [s * 0.105 + body.position.x, body.position.y, body.position.z]);
       const swing = s * Math.sin(phase) * 0.07 * (1 - tuck);
@@ -142,10 +149,24 @@ export function createSkier(style) {
         0.067 + 0.28 * tuck + 0.293 * jump + swing,
         -0.084 - 0.216 * tuck + swing,
       ];
+      if (holding) {
+        const target = new T.Vector3(
+          foot.position.x,
+          foot.position.y + 0.04,
+          -0.29,
+        );
+        target
+          .sub(body.position)
+          .applyQuaternion(body.quaternion.clone().invert());
+        hand.splice(0, 3, ...target.toArray());
+        e[0] = s * 0.295;
+        e[1] = 0.13;
+        e[2] = -0.08;
+      }
       const tip = [
         hand[0] + s * (0.219 + 0.28 * tuck),
-        hand[1] - 0.97 + 0.44 * tuck,
-        hand[2] + 0.634 + 0.472 * tuck,
+        hand[1] - 0.97 + 0.44 * tuck + 0.63 * jump,
+        hand[2] + 0.634 + 0.472 * tuck + 0.24 * jump,
       ];
       upper([s * 0.189, 0.47, 0], e);
       lower(e, hand);
@@ -155,7 +176,7 @@ export function createSkier(style) {
       ring.position.set(...tip);
     };
   });
-  function pose(lean, tuck, jump, phase, brake) {
+  function pose(lean, tuck, jump, phase, brake, grab) {
     body.position.set(
       0.204 * lean,
       0.829 -
@@ -167,10 +188,10 @@ export function createSkier(style) {
     );
     body.rotation.set(
       -0.273 - 0.587 * tuck + 0.123 * jump,
-      lean * 0.21,
+      lean * 0.21 + (grab || 0) * 0.24,
       -lean * 0.329,
     );
-    for (const side of sides) side(lean, tuck, jump, phase, brake);
+    for (const side of sides) side(lean, tuck, jump, phase, brake, grab);
   }
   pose(0, 0, 0, 0, 0);
   return { root, pose };

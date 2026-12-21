@@ -3,7 +3,7 @@ import { createSkier, skiers } from "./skier.js";
 export { skiers };
 import { landscape } from "./landscape.js";
 import { effects } from "./effects.js";
-import { height, clamp } from "./mountain.js";
+import { surface, clamp } from "./mountain.js";
 
 function panorama(scene, map) {
   const mat = new T.ShaderMaterial({
@@ -84,7 +84,11 @@ export function createView(canvas) {
   lights(locker);
   const riders = skiers.map(createSkier);
   const loader = new T.TextureLoader();
-  let setup, terrain, sky, fx, light, weather, player;
+  let setup, terrain, sky, fx, light, weather, player, pine, cameraHeight;
+  const courses = new Map();
+  const pivot = new T.Vector3(),
+    spin = new T.Quaternion(),
+    euler = new T.Euler();
   function prepare() {
     return (setup ??= Promise.all(
       ["alps", "fir"].map((file) => loader.loadAsync("/" + file + ".png")),
@@ -92,7 +96,7 @@ export function createView(canvas) {
       .then(([map, fir]) => {
         map.colorSpace = fir.colorSpace = T.SRGBColorSpace;
         sky = panorama(scene, map);
-        terrain = landscape(scene, fir);
+        pine = fir;
         light = lights(scene);
         const sun = light.sun;
         sun.castShadow = true;
@@ -144,7 +148,16 @@ export function createView(canvas) {
     player.pose(0, 0, 0, t * 2, 0);
     renderer.render(locker, portrait);
   }
-  function start(index, snow) {
+  function start(index, snow, park) {
+    cameraHeight = null;
+    if (!courses.has(park)) {
+      const group = new T.Group();
+      const draw = landscape(group, pine, park);
+      scene.add(group);
+      courses.set(park, { group, draw });
+    }
+    for (const [key, course] of courses) course.group.visible = key === park;
+    terrain = courses.get(park).draw;
     select(index);
     scene.add(player.root);
     if (fx) {
@@ -165,7 +178,7 @@ export function createView(canvas) {
     size(camera);
     weather += (Number(snow) - weather) * Math.min(1, dt * 1.65);
     const { x, d, turn, lean, tuck, jump } = r,
-      y = height(x, d);
+      y = surface(x, d, r.park);
     const { sun, ambient } = light;
     sky.storm.value = weather;
     sky.wide.value = camera.aspect;
@@ -178,24 +191,57 @@ export function createView(canvas) {
     sun.intensity = 2.06 - weather * 1.75;
     ambient.intensity = 1.64 + 0.96 * weather;
     terrain(d);
-    const pitch = Math.atan(height(x + Math.sin(turn), d + Math.cos(turn)) - y);
-    player.root.position.set(x, y + 0.017 + jump, -d);
-    player.root.rotation.set(pitch, -turn, r.stun ? 1.26 : 0, "YXZ");
+    const air = r.air;
+    const airborne = clamp(jump * 2, 0, 1);
+    const crouch = clamp(
+      0.17 +
+        0.75 * tuck +
+        0.68 * r.impact +
+        airborne * (air?.active ? 0.47 : 0.12) +
+        0.26 * Math.abs(lean),
+      0,
+      1,
+    );
+    const root = player.root;
+    root.rotation.set(r.pitch, -turn, r.bank, "YXZ");
+    root.position.set(x, y + 0.017 + jump, -d);
+    if (air) {
+      // Rotate the rigid skier and skis about the hips while keeping the camera upright.
+      pivot.set(0, 0.77, 0).applyQuaternion(root.quaternion);
+      root.position.add(pivot);
+      spin.setFromEuler(euler.set(air.pitch, air.yaw, air.roll, "YXZ"));
+      root.quaternion.multiply(spin);
+      root.position.sub(pivot.set(0, 0.77, 0).applyQuaternion(root.quaternion));
+    } else if (r.stun) {
+      root.rotateZ(1.33);
+    }
     player.pose(
       lean,
-      0.19 + 0.81 * tuck,
-      clamp(jump * 2, 0, 1),
+      crouch,
+      airborne,
       r.time * 5,
-      Number(brake),
+      Number(brake && !air),
+      air?.grab ?? 0,
     );
     fx.update(r, weather, dt, brake);
-    const back = 4.5 + 0.029 * r.speed;
+    const back = 4.32 + 0.035 * r.speed + Math.min(1.9, jump * 0.29);
+    const target = y + back * 0.29 + 1.69 + jump * 0.975 - r.impact * 0.14;
+    if (cameraHeight === null || Math.abs(cameraHeight - target) > 4)
+      cameraHeight = target;
+    cameraHeight += (target - cameraHeight) * (1 - Math.exp(-20 * dt));
     camera.position.set(
       x - back * Math.sin(turn * 0.49),
-      y + back * 0.29 + 1.76 + jump * 0.55,
+      cameraHeight,
       back * Math.cos(turn * 0.49) - d,
     );
-    camera.rotation.set(-0.338, -turn * 0.49, -lean * 0.027, "YXZ");
+    camera.rotation.set(
+      -0.33 - jump * 0.002,
+      -turn * 0.49,
+      -lean * 0.038,
+      "YXZ",
+    );
+    camera.fov = 56 + r.speed * 0.22 + Math.min(6, jump * 1.25);
+    camera.updateProjectionMatrix();
     renderer.render(scene, camera);
   }
   return { prepare, preview, start, draw };

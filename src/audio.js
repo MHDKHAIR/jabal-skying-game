@@ -31,3 +31,23 @@ export function wind(enabled, speed = 0, edge = 0) {
     0.17,
   );
 }
+
+// Short low-frequency transient on ski contact. No network audio or samples.
+export function thump(force, crash) {
+  if (!ctx) return;
+  const tone = ctx.createOscillator(),
+    level = ctx.createGain(),
+    now = ctx.currentTime;
+  const length = crash ? 0.36 : 0.16;
+  tone.frequency.setValueAtTime(crash ? 118 : 160, now);
+  tone.frequency.exponentialRampToValueAtTime(45, now + length);
+  level.gain.setValueAtTime(0.001, now);
+  level.gain.exponentialRampToValueAtTime(
+    Math.max(0.01, force * 0.17),
+    now + 0.012,
+  );
+  level.gain.exponentialRampToValueAtTime(0.001, now + length);
+  tone.connect(level).connect(ctx.destination);
+  tone.start(now);
+  tone.stop(now + length);
+}

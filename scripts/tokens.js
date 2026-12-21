@@ -13,6 +13,7 @@ const phases = {
     "src/main.js",
     "src/style.css",
     "src/run.js",
+    "src/freestyle.js",
   ],
   "2 · Visuals and audio": [
     "src/view.js",
@@ -22,7 +23,12 @@ const phases = {
   ],
   "3 · Mountain": ["src/mountain.js", "src/landscape.js"],
   "4 · Progression": ["src/progress.js"],
-  "5 · Testing and tools": ["tests/simulation.test.js", "scripts/tokens.js"],
+  "5 · Testing and tools": [
+    "tests/simulation.test.js",
+    "tests/freestyle.test.js",
+    "scripts/offline.js",
+    "scripts/tokens.js",
+  ],
 };
 const seen = new Set();
 let total = 0;
