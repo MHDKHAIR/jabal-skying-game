@@ -1,133 +1,94 @@
 import * as T from "three";
-import {
-  finish,
-  line,
-  surface,
-  lips,
-  trees,
-  gates,
-  random,
-} from "./mountain.js";
+import { finish, line, surface, lips, trees, gates } from "./mountain.js";
 
-function texture(w, h, paint) {
-  const canvas = document.createElement("canvas");
-  canvas.width = w;
-  canvas.height = h;
-  paint(canvas.getContext("2d"));
-  const map = new T.CanvasTexture(canvas);
-  map.colorSpace = T.SRGBColorSpace;
-  map.anisotropy = 4;
-  return map;
+import { snowSurface } from "./snow.js";
+// Sample the exact two triangles rendered in a cell, including the denser
+// park lip grid. The physics surface is smooth between the mesh vertices.
+function cell(values, v) {
+  let lo = 0,
+    hi = values.length - 1;
+  while (hi - lo > 1) {
+    const mid = (hi + lo) >> 1;
+    if (values[mid] <= v) lo = mid;
+    else hi = mid;
+  }
+  return lo;
 }
-
-function snowSurface(park) {
-  const rand = random(1234);
-  const detail = texture(512, 512, (c) => {
-    const pixels = c.createImageData(512, 512);
-    for (let i = 0; i < pixels.data.length; i += 4) {
-      const shade = 225 + rand() * 30;
-      pixels.data.set([shade, shade, shade, 255], i);
-    }
-    c.putImageData(pixels, 0, 0);
-    for (let i = 0; i < 1500; i++) {
-      c.fillStyle = "rgba(137,175,209,.11)";
-      c.fillRect(rand() * 512, rand() * 512, rand() * 2, rand() * 32);
-    }
-  });
-  detail.wrapS = detail.wrapT = T.RepeatWrapping;
-  detail.repeat.set(64, 320);
-  // Bake tree shadows and groomed trails once in world coordinates.
-  const albedo = texture(1024, 5120, (c) => {
-    c.fillStyle = "#e3eeff";
-    c.fillRect(0, 0, 1024, 5120);
-    c.translate(512, 128);
-    c.scale(2, 2);
-    for (let d = -64; d < 2496; d++) {
-      if (park) {
-        c.fillStyle = "#f8fcff";
-        c.fillRect(-13, d, 26, 1.1);
-        continue;
-      }
-      for (let lane = -1; lane <= 1; lane++) {
-        c.fillStyle = lane === 0 ? "#f8fcff" : "#eff6ff";
-        c.fillRect(line(d, lane) - 10, d, 20, 1.1);
-      }
-    }
-    if (park) {
-      for (const lip of lips) {
-        for (const side of [-1, 1]) {
-          c.fillStyle = "#6598c5";
-          c.fillRect(5 * side - 0.18, lip - 14, 0.36, 14);
-          c.fillStyle = "#ed492c";
-          c.fillRect(5 * side - 0.18, lip - 2, 0.36, 2);
-        }
-        c.fillStyle = "#2a669c";
-        c.fillRect(-5, lip - 0.6, 10, 0.6);
-        c.strokeStyle = "#5489b6";
-        c.lineWidth = 0.65;
-        for (let i = 0; i < 3; i++) {
-          const d = lip - 10 + i * 2.7;
-          c.beginPath();
-          c.moveTo(-2, d);
-          c.lineTo(0, d + 1.4);
-          c.lineTo(2, d);
-          c.stroke();
-        }
-      }
-    }
-    for (const t of trees) {
-      if (park && Math.abs(t.x) < 18) continue;
-      c.save();
-      c.translate(t.x, t.d);
-      c.rotate(0.49);
-      c.scale(t.h * 1.35, t.h * 0.26);
-      const grad = c.createRadialGradient(0.41, 0, 0, 0.41, 0, 0.6);
-      grad.addColorStop(0, "rgba(49,92,155,.54)");
-      grad.addColorStop(0.7, "rgba(49,92,155,.38)");
-      grad.addColorStop(1, "rgba(49,92,155,0)");
-      c.fillStyle = grad;
-      c.fillRect(-0.2, -0.6, 1.22, 1.2);
-      c.restore();
-    }
-  });
-  albedo.flipY = false;
-
-  const mat = new T.MeshLambertMaterial({ map: detail });
-  mat.onBeforeCompile = (shader) => {
-    shader.uniforms.albedo = { value: albedo };
-    shader.fragmentShader =
-      "uniform sampler2D albedo;\n" +
-      shader.fragmentShader.replace(
-        "#include <map_fragment>",
-        `#include <map_fragment>
-         diffuseColor *= texture2D(albedo, vMapUv / vec2(64.,320.));
-         float track = vMapUv.x * 84.;
-         float fade = 1. - smoothstep(.08,.47,fwidth(track));
-         diffuseColor.rgb *= 1. + fade * .043 * sin(track*6.283185);
-         vec2 grain = floor(vMapUv * 420.);
-         float crystal = fract(52.982 * fract(dot(grain,vec2(.06711,.005837))));
-         diffuseColor.rgb += step(.995,crystal) * .32 * fade;`,
-      );
-  };
-  return mat;
+export function meshHeight({ xs, ds, position }, x, d) {
+  const i = cell(xs, x),
+    j = cell(ds, d);
+  const u = (x - xs[i]) / (xs[i + 1] - xs[i]);
+  const v = (d - ds[j]) / (ds[j + 1] - ds[j]);
+  const row = xs.length;
+  const k = (ds.length - 1 - j) * row + i;
+  // PlaneGeometry connects the lower left and upper right in (x,d).
+  return (
+    position.getY(k) * (1 - Math.max(u, v)) +
+    position.getY(k - row + 1) * Math.min(u, v) +
+    position.getY(k + 1) * Math.max(0, u - v) +
+    position.getY(k - row) * Math.max(0, v - u)
+  );
 }
 
 export function landscape(scene, fir, park) {
   const height = (x, d) => surface(x, d, park);
-  const ground = snowSurface(park);
+  const ground = snowSurface(park, fir);
+  const rider = { value: new T.Vector3() };
   const pine = new T.MeshBasicMaterial({
     map: fir,
-    alphaTest: 0.47,
+    alphaTest: 0.44,
     side: T.DoubleSide,
   });
-  const plane = new T.PlaneGeometry(1, 1);
+  // Wrap the crossed boughs around a central stem. Shade the lower canopy
+  // and screen-door fade only the branches that obscure the follow camera.
+  const plane = new T.PlaneGeometry(1, 1, 6, 6);
+  const pos = plane.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i),
+      y = pos.getY(i);
+    pos.setZ(i, 0.15 * Math.sin(x * 5.5) * (0.5 - y) * Math.sin(11 * y));
+  }
+  pine.onBeforeCompile = (shader) => {
+    shader.uniforms.rider = rider;
+    shader.uniforms.storm = ground.userData.storm;
+    shader.vertexShader =
+      "varying vec3 canopy;\n" +
+      shader.vertexShader.replace(
+        "#include <project_vertex>",
+        `
+      #include <project_vertex>
+      canopy=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;
+    `,
+      );
+    shader.fragmentShader =
+      "varying vec3 canopy; uniform vec3 rider; uniform float storm;\n" +
+      shader.fragmentShader.replace(
+        "#include <alphatest_fragment>",
+        `
+      #include <alphatest_fragment>
+      vec3 ray=normalize(cameraPosition-rider);
+      vec3 offset=canopy-rider;
+      float along=dot(ray,offset);
+      if(along>0.) {
+        float gap=length(offset-ray*along);
+        float hide=max(1.-smoothstep(.72,1.9,gap),1.-smoothstep(1.6,3.,distance(cameraPosition,canopy)));
+        float dice=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837))));
+        if(dice<hide*smoothstep(.0,.8,along)) discard;
+      }
+      vec3 cold=vec3(.58,.71,.88);
+      float warmth=smoothstep(.03,.94,vMapUv.y-.29*(vMapUv.x-.5));
+      diffuseColor.rgb*=mix(cold,vec3(1.14,1.11,1.04),warmth);
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.48,.58,.67),.24*storm);
+    `,
+      );
+  };
   const marker = new T.BoxGeometry();
   const ob = new T.Object3D();
   const chunks = [];
   for (let start = -64; start < finish + 64; start += 128) {
     const chunk = new T.Group();
     scene.add(chunk);
-    chunks.push({ start, chunk });
+
     // Add closely spaced rows and columns around each takeoff for a precise lip.
     const nearLip = park && lips.some((d) => d >= start - 5 && d < start + 142);
     const xs = Array.from({ length: 193 }, (_, i) => ((i - 96) * 512) / 192);
@@ -149,6 +110,7 @@ export function landscape(scene, fir, park) {
       position.setXYZ(i, x, height(x, d), -d);
       uv.setXY(i, (x + 256) / 512, (d + 64) / 2560);
     }
+    chunks.push({ start, chunk, xs, ds, position });
     grid.computeVertexNormals();
     const snow = new T.Mesh(grid, ground);
     snow.receiveShadow = true;
@@ -160,14 +122,16 @@ export function landscape(scene, fir, park) {
     const forest = new T.InstancedMesh(plane, pine, local.length * 2);
     local.forEach(({ x, d, h }, i) => {
       ob.position.set(x, height(x, d) + h * 0.46, -d);
-      ob.scale.set(0.39 * h, h, 1);
+      ob.scale.set((0.39 + 0.073 * Math.cos(d * 7)) * h, h, h * 0.41);
       for (let a = 0; a < 2; a++) {
-        ob.rotation.y = 0.6 * Math.sin(x * 11) + (a * Math.PI) / 2;
+        ob.rotation.y = 0.59 * Math.sin(x * 11) + a * 1.52;
         ob.updateMatrix();
         forest.setMatrixAt(i * 2 + a, ob.matrix);
         forest.setColorAt(
           i * 2 + a,
-          new T.Color().setScalar(0.8 + 0.19 * Math.sin(x)),
+          new T.Color().setScalar(
+            0.85 + 0.17 * Math.sin(x) + 0.08 * Math.sin(5 * d + a),
+          ),
         );
       }
     });
@@ -224,8 +188,13 @@ export function landscape(scene, fir, park) {
     });
     chunk.add(poles);
   }
-  return (d) => {
+  function draw(d, weather, x, y) {
+    rider.value.set(x, y + 0.83, -d);
+    ground.userData.storm.value = weather;
     for (const { start, chunk } of chunks)
       chunk.visible = start + 128 > d - 12 && start < d + 340;
-  };
+  }
+
+  draw.height = (x, d) => meshHeight(chunks[Math.floor((d + 64) / 128)], x, d);
+  return draw;
 }

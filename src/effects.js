@@ -1,5 +1,6 @@
 import * as T from "three";
 import { surface } from "./mountain.js";
+import { tracks } from "./tracks.js";
 
 function particles(scene, n, size) {
   const geometry = new T.BufferGeometry();
@@ -25,31 +26,22 @@ function particles(scene, n, size) {
   scene.add(cloud);
   return { cloud, pos, mat };
 }
-export function effects(scene) {
+export function effects(scene, height, scale) {
   const snow = particles(scene, 2400, 0.081);
-  const spray = particles(scene, 320, 0.12);
+  const spray = particles(scene, 480, 0.105);
+  const plume = particles(scene, 160, 0.57);
+  plume.mat.blending = T.NormalBlending;
+  plume.mat.color.set(0xe4f3ff);
   const flakes = Array.from({ length: snow.pos.count }, () => [
     Math.random() * 40,
     Math.random() * 22,
     Math.random() * 38,
   ]);
   const dust = [];
-  const track = new T.BufferGeometry();
-  const points = new T.BufferAttribute(new Float32Array(400 * 3), 3);
-  track.setAttribute("position", points);
-  const lines = new T.LineSegments(
-    track,
-    new T.LineBasicMaterial({
-      color: 0x7293b8,
-      transparent: true,
-      opacity: 0.61,
-    }),
-  );
-  lines.frustumCulled = false;
-  scene.add(lines);
-  let prev = null,
-    idx = 0;
+  const trace = tracks(scene, height);
+  let emitted = 0;
   return (run, weather, dt, brake) => {
+    trace(run, brake, scale);
     const { x, d, time, turn, lean } = run;
     const y = surface(x, d, run.park);
     snow.cloud.visible = weather > 0.01;
@@ -66,47 +58,52 @@ export function effects(scene) {
       );
       snow.pos.needsUpdate = true;
     }
-    if (!run.jump && run.speed > 1 && dt > 0) {
-      const p = [-1, 1].map((s) => [
-        x + s * 0.18 * Math.cos(turn),
-        d - s * 0.18 * Math.sin(turn),
-      ]);
-      if (prev && Math.hypot(x - prev[0][0], d - prev[0][1]) < 3) {
-        for (let i = 0; i < 2; i++)
-          for (const [a, b] of [prev[i], p[i]]) {
-            points.setXYZ(idx++ % 400, a, surface(a, b, run.park) + 0.047, -b);
-          }
-        points.needsUpdate = true;
-      }
-      prev = p;
-      const amount =
-        (0.15 + Math.abs(lean) + Number(brake) + run.impact * 4) *
-        run.speed *
-        dt *
-        24;
-      for (let j = 0; j < amount; j++)
+    if (!run.air && run.speed > 1 && dt > 0) {
+      // Throw powder outwards from the tails. A loaded outer edge, braking
+      // or a landing generates a wider, taller fan.
+      const loose = run.depth + 0.05 * weather;
+      const pressure =
+        0.085 + Math.abs(lean) + brake + run.impact * 4 + loose * 2.7;
+      emitted += pressure * run.speed * dt * 25;
+      const dx = Math.sin(turn),
+        dd = Math.cos(turn);
+      for (; emitted >= 1; emitted--) {
+        const side = Math.random() < 0.5 + lean * 0.32 ? -1 : 1;
+        const cross = side * (0.14 + Math.random() * 0.12);
+        const velocity = side * (0.65 + Math.random() * 1.7) - lean * 2.2;
+        const back = Math.random() * 2.2;
+        const ahead = -0.42 - Math.random() * 0.39;
+        const px = x + cross * dd + ahead * dx,
+          pd = d - cross * dx + ahead * dd;
         dust.push({
-          x: x + Math.random() * 0.42 - 0.21,
-          y: y + 0.08,
-          z: -d,
-          vx: (Math.random() - 0.5) * 3 - lean * 3,
-          vy: Math.random() * (2 + run.impact * 3),
-          age: 0,
+          x: px,
+          y: height(px, pd) + 0.04,
+          z: -pd,
+          vx: velocity * dd - back * dx,
+          vz: velocity * dx + back * dd,
+          vy: Math.random() * (1.35 + pressure * 0.54 + 1.6 * loose),
+          age: -dt * Math.random(),
         });
-    } else prev = null;
-    while (dust.length && (dust[0].age > 0.42 || dust.length > 320))
-      dust.shift();
+      }
+    }
+    const expired = dust.findIndex((pt) => pt.age < 0.49);
+    dust.splice(
+      0,
+      Math.max(expired < 0 ? dust.length : expired, dust.length - 480),
+    );
     dust.forEach((pt, i) => {
       pt.age += dt;
-      spray.pos.setXYZ(
-        i,
-        pt.x + pt.vx * pt.age,
-        pt.y + pt.vy * pt.age - 4 * pt.age ** 2,
-        pt.z + pt.age * 2,
-      );
+      const t = pt.age;
+      const a = pt.x + pt.vx * t,
+        b = pt.y + pt.vy * t - 4.905 * t * t,
+        c = pt.z + pt.vz * t;
+      spray.pos.setXYZ(i, a, b, c);
+      if (i % 3 === 0) plume.pos.setXYZ(i / 3, a, b + 0.05, c);
     });
-    spray.pos.needsUpdate = true;
+    for (const group of [spray, plume]) group.pos.needsUpdate = true;
     spray.cloud.geometry.setDrawRange(0, dust.length);
-    spray.mat.opacity = 0.24;
+    plume.cloud.geometry.setDrawRange(0, Math.ceil(dust.length / 3));
+    spray.mat.opacity = 0.34;
+    plume.mat.opacity = 0.17 + 0.46 * run.depth;
   };
 }

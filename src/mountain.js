@@ -25,6 +25,25 @@ export function line(d, lane = 0) {
     lane * (88 + 11 * Math.cos(d / 50))
   );
 }
+// Signed cross-trail coordinate shared with the groomer and the snow model.
+export function trailOffset(x, d, park) {
+  if (park) return x;
+  const centre = line(d);
+  const span = 88 + 11 * Math.cos(d / 50);
+  return x - centre - clamp(Math.round((x - centre) / span), -1, 1) * span;
+}
+
+// Loose snow depth in metres. The piste boundary feathers into wind drifts.
+export function powderDepth(x, d, park, snow) {
+  const edge = Math.abs(trailOffset(x, d, park)) - (park ? 13 : 10);
+  const t = clamp((edge + 0.9) / 4.2, 0, 1);
+  const drifts =
+    0.26 +
+    0.095 * Math.sin(0.11 * x + 0.058 * d) +
+    0.064 * Math.cos(0.17 * x - 0.12 * d);
+  return t * t * (3 - 2 * t) * (drifts + 0.16 * snow);
+}
+
 export const gates = Array.from({ length: 24 }, (_, i) => {
   const d = 50 + 100 * i;
   return { x: line(d), d };
@@ -44,6 +63,31 @@ for (let d = -10; d < finish + 70; d += 6) {
       continue;
     trees.push({ x: px, d: pd, h: 4 + rand() * 9 });
   }
+}
+
+// Stands of younger trees on the outer edge of each piste. Keep the
+// existing treeline deterministic, including the original large firs.
+const saplings = random(784);
+for (let d = 9; d < finish; d += 8) {
+  for (const lane of [-1, 0, 1])
+    for (const side of [-1, 1]) {
+      if (saplings() > 0.45 + 0.3 * Math.cos(0.057 * d + lane + side)) continue;
+      const pd = d + saplings() * 5;
+      const x = line(pd, lane) + side * (13.7 + saplings() * 5);
+      trees.push({ x, d: pd, h: 3.2 + saplings() * 7.8 });
+    }
+}
+// Frame the first turn and leave a wide area to try the controls.
+for (const [x, d, h] of [
+  [-15, 17, 12],
+  [16, 23, 11],
+  [-16, 32, 8],
+  [15, 38, 7],
+  [-20, 18, 8],
+  [21, 27, 13],
+  [-22, 39, 14],
+]) {
+  trees.push({ x, d, h });
 }
 
 // Jitter within each row changes the order. The collision loop stops at the

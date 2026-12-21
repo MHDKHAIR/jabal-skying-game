@@ -1,0 +1,178 @@
+import * as T from "three";
+import { lips, trees, random, clamp } from "./mountain.js";
+
+// A tile of wind-scoured snow. Combine periodic noise octaves, then store
+// gradients and height so the GPU can filter the fine relief at a distance.
+export function snowTile(size = 256) {
+  const rand = random(720);
+  const field = new Float32Array(size * size);
+  const smooth = (t) => t * t * (3 - 2 * t);
+  for (let n = 4; n <= size; n *= 2) {
+    const grid = Float32Array.from({ length: n * n }, () => rand() - 0.5);
+    const at = (x, y) => grid[(y % n) * n + (x % n)];
+    const amplitude = (4 / n) ** 0.74;
+    for (let i = 0; i < field.length; i++) {
+      const u = ((i % size) * n) / size,
+        v = (Math.floor(i / size) * n) / size;
+      const x = Math.floor(u),
+        y = Math.floor(v),
+        a = smooth(u - x),
+        b = smooth(v - y);
+      field[i] +=
+        amplitude *
+        ((at(x, y) * (1 - a) + at(x + 1, y) * a) * (1 - b) +
+          (at(x, y + 1) * (1 - a) + at(x + 1, y + 1) * a) * b);
+    }
+  }
+  const bytes = new Uint8Array(field.length * 4);
+  const byte = (v) => clamp(Math.round(v * 127 + 128), 0, 255);
+  for (let i = 0; i < field.length; i++) {
+    const row = i - (i % size);
+    bytes[4 * i] = byte(
+      (field[row + ((i + 1) % size)] - field[row + ((i + size - 1) % size)]) *
+        9,
+    );
+    bytes[4 * i + 1] = byte(
+      (field[(i + size) % field.length] -
+        field[(i + field.length - size) % field.length]) *
+        9,
+    );
+    bytes[4 * i + 2] = byte(field[i]);
+    bytes[4 * i + 3] = 255;
+  }
+  return bytes;
+}
+
+// Project the fir silhouette along the sunlight vector. This mask is static,
+// but the shader varies the amount of direct light blocked as clouds roll in.
+function shadeMap(park, fir) {
+  const canvas = document.createElement("canvas");
+  canvas.width = 1024;
+  canvas.height = 4096;
+  const c = canvas.getContext("2d");
+  c.fillStyle = "white";
+  c.fillRect(0, 0, canvas.width, canvas.height);
+  c.scale(2, 1.6);
+  c.translate(256, 64);
+  const stamp = document.createElement("canvas");
+  stamp.width = 64;
+  stamp.height = 160;
+  const ink = stamp.getContext("2d");
+  ink.drawImage(fir.image, 0, 0, 64, 160);
+  ink.globalCompositeOperation = "source-in";
+  ink.fillStyle = "#111111";
+  ink.fillRect(0, 0, 64, 160);
+  const base = c.createRadialGradient(0, 0, 0, 0, 0, 1);
+  base.addColorStop(0, "rgba(0,0,0,.8)");
+  base.addColorStop(1, "rgba(0,0,0,0)");
+  for (const { x, d, h } of trees) {
+    if (park && Math.abs(x) < 18) continue;
+    c.save();
+    c.translate(x, d);
+    c.rotate(1.938);
+    c.scale(h, h);
+    c.fillStyle = base;
+    c.save();
+    c.scale(0.27, 0.29);
+    c.fillRect(-1, -1, 2, 2);
+    c.restore();
+    c.globalAlpha = 0.78;
+    c.drawImage(stamp, -0.22, -1.46, 0.44, 1.54);
+    c.restore();
+  }
+  if (park) {
+    for (const lip of lips) {
+      for (const side of [-1, 1]) {
+        c.fillStyle = "#6598c5";
+        c.fillRect(5 * side - 0.18, lip - 14, 0.36, 14);
+        c.fillStyle = "#ed492c";
+        c.fillRect(5 * side - 0.18, lip - 2, 0.36, 2);
+      }
+      c.fillStyle = "#2a669c";
+      c.fillRect(-5, lip - 0.6, 10, 0.6);
+      c.strokeStyle = "#5489b6";
+      c.lineWidth = 0.65;
+      for (let i = 0; i < 3; i++) {
+        const d = lip - 10 + i * 2.7;
+        c.beginPath();
+        c.moveTo(-2, d);
+        c.lineTo(0, d + 1.4);
+        c.lineTo(2, d);
+        c.stroke();
+      }
+    }
+  }
+  const map = new T.CanvasTexture(canvas);
+  map.flipY = false;
+  map.anisotropy = 4;
+  return map;
+}
+
+export function snowSurface(park, fir) {
+  const tile = new T.DataTexture(snowTile(), 256, 256);
+  tile.wrapS = tile.wrapT = T.RepeatWrapping;
+  tile.magFilter = T.LinearFilter;
+  tile.minFilter = T.LinearMipmapLinearFilter;
+  tile.generateMipmaps = true;
+  tile.anisotropy = 4;
+  tile.needsUpdate = true;
+  const mat = new T.MeshLambertMaterial({ map: shadeMap(park, fir) });
+  mat.userData.storm = { value: 0 };
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.storm = mat.userData.storm;
+    shader.uniforms.relief = { value: tile };
+    shader.uniforms.park = { value: park };
+    shader.fragmentShader =
+      "uniform sampler2D relief;\nuniform float storm;\nuniform bool park;\n" +
+      shader.fragmentShader
+        .replace(
+          "#include <map_fragment>",
+          `
+        vec2 p=vMapUv*vec2(512.,2560.)-vec2(256.,64.);
+        vec3 mask=texture2D(map,vMapUv).rgb;
+        float shade=1.-max(max(mask.r,mask.g),mask.b);
+        vec3 paint=mask/max(.02,1.-shade);
+        // Keep the piste stripes tangent to the curving centre of each trail.
+        float span=88.+11.*cos(p.y/50.);
+        float u=p.x-12.*sin(p.y/68.)+7.*sin(p.y/39.);
+        u=park?p.x:u-span*clamp(floor(u/span+.5),-1.,1.);
+        vec3 drift=texture2D(relief,p*vec2(.042,.073)).xyz-.5;
+        vec3 detail=texture2D(relief,p*vec2(.19,.29)).xyz-.5;
+        vec3 grain=texture2D(relief,p*.82).xyz-.5;
+        float edge=abs(u)-(park?13.:10.)+.65*detail.z+drift.z;
+        float loose=smoothstep(-.65,.85,edge);
+        float berm=1.-smoothstep(.0,1.2,abs(edge-.38));
+        float grooves=u*13.4+detail.z*.14;
+        float fade=1.-smoothstep(.12,.52,fwidth(grooves));
+        float ribs=sin(grooves*6.283185)*fade*(1.-loose)*(1.-storm*.72);
+        float seam=1.-smoothstep(.0,.034+fwidth(u)*.06,abs(fract((u+2.)*.25)-.5));
+        float seamFade=1.-smoothstep(.09,.46,fwidth(u));
+        float pass=seam*(1.-loose)*seamFade;
+        float blue=.08+loose*.26+berm*.28+.73*shade+storm*.22;
+        vec3 base=mix(vec3(.985,.989,1.),vec3(.43,.64,.95),min(.9,blue));
+        float reliefLight=.19*grain.z+.11*detail.z+.17*drift.z+.076*ribs-.075*pass;
+        diffuseColor.rgb=base*paint*paint*(1.+reliefLight);
+        vec2 grainId=floor(p*96.);
+        float crystal=fract(52.982*fract(dot(grainId,vec2(.06711,.005837))));
+        diffuseColor.rgb+=step(.993,crystal)*.62*fade*(1.-storm)*(1.-shade);
+      `,
+        )
+        .replace(
+          "#include <normal_fragment_maps>",
+          `
+        vec2 gradient=(.16*grain.xy+.13*detail.xy+drift.xy*(.08+loose*.38))*(1.15-.42*storm);
+        gradient.x+=.12*ribs+.26*sign(u)*sign(edge-.38)*berm;
+        normal=normalize(normal+mat3(viewMatrix)*vec3(-gradient.x,0.,gradient.y));
+      `,
+        )
+        .replace(
+          "#include <lights_fragment_end>",
+          `
+        #include <lights_fragment_end>
+        reflectedLight.directDiffuse*=1.-shade;
+        reflectedLight.indirectDiffuse*=1.-shade*.06;
+      `,
+        );
+  };
+  return mat;
+}

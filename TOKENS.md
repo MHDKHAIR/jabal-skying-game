@@ -1,4 +1,17 @@
-# Source token report · v0.3.0
+# Source token report · v0.4.0
+
+| Phase                                    |     v0.3.0 |     v0.4.0 | Net change |
+| ---------------------------------------- | ---------: | ---------: | ---------: |
+| 1 · Foundation, controls and ski physics |     16,972 |     17,406 |       +434 |
+| 2 · Visuals and audio                    |     15,528 |     16,768 |     +1,240 |
+| 3 · Mountain and freestyle terrain       |      3,567 |      6,032 |     +2,465 |
+| 4 · Progression                          |        648 |        688 |        +40 |
+| 5 · Tests and build tools                |      4,384 |      5,733 |     +1,349 |
+| **Total**                                | **41,099** | **46,627** | **+5,528** |
+
+This release added snow shading, ski tracks, forest detail, a powder model and the Fresh lines achievement. The counts measure source size by phase. Billed usage and conversation token counts were unavailable.
+
+## Character update · v0.3.0
 
 | Phase                                    |     v0.2.0 |     v0.3.0 |  Net change |
 | ---------------------------------------- | ---------: | ---------: | ----------: |

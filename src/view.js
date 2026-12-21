@@ -22,7 +22,7 @@ function panorama(scene, map) {
     uniform float storm,wide,look;
     varying vec2 v;
     void main(){
-      vec2 uv=vec2(0.54+look+(v.x-.5)*min(.8,wide*.362),v.y*1.03-.03);
+      vec2 uv=vec2(0.54+look+(v.x-.5)*min(.8,wide*.28),(v.y-.55)*.76+.47);
       vec3 mountain=texture2D(photo,clamp(uv,vec2(0.),vec2(1.))).rgb;
       float fog=clamp(.65+abs(v.y-.66)*1.3,0.,1.);
       vec3 overcast=mix(vec3(.48,.57,.67),vec3(.78,.83,.88),v.y);
@@ -213,11 +213,10 @@ export function createView(canvas) {
     }
     fx = new T.Group();
     scene.add(fx);
-    fx.update = effects(fx);
+    fx.update = effects(fx, terrain.height, player.root.scale.x);
     weather = Number(snow);
   }
   function draw(r, snow, dt, controls) {
-    const brake = !!controls.brake;
     adapt(dt);
     size(camera);
     weather += (Number(snow) - weather) * Math.min(1, dt * 1.65);
@@ -226,20 +225,20 @@ export function createView(canvas) {
     const { sun, ambient } = light;
     sky.storm.value = weather;
     sky.wide.value = camera.aspect;
-    sky.look.value = turn * 0.046;
+    sky.look.value = turn * 0.091;
     scene.fog.near = 94 - 90 * weather;
     scene.fog.far = 350 - 264 * weather;
     scene.fog.color.set(0xbdd6ef).lerp(new T.Color(0xd0dbe7), weather);
-    sun.position.set(x - 9, y + 13, 5 - d);
+    sun.position.set(x - 13, y + 11, 5 - d);
     sun.target.position.set(x, y, -d);
-    sun.intensity = 2.06 - weather * 1.75;
-    ambient.intensity = 1.64 + 0.96 * weather;
-    terrain(d);
+    sun.intensity = 2.54 - weather * 2.24;
+    ambient.intensity = 1.52 + 1.29 * weather;
+    terrain(d, weather, x, y + jump);
     const air = r.air;
     const motion = player.pose(r, controls, dt);
     const root = player.root;
     root.rotation.set(r.pitch, -turn, r.bank, "YXZ");
-    root.position.set(x, y + 0.017 + jump, -d);
+    root.position.set(x, y + 0.017 + jump - r.sink, -d);
     if (air) {
       // Rotate the rigid skier and skis about the hips while keeping the camera upright.
       pivot
@@ -257,7 +256,7 @@ export function createView(canvas) {
       root.rotateZ(1.33 * motion.fall);
       root.position.y += 0.14 * motion.fall;
     }
-    fx.update(r, weather, dt, brake);
+    fx.update(r, weather, dt, motion.brake);
     const back = 4.32 + 0.035 * r.speed + Math.min(1.9, jump * 0.29);
     const target = y + back * 0.29 + 1.69 + jump * 0.975 - r.impact * 0.14;
     if (cameraHeight === null || Math.abs(cameraHeight - target) > 4)

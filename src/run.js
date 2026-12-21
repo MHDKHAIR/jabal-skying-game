@@ -1,4 +1,5 @@
 import {
+  powderDepth,
   clamp,
   finish,
   limit,
@@ -26,6 +27,10 @@ export function newRun(park = false) {
     bestAir: 0,
     time: 0,
     powder: 0,
+    depth: 0,
+    sink: 0,
+    offPiste: 0,
+    resets: 0,
     distance: 0,
     top: 0,
     passed: 0,
@@ -55,7 +60,10 @@ export function newRun(park = false) {
 export function recover(run) {
   const lanes = run.park ? [0] : [-1, 0, 1].map((n) => line(run.d, n));
   run.x = lanes.sort((a, b) => Math.abs(a - run.x) - Math.abs(b - run.x))[0];
+  run.resets++;
   Object.assign(run, {
+    depth: 0,
+    sink: 0,
     speed: 4,
     turn: 0,
     lean: 0,
@@ -103,6 +111,7 @@ function crash(r, reason) {
 }
 function takeoff(r, ground, slope, boost) {
   r.air = flight();
+  r.depth = r.sink = 0;
   r.air.queued = r.pending;
   r.pending = null;
   r.airtime = 0;
@@ -110,12 +119,13 @@ function takeoff(r, ground, slope, boost) {
   r.pitch = Math.atan(slope);
   r.vy = r.speed * slope + boost;
 }
-function touchDown(r) {
+function touchDown(r, snow) {
+  r.depth = powderDepth(r.x, r.d, r.park, snow);
   const ski = contact(r);
   const hit = Math.max(0, (r.speed * ski.slope - r.vy) * Math.cos(ski.pitch));
   const result = grade(
     r.air,
-    hit,
+    hit * (1 - 0.38 * r.depth),
     Math.hypot(r.pitch - ski.pitch, r.bank - ski.bank),
   );
   if (result.grade === "Crash") {
@@ -123,6 +133,7 @@ function touchDown(r) {
     return;
   }
   r.impact = Math.min(1, hit / 9);
+  r.sink = Math.min(0.095, r.depth * 0.43 * r.impact);
   r.landing = { ...result, time: r.time };
   r.bestAir = Math.max(r.bestAir, r.airtime);
   r.speed *=
@@ -142,8 +153,17 @@ function touchDown(r) {
 function glide(r, k, snow, dt) {
   const steer = Number(!!k.right) - Number(!!k.left);
   r.lean += (steer - r.lean) * dt * 7;
+
+  r.depth = powderDepth(r.x, r.d, r.park, snow);
+  // Skis plane higher at speed. Loading the edges cuts further into the snow.
+  const loose = r.depth / 0.58;
+  const penetration = Math.min(
+    0.09,
+    (r.depth * (0.4 + 0.12 * Math.abs(r.lean))) / (1 + 0.005 * r.speed ** 2),
+  );
+  r.sink += (penetration - r.sink) * (1 - Math.exp(-dt * 13));
+  const grip = (1 - 0.19 * snow) * (1 - 0.32 * loose);
   // Limit turn rate at speed to avoid instantaneous heading changes.
-  const grip = 1 - 0.19 * snow;
   const rate = clamp((steer * 1.08 - r.turn) * 3.1, -2.45, 2.45);
   r.turn += rate * dt * grip * Math.min(1, 19 / Math.max(1, r.speed));
   const ski = contact(r);
@@ -151,14 +171,16 @@ function glide(r, k, snow, dt) {
   r.bank = ski.bank;
   r.load = (r.lean * r.speed) / 28;
   const normal = gravity * Math.cos(ski.pitch);
-  const friction = normal * (0.018 + 0.016 * snow + 0.055 * Math.abs(r.load));
-  const drag = (0.0041 + snow * 0.0013 - 0.00135 * r.tuck) * r.speed ** 2;
+  const friction =
+    normal * (0.018 + 0.016 * snow + 0.055 * Math.abs(r.load) + 0.055 * loose);
+  const drag =
+    (0.0041 + snow * 0.0013 - 0.00135 * r.tuck + 0.0048 * loose) * r.speed ** 2;
   const thrust = k.brake
     ? -13
     : -gravity * Math.sin(ski.pitch) + (k.push ? 1.55 : 0);
   r.speed = clamp(r.speed + dt * (thrust - drag - friction), 0, 36);
   if (k.jump) {
-    const pop = 5.8 + 0.027 * r.speed;
+    const pop = (5.8 + 0.027 * r.speed) * (1 - 0.14 * loose);
     takeoff(r, surface(r.x, r.d, r.park), ski.slope, pop);
   }
 }
@@ -222,10 +244,13 @@ export function step(r, k, snow, dt) {
       r.bank += (landingSurface.bank - r.bank) * (1 - Math.exp(-7 * dt));
     const response = r.vy < 0 ? 6 : 1.6;
     r.pitch += (target - r.pitch) * (1 - Math.exp(-response * dt));
-    if (!r.jump) touchDown(r);
+    if (!r.jump) touchDown(r, snow);
   }
   r.distance += Math.hypot(r.speed * dt, ground - y);
-  if (snow > 0.5) r.powder += r.speed * dt;
+  if (!r.air) {
+    if (snow > 0.5) r.powder += r.speed * dt;
+    if (r.depth >= 0.1) r.offPiste += r.speed * dt;
+  }
   r.top = Math.max(r.top, r.speed * 3.6);
   const g = gates[r.gateIndex];
   if (!r.park && g && oldD < g.d && r.d >= g.d) {

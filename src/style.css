@@ -309,7 +309,7 @@ nav .primary[data-action="resume"] svg:first-child {
 .location strong {
   font-size: 17px;
 }
-small {
+small:not([hidden]) {
   display: block;
   color: #d4e1f1;
   font-size: 14px;
@@ -1189,4 +1189,9 @@ dialog.skier {
     height: 30px;
     font-size: 13px;
   }
+}
+#depth {
+  color: #bcecff;
+  margin-top: 5px;
+  font-weight: 650;
 }

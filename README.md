@@ -21,6 +21,10 @@ Open **Character** to try Luca, Nora, Felix or Mia. Drag or use the left and rig
 
 Select Clear or Snowy and press **Start skiing**. Gravity starts the descent. Snowy conditions reduce visibility and increase drag. Change weather mid-run from Pause and resume to see the transition.
 
+### Powder and trails
+
+Stay between the blue markers for fast, packed snow. Outside the trails, drifts slow the skis, soften landings and produce wider tracks and spray. The speed display shows powder depth from 10 cm. **Fresh lines** awards 250 XP for 150 m in that snow in one run, in either weather mode. Airborne distance does not count. Press **R** or choose **Recover to trail** in Pause to get back.
+
 For a first trick, choose **Freestyle park**. Stay straight and press **F** or tap **Backflip** before the first ramp. The skier launches automatically off the blue arrows. Ride the 12 ramps for points, or jump anywhere on either course.
 
 | Action                 | Key                   |
@@ -50,14 +54,16 @@ Landing quality depends on orientation relative to the snow and impact speed. Mu
 
 On a tree collision the skier automatically recovers. A crash or manual reset forfeits the Clean line achievement for that run.
 
-The browser stores the selected skier, sound, weather, downhill time, best trick, best complete park score and 13 one-time achievements in local storage. XP advances the player one level per 500 points. A reload ends the active run. Saves are local to the same browser and site.
+The browser stores the selected skier, sound, weather, downhill time, best trick, best complete park score and 14 one-time achievements in local storage. XP advances the player one level per 500 points. A reload ends the active run. Saves are local to the same browser and site.
 
 ## Scope and implementation
 
-Version 0.3 has two bounded courses with about 700 metres of vertical drop. Additional mountains, lifts, villages, multiplayer and full-body motion capture remain future work.
+Version 0.4 has two bounded courses with about 700 metres of vertical drop. Additional mountains, lifts, villages, multiplayer and full-body motion capture remain future work.
 
 - Vanilla JavaScript and Three.js render the scene. The scene loads on demand after opening the character picker or starting a run.
 - The custom articulated skier uses two-bone inverse kinematics to position knees and elbows. Pole strokes, edging, braking, grab reach and landing compression respond to the simulation. The character viewer runs the same pose solver. Each outfit combines shaped fabric panels, a curved reflective visor, ski boots and bindings into 18 meshes. The visor shader approximates a mountain reflection.
 - A fixed-step simulation advances the skier at 90 Hz. The custom contact model samples both skis and weights them during turns. Airborne motion follows gravity in world space with horizontal drag. Rotations use assisted timing with a tuck modifier. Rigged ragdolls and independently simulated ski bodies remain future work. Terrain and tree positions are deterministic.
+- The snow shader combines a procedural relief texture with curved grooming grooves and a baked shadow mask. Tree crowns use curved, crossed image planes. Branches between the skier and camera fade out. Tracks follow the visible terrain triangles, retaining up to 240 recent paired segments. They are visual and do not permanently deform the surface.
+- The snow model approximates flotation and resistance using local drift depth, edge load and speed. It is tuned for accessible play. Powder depth is simulated, independent of actual conditions at Zermatt.
 - The menu art, distant panorama and fir cutout are generated assets. The skier, terrain, markings, particles and wind audio are procedural. Fonts come from Fontsource and icons from Lucide.
 - Run `npm test` for rig, physics and progression checks. Run `npm run tokens -- --files` to reproduce the [phase counts](TOKENS.md).

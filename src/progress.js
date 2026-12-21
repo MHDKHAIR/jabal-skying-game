@@ -37,6 +37,12 @@ export const goals = [
     400,
     (r) => r.park && r.landed >= 5,
   ],
+  [
+    "Fresh lines",
+    "Ski 150 m in loose snow off the trails",
+    250,
+    (r) => r.offPiste >= 150,
+  ],
 ];
 export const xp = (profile) =>
   goals.reduce(

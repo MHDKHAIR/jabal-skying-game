@@ -129,7 +129,7 @@ function controls() {
   ];
   dialog(
     "Controls",
-    `<p>Jump anywhere or ride straight over the blue arrows in Freestyle park. Tap a direction in the air for one full rotation. Tap again to chain tricks. Finish upright to score.</p>
+    `<p>Beyond the blue markers, deeper snow slows your turns and cushions landings. Jump anywhere or ride straight over the blue arrows in Freestyle park. Tap a direction in the air for one full rotation. Tap again to chain tricks. Finish upright to score.</p>
     ${list.map(([text, key]) => `<div class="row">${text}<kbd>${key}</kbd></div>`).join("")}
     <p>On touchscreens, tap Backflip near a ramp to queue it. Controls switch to tricks in midair. Hold Grab for at least 0.2 seconds. Tap early to leave time for landing.</p>`,
     "controls",
@@ -282,7 +282,7 @@ async function start(park = false) {
     ${circle("pause", "Pause", "Pause game")}</header>
     <div class="score"><strong id="points">0</strong> PTS</div>
     <div id="trick" hidden><b></b><small></small><div class="rotation"><i></i></div></div>
-    <div class="meter"><div><b id="speed"></b> km/h</div><small id="alt"></small></div>
+    <div class="meter"><div><b id="speed"></b> km/h</div><small id="alt"></small><small id="depth" hidden></small></div>
     <div id="hint"></div><div class="progress"><i></i></div>
     <button class="queue" data-action="queue" hidden>Backflip</button><div class="touch ground">${["left", "right", "brake", "jump"].map((k, i) => `<button data-key="${k}" aria-label="${k}">${["←", "→", "Brake", "Jump"][i]}</button>`).join("")}</div>
     <div class="touch aerial">${[
@@ -309,11 +309,18 @@ function renderRun(dt) {
   wind(
     profile.sound,
     run.speed,
-    run.jump ? 0 : Math.abs(run.lean) + Number(!!keys.brake),
+    run.jump
+      ? 0
+      : (Math.abs(run.lean) + Number(!!keys.brake)) * (1 - run.depth) +
+          run.depth * 0.22,
   );
   $("#speed").textContent = num(run.speed * 3.6);
   $("#alt").textContent =
     num(altitude + surface(run.x, run.d, run.park)) + " m altitude";
+  const depth = $("#depth");
+  depth.hidden = run.depth < 0.1;
+  if (!depth.hidden)
+    depth.textContent = "Powder · " + Math.round(run.depth * 100) + " cm";
   $("#gates").textContent = run.park
     ? run.launches + " / " + lips.length
     : run.passed + " / " + gates.length;
