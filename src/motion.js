@@ -160,6 +160,8 @@ function walkingPose(style, r) {
 
 export function skeleton(style, r, m, support) {
   if (r.travel === "boots" || r.travel === "tour") return walkingPose(style, r);
+  if (r.sport === "board") return snowboardPose(style, r, m, support);
+  if (r.sport === "wing") return wingsuitPose(style, r);
   const { lean, tuck, time, speed } = r;
   const { flight, brake, shock, compact, drive, stroke, grab, fall } = m;
   const edge = lean * (1 - flight) * unit(speed / 9);
@@ -284,6 +286,133 @@ export function skeleton(style, r, m, support) {
       wrist,
       tip,
       grip,
+    };
+  });
+  return { hips, spine, head, sides };
+}
+
+// Bind both boots to one rigid deck. Twist the shoulders toward the nose
+// while the hips remain across the board. The knees flex over the edge.
+function snowboardPose(style, r, m, support) {
+  const edge = r.lean * unit(r.speed / 8) * (1 - m.flight);
+  const reach = Math.abs(m.grab);
+  const crouch = unit(
+    0.32 * unit(r.speed / 8) +
+      0.52 * r.tuck +
+      0.24 * Math.abs(edge) +
+      0.45 * m.shock +
+      0.53 * m.compact +
+      0.22 * reach,
+  );
+  const board = vec(0, 0.01, 0),
+    boardRotation = q(0, -r.skid, -edge * 0.47);
+  support?.plant(board, boardRotation, style.scale, edge, -r.skid);
+  board.y += 0.068 * Math.abs(edge) + 0.07 * m.compact;
+  const hips = vec(edge * 0.31, 0.918 - 0.313 * crouch, 0.025 + 0.05 * m.brake);
+  const spine = q(
+    -0.16 - 0.53 * crouch,
+    -1.03 - r.skid - 0.13 * edge,
+    -edge * 0.26,
+  );
+  const head = q(0.15 + 0.44 * crouch, 0.92 + r.skid * 0.6, 0.17 * edge);
+  const sides = [-1, 1].map((s) => {
+    const foot = vec(0, 0.026, s * 0.273)
+      .applyQuaternion(boardRotation)
+      .add(board);
+    const orient = boardRotation
+      .clone()
+      .multiply(q(0, -Math.PI / 2 - s * 0.22, 0));
+    const ankle = vec(0, 0.154, -0.02).applyQuaternion(orient).add(foot);
+    const hip = vec(s * 0.102 * style.build, 0, 0)
+      .applyQuaternion(q(0, -1.43 - r.skid, 0))
+      .add(hips);
+    const leg = bend(
+      ankle,
+      hip,
+      vec(1, 0, s * 0.29).applyQuaternion(boardRotation),
+      0.43,
+      0.452,
+    );
+    const shoulder = vec(0.196 * s * style.build, 0.472, 0)
+      .applyQuaternion(spine)
+      .add(hips);
+    const wristTarget = vec(
+      s * 0.55,
+      0.31 - crouch * 0.27 + edge * s * 0.21,
+      0.08,
+    )
+      .applyQuaternion(spine)
+      .add(hips);
+    const grip = vec(0.124, 0.032, s * 0.36)
+      .applyQuaternion(boardRotation)
+      .add(board);
+    wristTarget.lerp(grip, unit(s * m.grab));
+    const arm = bend(
+      shoulder,
+      wristTarget,
+      vec(-0.25, -1, s * 0.8),
+      0.327,
+      0.326,
+    );
+    return {
+      s,
+      hip: leg.end,
+      knee: leg.joint,
+      foot,
+      ankle,
+      orient,
+      shoulder,
+      elbow: arm.joint,
+      wrist: arm.end,
+      grip,
+      tip: arm.end.clone().add(vec(0, -1.177, 0)),
+    };
+  });
+  return { board, boardRotation, hips, spine, head, sides };
+}
+
+function wingsuitPose(style, r) {
+  const open = r.canopy,
+    flutter = 0.012 * Math.sin(7 * r.time);
+  const hips = vec(0, 0.98, 0);
+  const spine = q((-Math.PI / 2 + 0.06 + flutter) * (1 - open), 0, 0);
+  const head = q((1.05 - 0.04 * r.lean) * (1 - open), -0.22 * r.lean, 0);
+  const local = (x, y, z) => vec(x, y, z).applyQuaternion(spine).add(hips);
+  const sides = [-1, 1].map((s) => {
+    const hip = local(0.105 * s, 0, 0);
+    const leg = bend(
+      hip,
+      local((0.334 - 0.18 * open) * s, -0.84, 0.116 * (1 - open)),
+      local(0, -0.2, -1).sub(hips),
+      0.452,
+      0.43,
+    );
+    const orient = spine.clone().multiply(q(-1.21 * (1 - open), 0, 0));
+    const ankle = leg.end,
+      foot = ankle.clone().sub(vec(0, 0.154, -0.02).applyQuaternion(orient));
+    const shoulder = local(s * 0.196 * style.build, 0.472, 0);
+    const wrist = local(
+      s * (0.806 - 0.47 * open),
+      0.27 + 0.49 * open,
+      0.08 - 0.16 * open + 0.058 * s * r.lean + flutter,
+    );
+    const arm = bend(
+      shoulder,
+      wrist,
+      local(s, -0.32, 0.07).sub(hips),
+      0.327,
+      0.326,
+    );
+    return {
+      s,
+      hip,
+      knee: leg.joint,
+      ankle,
+      foot,
+      orient,
+      shoulder,
+      elbow: arm.joint,
+      wrist: arm.end,
     };
   });
   return { hips, spine, head, sides };

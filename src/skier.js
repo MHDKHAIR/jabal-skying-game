@@ -1,3 +1,4 @@
+import { snowboard, wingsuit } from "./sports.js";
 import { fallPose } from "./fall.js";
 import * as T from "three";
 import { part, cut, black, trim, steel, white } from "./tailor.js";
@@ -80,7 +81,9 @@ function limbs(parent, style, s) {
   const { coat, yoke, panels, accent, pants } = style;
   const foot = boot(parent, style, s);
   const board = ski(parent, style, s);
-  const grip = segment(pole(parent, style, s));
+  const stick = pole(parent, style, s);
+  const grip = segment(stick);
+  let glove;
   const thigh = segment(
     part(parent, "Thigh", ({ loft, box, cord }) => {
       loft(
@@ -186,7 +189,8 @@ function limbs(parent, style, s) {
     foot.position.copy(state.foot);
     foot.quaternion.copy(state.orient);
     const carry = r.travel === "boots";
-    board.visible = !carry || r.carry;
+    const bare = r.sport === "wing" || r.sport === "board";
+    board.visible = !bare && (!carry || r.carry);
     if (carry) {
       if (board.parent !== rack) rack.add(board);
       // Local ski length along world X, topsheet and bindings facing rearward.
@@ -197,7 +201,15 @@ function limbs(parent, style, s) {
       board.position.copy(state.board ?? state.foot);
       board.quaternion.copy(state.boardRotation ?? state.orient);
     }
-    grip(wrist, tip);
+    stick.visible = !bare;
+    if (bare) {
+      glove ??= part(parent, "Glove", ({ oval }) => {
+        oval(black, [0, 0, 0], [0.066, 0.078, 0.068]);
+        oval(style.accent, [0, 0.032, 0], [0.069, 0.015, 0.068]);
+      });
+      glove.position.copy(wrist);
+    } else grip(wrist, tip);
+    if (glove) glove.visible = bare;
     fore(wrist, elbow);
     upper(elbow, shoulder);
     thigh(knee, hip);
@@ -219,7 +231,7 @@ export function createSkier(style) {
   const rack = new T.Group();
   rack.name = "Lumbar ski carrier";
   root.add(rack);
-  let straps;
+  let straps, deck, suit;
   const smooth = makeMotion();
   function pose(r, controls, dt, support, recorded) {
     const state = recorded ?? smooth(r, controls, dt);
@@ -245,6 +257,26 @@ export function createSkier(style) {
           }
         });
     }
+    if (r.sport === "board") {
+      deck ??= snowboard(root, style);
+      const carried = r.travel === "boots";
+      const group = carried ? rack : root;
+      if (deck.parent !== group) group.add(deck);
+      if (carried) {
+        deck.position.set(0.06, 0, 0);
+        deck.quaternion.set(0.5, 0.5, 0.5, 0.5);
+      } else {
+        deck.position.copy(joints.board);
+        deck.quaternion.copy(joints.boardRotation);
+      }
+    }
+    if (deck)
+      deck.visible = r.sport === "board" && (r.travel !== "boots" || r.carry);
+    if (r.sport === "wing") {
+      suit ??= wingsuit(root, style);
+      suit.update(joints, r);
+    }
+    if (suit) suit.group.visible = r.sport === "wing";
     for (let i = 0; i < 2; i++) legs[i](joints.sides[i], r, rack);
     return state;
   }

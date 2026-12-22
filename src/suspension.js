@@ -16,6 +16,7 @@ const continuous = [
   "d",
   "lean",
   "speed",
+  "skid",
   "tuck",
   "sink",
   "depth",
@@ -37,6 +38,7 @@ export function interpolate(previous, r, t) {
     return r;
   const frame = { ...r };
   for (const key of continuous) frame[key] = lerp(previous[key], r[key], t);
+  if (r.sport === "wing") frame.canopy = lerp(previous.canopy, r.canopy, t);
   frame.turn = angle(previous.turn, r.turn, t);
   if (previous.fall && r.fall)
     frame.fall = interpolateFall(previous.fall, r.fall, t);
@@ -85,7 +87,8 @@ export function bodyFilter() {
     const span = clamp(r.speed * 0.12, 0.85, 3.5);
     const ahead = surface(r.x + dx * span, r.d + dd * span, r.park);
     const behind = surface(r.x - dx * span, r.d - dd * span, r.park);
-    const planted = !r.air && !r.stun && r.travel === "ski";
+    const planted =
+      r.sport !== "wing" && !r.air && !r.stun && r.travel === "ski";
     const bend = planted
       ? clamp(((ahead + behind) * 0.5 - ground) * 0.84, -0.115, 0.052)
       : 0;
@@ -113,7 +116,8 @@ export function suspension() {
       cameraY,
       back,
     } = recorded ?? filter(r, dt);
-    const planted = !r.air && !r.stun && r.travel === "ski";
+    const planted =
+      r.sport !== "wing" && !r.air && !r.stun && r.travel === "ski";
     const rotation = new Quaternion().setFromEuler(
       new Euler(bodyPitch, -r.turn, bodyBank, "YXZ"),
     );

@@ -1,4 +1,17 @@
-# Source token report · v0.7.0
+# Source token report · v0.8.0
+
+| Phase                                |     v0.7.0 |     v0.8.0 |  Net change |
+| ------------------------------------ | ---------: | ---------: | ----------: |
+| 1 · Foundation, controls and physics |     31,955 |     35,989 |      +4,034 |
+| 2 · Visuals and audio                |     23,378 |     27,780 |      +4,402 |
+| 3 · Mountain and freestyle terrain   |     10,931 |     10,989 |         +58 |
+| 4 · Progression                      |        754 |        984 |        +230 |
+| 5 · Tests and build tools            |     13,129 |     14,932 |      +1,803 |
+| **Total**                            | **80,147** | **90,674** | **+10,527** |
+
+Run `npm run tokens` to measure the checked-in source with o200k_base. Phase 1 includes snowboard handling, assisted flight, scoring and menus. Phase 2 includes new equipment, poses, tracks, cameras and rings. The remaining phases cover resort access, records, achievements, regression tests and the source counter. These are net changes in source size. Session and billed token usage were unavailable.
+
+## Crash physics · v0.7.0
 
 | Phase                                    |     v0.6.0 |     v0.7.0 | Net change |
 | ---------------------------------------- | ---------: | ---------: | ---------: |

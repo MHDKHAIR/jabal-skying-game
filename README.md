@@ -1,6 +1,6 @@
-# JABAL · Alpine Skiing
+# JABAL · Alpine Sports
 
-A browser skiing prototype set on a fictional mountain inspired by Zermatt, Switzerland. Ski down a 2.4 km course with five trails and open terrain between them. The 24 red gates are optional. Head downhill to finish, or explore the forest to collect achievements.
+A browser game prototype for skiing, snowboarding and wingsuit flying set on a fictional mountain inspired by Zermatt, Switzerland. Ride down a 2.4 km course with five trails and open terrain between them. The 24 red gates are optional. Head downhill to finish, or explore the forest to collect achievements.
 
 ## Run locally
 
@@ -17,13 +17,23 @@ Run `npm run offline` to package a single `JABAL.html` with textures, fonts and 
 
 ## Play
 
-Open **Character** to try Luca, Nora, Felix or Mia. Drag or use the left and right arrow keys to rotate the preview. Use the magnifier for a closer look. Switch between **Stand**, **Carve**, **Tuck** and **Boots** to see how each skier moves. Press **Select skier** to save. All four share the same handling.
+Select **Ski**, **Snowboard** or **Wingsuit** on the main menu. Open **Character** to see Luca, Nora, Felix or Mia in the selected gear. Drag or use the left and right arrow keys to rotate the preview. Use the magnifier for a closer look. Skiers and snowboarders can preview **Stand**, **Carve**, **Tuck** and **Boots**. Select the character to save. All four share the same handling.
 
-Select Clear or Snowy and press **Start skiing**. Gravity starts the descent. Snowy conditions reduce visibility and increase drag. Change weather mid-run from Pause and resume to see the transition.
+Select Clear or Snowy and start. Gravity starts a downhill run. Snowy conditions reduce visibility and increase drag. Change weather mid-run from Pause and resume to see the transition.
+
+### Snowboarding
+
+Choose **Start riding**, **Explore mountain** or **Freestyle park**. Steer with **A / D**, brake sideways with **S** and jump with **Space**. In the park, press **F** before the blue arrows to queue a backflip. The board cuts a single track and both feet stay attached during a fall. Press **3** to walk in boots, **B** to show or hide the board on your back and **1** to ride again. Earn **Sideways** for riding 300 m in one run and **Board style** for landing a trick.
+
+### Wingsuit
+
+Choose **Start flying** for a 2.4 km aerial course. You begin in the air. Let go of the controls to glide. Bank with **A / D**, dive with **W** to build speed and pull up with **S** to trade speed for height. On touchscreens use the arrows, **Dive** and **Lift**. Bank briefly and release early to level out. Use the height indicator to stay clear of the snow.
+
+The orange ring is the current target. Blue marks the next one. Each ring earns 100 points, or 250 through its centre, for up to 3,000 points across 12 rings. Earn **Air corridor** for five rings, **Pinpoint** for six centres and **Safe descent** for finishing. The parachute opens automatically at the valley. Dropping within 16 m of the snow before the finish triggers an early landing that cannot set a best score. Flight uses assisted glide and automatic descent. There is no ground launch or manual parachute control.
 
 ### Camera
 
-Drag with the left or right mouse button to look all the way around your skier. Drag vertically to tilt and scroll the wheel to zoom. On a touchscreen, drag anywhere on the scene away from the controls. The camera follows your skier or gondola and holds the direction you choose, even as you turn. Steering stays the same.
+Drag with the left or right mouse button to look all the way around your character. Drag vertically to tilt and scroll the wheel to zoom. On a touchscreen, drag anywhere on the scene away from the controls. The camera follows your character or gondola and holds the direction you choose, even as you turn. Steering stays the same.
 
 Press **C**, double-click the scene or select **Reset view** to return to the chase camera.
 
@@ -99,17 +109,17 @@ Landing quality depends on orientation relative to the snow and impact speed. Mu
 
 ### Crashes and recovery
 
-Brush a tree, chalet or lift tower at a shallow angle and the skier deflects and loses speed. The skis stay attached and the **Clean line** achievement remains available. A direct collision, hard landing or incomplete trick can cause a full fall. Both bindings release and each ski continues down the slope independently. The red bar shows how much recovery time remains.
+Brush a tree, chalet or lift tower at a shallow angle and the skier deflects and loses speed. The skis stay attached and the **Clean line** achievement remains available. A direct collision, hard landing or incomplete trick can cause a full fall. On skis, both bindings release and each ski continues down the slope independently. The red bar shows how much recovery time remains.
 
-Recovery takes about 1.2 to 2.3 seconds depending on impact speed. The skier returns to the nearest trail with both skis attached. Press **R** or choose **Recover to trail** in Pause to skip the wait. A crash or manual reset forfeits **Clean line**. Sliding during a fall earns no gate credit, ski distance or points.
+Recovery takes about 1.2 to 2.3 seconds depending on impact speed. The rider returns to the nearest trail with gear attached. Press **R** or choose **Recover to trail** in Pause to skip the wait. A crash or manual reset forfeits **Clean line**. Sliding during a fall earns no gate credit, ski distance or points.
 
 To try a crash replay, press **Space** on the downhill course, wait about three quarters of a second and then tap **W** for a late frontflip. After the fall, press **V**, then **I**. Select **0.25×** and press **Space** to see the bindings release in slow motion.
 
-The browser stores the selected skier, sound, weather, downhill time, best trick, best complete park score and 16 one-time achievements in local storage. XP advances the player one level per 500 points. A reload ends the active run. Saves are local to the same browser and site.
+The browser stores the selected sport, character, sound, weather, best trick, best completed flight and 21 one-time achievements in local storage. Skis and snowboards have separate downhill times and park records. Existing ski saves keep their original achievement IDs. XP advances the player one level per 500 points. A reload ends the active run. Saves are local to the same browser and site.
 
 ## Scope and implementation
 
-Version 0.7.0 has one bounded alpine resort with about 700 metres of vertical drop and a separate freestyle park. The map uses a wider cross-slope scale for readability. The chalet buildings have exteriors only. Travel and gear changes are simplified. Additional mountains, multiplayer and full-body motion capture remain future work.
+Version 0.8.0 has one bounded alpine resort with about 700 metres of vertical drop and a separate freestyle park. The aerial course follows the same valley. The map uses a wider cross-slope scale for readability. The chalet buildings have exteriors only. Travel and gear changes are simplified. Additional mountains, multiplayer and full-body motion capture remain future work.
 
 - Vanilla JavaScript and Three.js render the scene. The scene loads on demand after opening the character picker or starting a run.
 - The custom articulated skier uses two-bone inverse kinematics to position knees and elbows. Pole strokes, edging, braking, grab reach and landing compression respond to the simulation. The character viewer runs the same pose solver. Each outfit combines shaped fabric panels, a curved reflective visor, ski boots and bindings into 20 meshes, with a separate strap mesh when carrying skis. The visor shader approximates a mountain reflection.

@@ -88,14 +88,14 @@ export function beginFall(r, hit, obstacle) {
     node("hip" + i, world(j.hip), 0.128, 0.52);
     node("elbow" + i, world(j.elbow), 0.09, 1.1);
     node("hand" + i, world(j.wrist), 0.078, 1.4);
-    node("pole" + i, world(j.tip), 0.018, 8);
+    if (r.sport !== "board") node("pole" + i, world(j.tip), 0.018, 8);
     node("knee" + i, world(j.knee), 0.107, 0.85);
     node("ankle" + i, world(j.ankle), 0.165, 1.1);
     velocities["hand" + i].addScaledVector(right, s * (1 + intensity));
     velocities["ankle" + i].addScaledVector(right, s * 0.72);
     link("shoulder" + i, "elbow" + i, 0.327);
     link("elbow" + i, "hand" + i, 0.326);
-    link("hand" + i, "pole" + i, 1.177);
+    if (r.sport !== "board") link("hand" + i, "pole" + i, 1.177);
     link("hip" + i, "knee" + i, 0.452);
     link("knee" + i, "ankle" + i, 0.43);
     link("hip" + i, "ankle" + i, 0.38, true);
@@ -103,6 +103,7 @@ export function beginFall(r, hit, obstacle) {
     link("hips", "hand" + i, 0.285, true);
     link("hips", "elbow" + i, 0.3, true);
     link("head", "knee" + i, 0.36, true);
+    if (r.sport === "board") continue;
     // Each binding releases into a separate two-point runner. Its tip
     // receives a different impulse than its tail, producing yaw and spin.
     for (const [part, z] of [
@@ -125,7 +126,8 @@ export function beginFall(r, hit, obstacle) {
     link("nose" + i, "tail" + i, 1.72);
   }
   link("knee0", "knee1", 0.213, true);
-  link("ankle0", "ankle1", 0.19, true);
+  if (r.sport === "board") link("ankle0", "ankle1");
+  else link("ankle0", "ankle1", 0.19, true);
   // Triangulate the torso including a point behind the spine so that
   // its front and back cannot swap when the skier rolls upside down.
   const core = [
@@ -286,7 +288,22 @@ export function fallPose(fall, scale) {
   const local = (key) => diff(p[key], p.hips).divideScalar(scale);
   const torso = spine(p);
   const across = vec(1, 0, 0).applyQuaternion(torso);
+  const boardPose = {};
+  if (!p.nose0) {
+    const axis = diff(p.ankle1, p.ankle0).normalize();
+    const normal = diff(p.knee0, p.ankle0)
+      .add(diff(p.knee1, p.ankle1))
+      .projectOnPlane(axis)
+      .normalize();
+    boardPose.boardRotation = new Quaternion().setFromRotationMatrix(
+      new Matrix4().makeBasis(normal.clone().cross(axis), normal, axis),
+    );
+    boardPose.board = local("ankle0")
+      .lerp(local("ankle1"), 0.5)
+      .addScaledVector(normal, -0.162);
+  }
   return {
+    ...boardPose,
     hips: vec(),
     spine: torso,
     head: new Quaternion(),
@@ -297,14 +314,26 @@ export function fallPose(fall, scale) {
       const foot = ankle
         .clone()
         .sub(vec(0, 0.154, -0.02).applyQuaternion(orient));
-      const nose = local("nose" + i),
-        tail = local("tail" + i);
-      const board = tail.clone().lerp(nose, 0.78 / 1.72);
-      const axis = diff(tail, nose).normalize();
-      const side = up.clone().cross(axis).normalize();
-      const boardRotation = new Quaternion().setFromRotationMatrix(
-        new Matrix4().makeBasis(side, axis.clone().cross(side), axis),
-      );
+      let board, boardRotation;
+      if (p.nose0) {
+        const nose = local("nose" + i),
+          tail = local("tail" + i);
+        board = tail.clone().lerp(nose, 0.78 / 1.72);
+        const axis = diff(tail, nose).normalize();
+        const side = up.clone().cross(axis).normalize();
+        boardRotation = new Quaternion().setFromRotationMatrix(
+          new Matrix4().makeBasis(side, axis.clone().cross(side), axis),
+        );
+      } else {
+        orient
+          .copy(boardPose.boardRotation)
+          .multiply(rotation(0, -Math.PI / 2 - (2 * i - 1) * 0.22, 0));
+        foot.copy(
+          vec(0, 0.026, (2 * i - 1) * 0.273)
+            .applyQuaternion(boardPose.boardRotation)
+            .add(boardPose.board),
+        );
+      }
       return {
         foot,
         orient,
@@ -316,7 +345,7 @@ export function fallPose(fall, scale) {
         shoulder: local("shoulder" + i),
         elbow: local("elbow" + i),
         wrist: local("hand" + i),
-        tip: local("pole" + i),
+        tip: p.nose0 ? local("pole" + i) : undefined,
       };
     }),
   };

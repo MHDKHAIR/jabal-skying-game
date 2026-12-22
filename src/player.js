@@ -120,7 +120,8 @@ export function replayPlayer(screen, view, frames, exit, notify, back) {
     const text = r.air
       ? (displayTrick(r.air) || "Jump") + "  ·  " + r.jump.toFixed(1) + " m"
       : r.fall
-        ? landing.reason + " · Skis released"
+        ? landing.reason +
+          (r.sport === "board" ? " · Board attached" : " · Skis released")
         : landing && r.time - landing.time < 1.6
           ? [
               landing.name,

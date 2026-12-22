@@ -1887,3 +1887,135 @@ main nav button[data-action="map"] {
   background: white;
   color: #da331b;
 }
+main nav {
+  margin-top: clamp(16px, 3vh, 44px);
+  width: clamp(295px, 24vw, 380px);
+}
+.sports {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 14px;
+  border: 1px solid #ffffff4a;
+  backdrop-filter: blur(15px);
+  background: #071c33bc;
+  margin-bottom: 8px;
+}
+.sports button {
+  flex: auto;
+  min-width: 0;
+  font-size: clamp(13px, 1vw, 16px);
+  height: clamp(34px, 4.5vh, 46px);
+  padding: 0 8px;
+  justify-content: center;
+  text-shadow: none;
+  border-radius: 10px;
+}
+.sports button[aria-pressed="true"] {
+  background: white;
+  color: #122840;
+}
+.wing-info {
+  margin: 0 0 8px;
+  padding: 8px 13px;
+  color: #edf6ff;
+  line-height: 1.46;
+  font-size: 14px;
+  text-shadow: 0 1px 6px #071d35;
+}
+.hud.wing .locomotion {
+  display: none;
+}
+.flight-guide {
+  position: absolute;
+  top: var(--edge);
+  left: 50%;
+  transform: translateX(-50%);
+  background: #0b2037e3;
+  padding: 14px 22px;
+  border-radius: 28px;
+  font-size: 15px;
+  font-weight: 700;
+  white-space: pre;
+  backdrop-filter: blur(12px);
+  border: 1px solid #ffffff55;
+}
+@media (max-width: 970px) {
+  .flight-guide {
+    top: calc(var(--edge) + 53px);
+    font-size: 13px;
+    padding: 9px 14px;
+  }
+  .hud.wing #hint {
+    top: auto;
+    bottom: 26%;
+    max-width: 85%;
+  }
+}
+@media (max-width: 620px) {
+  main nav {
+    width: min(307px, 88vw);
+    margin-top: 2.6vh;
+  }
+  main nav > button:not(.primary) {
+    height: 4.9vh;
+  }
+  .wing-info {
+    font-size: 13px;
+  }
+}
+@media (max-height: 740px) and (orientation: portrait) {
+  main {
+    bottom: 21%;
+  }
+  main h1 {
+    font-size: min(20vw, 11vh);
+  }
+  main nav {
+    gap: 1px;
+  }
+  main nav > button:not(.primary) {
+    min-height: 29px;
+    height: 4.8vh;
+  }
+  .sports {
+    margin-bottom: 4px;
+  }
+  .sports button {
+    min-height: 28px;
+    height: 4vh;
+  }
+}
+@media (max-height: 620px) and (orientation: landscape) {
+  main nav {
+    width: 260px;
+    margin-top: 2.2vh;
+    gap: 0;
+  }
+  main nav > button:not(.primary) {
+    height: 7.7vh;
+    min-height: 24px;
+    font-size: 14px;
+  }
+  main nav .primary {
+    min-height: 28px;
+  }
+  main h1 {
+    font-size: 17vh;
+  }
+  .sports {
+    padding: 2px;
+    margin-bottom: 3px;
+  }
+  .sports button {
+    height: 7.2vh;
+    min-height: 24px;
+    font-size: 12px;
+  }
+  .wing-info {
+    font-size: 11px;
+    margin: 0;
+    padding: 2px;
+  }
+}

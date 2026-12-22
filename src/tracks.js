@@ -57,7 +57,11 @@ export function tracks(scene, height) {
       for (let j = 0; j < 2; j++) {
         const sample = j ? q : p;
         for (let edge = 0; edge < 2; edge++) {
-          const offset = side * sample.spacing + (edge * 2 - 1) * sample.width;
+          // Collapse the unused strip for single-board tracks.
+          const offset =
+            sample.spacing === 0 && ski === 1
+              ? 0
+              : side * sample.spacing + (edge * 2 - 1) * sample.width;
           const x = sample.x + offset * Math.cos(sample.turn);
           const d = sample.d - offset * Math.sin(sample.turn);
           const i = base + ski * 4 + j * 2 + edge;
@@ -69,7 +73,14 @@ export function tracks(scene, height) {
     cursor++;
   }
   function update(r, brake, scale = 1) {
-    if (r.travel === "boots" || r.ride || r.air || r.stun || r.speed < 0.35) {
+    if (
+      r.sport === "wing" ||
+      r.travel === "boots" ||
+      r.ride ||
+      r.air ||
+      r.stun ||
+      r.speed < 0.35
+    ) {
       previous = null;
       return;
     }
@@ -86,6 +97,10 @@ export function tracks(scene, height) {
         0.15 * edge + 1.5 * r.depth + 0.29 * brake + 0.5 * r.impact,
       ),
     };
+    if (r.sport === "board") {
+      target.spacing = 0;
+      target.width = (0.17 + Math.abs(r.skid) * 0.31 + r.depth * 0.085) * scale;
+    }
     if (previous && previous.resets === target.resets) {
       const dist = Math.hypot(previous.x - target.x, previous.d - target.d);
       if (dist < 0.055) return;

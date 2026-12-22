@@ -46,7 +46,8 @@ export function effects(scene, height, scale) {
     trace(run, run.travel === "tour" ? 0 : brake, scale);
     prints(run, scale);
     const { x, d, time, turn, lean } = run;
-    const y = surface(x, d, run.park);
+    const flying = run.sport === "wing";
+    const y = surface(x, d, run.park) + (flying ? run.jump : 0);
     snow.cloud.visible = weather > 0.01;
     snow.mat.opacity = weather * 0.98;
     snow.cloud.position.set(x, y, -d);
@@ -84,7 +85,13 @@ export function effects(scene, height, scale) {
         }
       }
     }
-    if (run.travel === "ski" && !run.air && run.speed > 1 && dt > 0) {
+    if (
+      !flying &&
+      run.travel === "ski" &&
+      !run.air &&
+      run.speed > 1 &&
+      dt > 0
+    ) {
       // Throw powder outwards from the tails. A loaded outer edge, braking
       // or a landing generates a wider, taller fan.
       const rand = history ? random(Math.round(run.time * 90)) : Math.random;

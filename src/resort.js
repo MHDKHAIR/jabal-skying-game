@@ -52,6 +52,8 @@ export function nearby(r) {
 }
 export function setTravel(r, travel) {
   if (
+    r.sport === "wing" ||
+    (r.sport === "board" && travel === "tour") ||
     !["ski", "tour", "boots"].includes(travel) ||
     r.ride ||
     r.done ||
@@ -61,6 +63,7 @@ export function setTravel(r, travel) {
     return false;
   if (r.travel === travel) return true;
   r.travel = travel;
+  r.skid = 0;
   Object.assign(r, {
     speed: 0,
     walkSpeed: 0,
@@ -82,7 +85,8 @@ export function setTravel(r, travel) {
 
 export function travelTo(r, index) {
   const point = destinations[index];
-  if (!point || r.park || r.air || r.stun || r.ride) return false;
+  if (r.sport === "wing" || !point || r.park || r.air || r.stun || r.ride)
+    return false;
   r.explore = true;
   setTravel(r, "boots");
   Object.assign(r, {
@@ -106,7 +110,13 @@ export function travelTo(r, index) {
 
 export function board(r, to) {
   const from = nearby(r);
-  if (from < 0 || !stations[to] || Math.abs(from - to) !== 1) return false;
+  if (
+    r.sport === "wing" ||
+    from < 0 ||
+    !stations[to] ||
+    Math.abs(from - to) !== 1
+  )
+    return false;
   setTravel(r, "boots");
   r.explore = true;
   r.ride = { from, to, elapsed: 0 };

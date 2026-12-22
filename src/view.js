@@ -1,3 +1,4 @@
+import { airCourse } from "./sports.js";
 export { newRun, step, recover } from "./run.js";
 import * as T from "three";
 import { createSkier, skiers } from "./skier.js";
@@ -90,6 +91,7 @@ export function createView(canvas) {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = T.PCFShadowMap;
   const scene = new T.Scene();
+  const drawRings = airCourse(scene);
   const camera = new T.PerspectiveCamera(58, 1, 0.08, 470);
   const locker = new T.Scene();
   const portrait = new T.PerspectiveCamera(30, 1, 0.1, 10);
@@ -195,7 +197,13 @@ export function createView(canvas) {
     lastPreview = t;
     size(portrait);
     const { zoom, angle, pose } = settings;
-    const stage = previewPose(pose, t);
+    const stage = {
+      ...previewPose(pose, t),
+      sport: settings.sport,
+      skid: 0,
+      canopy: 0,
+    };
+    const flying = stage.sport === "wing";
     const c = zoom
       ? pose === "tuck"
         ? 1.02
@@ -209,11 +217,18 @@ export function createView(canvas) {
       (zoom ? 2.08 : 4.47) *
       Math.max(
         1,
-        (zoom ? 0.64 : pose === "boots" ? 1.04 : 0.89) / portrait.aspect,
+        (zoom ? 0.64 : pose === "boots" || flying ? 1.04 : 0.89) /
+          portrait.aspect,
       );
     portrait.position.set(0, c + (zoom ? 0.11 : 0.64), dist);
     portrait.lookAt(0, c * skiers[index].scale, 0);
-    player.root.rotation.y = Math.PI + angle;
+    // Rotate around the hips so the whole suit fits in the portrait.
+    player.root.rotation.set(flying ? 1.06 : 0, Math.PI + angle, 0, "YXZ");
+    const pivot = 0.98 * skiers[index].scale;
+    player.root.position
+      .set(0, -pivot, 0)
+      .applyQuaternion(player.root.quaternion);
+    player.root.position.y += pivot;
     player.pose(stage, {}, dt);
     renderer.render(locker, portrait);
   }
@@ -339,6 +354,13 @@ export function createView(canvas) {
       r,
       cameraControl.active,
     );
+    const wing = r.sport === "wing";
+    drawRings(r);
+    if (wing) {
+      sun.position.y += jump;
+      sun.target.position.y += jump;
+      scene.fog.far = 365 - 210 * weather;
+    }
     const air = r.air;
     const body = support(r, dt, terrain.height, recorded?.body);
     const motion = player.pose(r, controls, dt, body, recorded?.motion);
@@ -431,6 +453,29 @@ export function createView(canvas) {
       );
       camera.lookAt(focus);
       camera.quaternion.slerp(prior, 1 - t);
+    }
+    if (wing) {
+      const c = r.canopy;
+      const distance = Math.max(4.25, 2.55 / camera.aspect) + c * 5;
+      camera.fov = 62;
+      camera.position.set(
+        x - distance * Math.sin(turn * 0.72),
+        focus.y + distance * 0.56 + c,
+        -d + distance * Math.cos(turn * 0.72),
+      );
+      camera.rotation.set(
+        -0.33 + 0.42 * (r.pitch + 0.282) * (1 - c),
+        -turn * 0.72,
+        r.bank * 0.14,
+        "YXZ",
+      );
+      focus.y += c * 1.54;
+      if (c) {
+        const glide = camera.quaternion.clone();
+        camera.lookAt(focus);
+        camera.quaternion.slerp(glide, 1 - T.MathUtils.smoothstep(c, 0, 1));
+      }
+      sky.look.value = turn * 0.22;
     }
     cameraControl.apply(camera, focus, r.park, !!r.ride);
     sky.tilt.value = 0;

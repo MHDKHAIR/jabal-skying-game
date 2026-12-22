@@ -1,3 +1,4 @@
+import { launch, fly } from "./flight.js";
 import {
   lanes,
   powderDepth,
@@ -15,14 +16,20 @@ import { beginFall, advanceFall } from "./fall.js";
 import { obstacle, deflect } from "./collision.js";
 import { advanceLift, walk, setTravel } from "./resort.js";
 const gravity = 9.81;
-export function newRun(park = false, style = { scale: 1, build: 1, phase: 0 }) {
-  return {
+export function newRun(
+  park = false,
+  style = { scale: 1, build: 1, phase: 0 },
+  sport = "ski",
+) {
+  const run = {
+    sport,
     park,
     style,
     travel: "ski",
     carry: true,
     walked: 0,
     walkSpeed: 0,
+    skid: 0,
     gait: 0,
     stride: 0,
     explore: false,
@@ -71,9 +78,11 @@ export function newRun(park = false, style = { scale: 1, build: 1, phase: 0 }) {
     launches: 0,
     treeIndex: 0,
   };
+  if (sport === "wing") launch(run);
+  return run;
 }
 export function recover(run) {
-  if (run.ride) return;
+  if (run.ride || run.sport === "wing") return;
   const centres = run.park ? [0] : lanes.map((n) => line(run.d, n));
   run.x = centres.sort((a, b) => Math.abs(a - run.x) - Math.abs(b - run.x))[0];
   run.resets++;
@@ -82,6 +91,7 @@ export function recover(run) {
     sink: 0,
     speed: run.travel === "ski" ? 4 : 0,
     walkSpeed: 0,
+    skid: 0,
     gait: 0,
     turn: 0,
     lean: 0,
@@ -187,10 +197,18 @@ function glide(r, k, snow, dt) {
   const loose = r.depth / 0.58;
   const penetration = Math.min(
     0.09,
-    (r.depth * (0.4 + 0.12 * Math.abs(r.lean))) / (1 + 0.005 * r.speed ** 2),
+    (r.depth * ((r.sport === "board" ? 0.28 : 0.4) + 0.12 * Math.abs(r.lean))) /
+      (1 + 0.005 * r.speed ** 2),
   );
   r.sink += (penetration - r.sink) * (1 - Math.exp(-dt * 13));
-  const grip = (1 - 0.19 * snow) * (1 - 0.32 * loose);
+  const board = r.sport === "board";
+  if (board) {
+    const edge = k.brake
+      ? (r.lean < 0 ? -1 : 1) * 0.98
+      : (steer - r.turn) * 0.32;
+    r.skid += (edge - r.skid) * (1 - Math.exp(-dt * 7));
+  }
+  const grip = (board ? 0.84 : 1) * (1 - 0.19 * snow) * (1 - 0.32 * loose);
   // Limit turn rate at speed to avoid instantaneous heading changes.
   const rate = clamp((steer * 1.08 - r.turn) * 3.1, -2.45, 2.45);
   r.turn += rate * dt * grip * Math.min(1, 19 / Math.max(1, r.speed));
@@ -204,8 +222,12 @@ function glide(r, k, snow, dt) {
   const drag =
     (0.0041 + snow * 0.0013 - 0.00135 * r.tuck + 0.0048 * loose) * r.speed ** 2;
   const thrust = k.brake
-    ? -13
-    : -gravity * Math.sin(ski.pitch) + (k.push ? 1.55 : 0);
+    ? board
+      ? -11.5
+      : -13
+    : -gravity * Math.sin(ski.pitch) +
+      (k.push ? (board ? 0.92 : 1.55) : 0) -
+      Math.abs(r.skid) * 1.6;
   r.speed = clamp(r.speed + dt * (thrust - drag - friction), 0, 36);
   if (k.jump) {
     const pop = (5.8 + 0.027 * r.speed) * (1 - 0.14 * loose);
@@ -218,6 +240,7 @@ function glide(r, k, snow, dt) {
 export function step(r, k, snow, dt) {
   if (r.done) return;
   r.time += dt;
+  if (r.sport === "wing") return fly(r, k, snow, dt);
   if (r.ride) return advanceLift(r, dt);
   if (r.stun > 0) {
     r.stun -= dt;

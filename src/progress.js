@@ -1,5 +1,5 @@
 export const goals = [
-  ["First tracks", "Ski 100 m in one run", 100, (r) => r.distance >= 100],
+  ["First tracks", "Ride 100 m in one run", 100, (r) => r.distance >= 100],
   ["Air time", "Land a jump", 100, (r) => r.bestAir > 0],
   [
     "Into the trees",
@@ -14,7 +14,7 @@ export const goals = [
     (r) => r.passed >= 5,
   ],
   ["Full throttle", "Reach 90 km/h", 200, (r) => r.top >= 90],
-  ["Powder day", "Ski 500 m in snowy weather", 200, (r) => r.powder >= 500],
+  ["Powder day", "Ride 500 m in snowy weather", 200, (r) => r.powder >= 500],
   ["Valley bound", "Finish a descent", 250, (r) => r.done],
   [
     "Clean line",
@@ -39,7 +39,7 @@ export const goals = [
   ],
   [
     "Fresh lines",
-    "Ski 150 m in loose snow off the trails",
+    "Ride 150 m in loose snow off the trails",
     250,
     (r) => r.offPiste >= 150,
   ],
@@ -49,6 +49,31 @@ export const goals = [
     "Ride a gondola between stations",
     175,
     (r) => r.rides > 0,
+  ],
+  [
+    "Sideways",
+    "Snowboard 300 m in one run",
+    150,
+    (r) => r.sport === "board" && r.distance >= 300,
+  ],
+  [
+    "Board style",
+    "Land a snowboard trick",
+    250,
+    (r) => r.sport === "board" && r.landed > 0,
+  ],
+  ["Air corridor", "Fly through 5 rings", 250, (r) => r.rings >= 5],
+  [
+    "Safe descent",
+    "Complete the wingsuit course",
+    350,
+    (r) => r.sport === "wing" && r.done && !r.rescued,
+  ],
+  [
+    "Pinpoint",
+    "Fly through the centre of 6 rings",
+    400,
+    (r) => r.precision >= 6,
   ],
 ];
 export const xp = (profile) =>
@@ -64,6 +89,10 @@ export function save(profile) {
 export function load() {
   const initial = {
     skier: 0,
+    sport: "ski",
+    boardBest: 0,
+    boardPark: 0,
+    flightBest: 0,
     snow: false,
     sound: true,
     earned: [],
@@ -80,6 +109,7 @@ export function load() {
 export function check(r, p) {
   const unlocked = [];
   goals.forEach(([name, , points, test], i) => {
+    if (r.sport === "wing" && i < 16) return;
     if (!p.earned.includes(i) && test(r)) {
       p.earned.push(i);
       unlocked.push(name + "  ·  +" + points + " XP");
