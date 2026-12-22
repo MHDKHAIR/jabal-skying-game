@@ -2019,3 +2019,35 @@ main nav {
     padding: 2px;
   }
 }
+
+.quality-label {
+  font-size: 12px;
+  color: #c0daf0;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  margin: 16px 0 6px 4px;
+}
+dialog .graphics button {
+  height: 38px;
+  font-size: 14px;
+  padding: 0 10px;
+}
+dialog .graphics button:first-child {
+  flex: 1.55;
+}
+.display small {
+  color: #a6c5e1;
+}
+@media (max-width: 368px) {
+  header .level img {
+    display: none;
+  }
+  header .level > div {
+    padding-left: 0;
+    border: 0;
+  }
+  dialog .graphics button {
+    font-size: 12px;
+    padding: 0 6px;
+  }
+}

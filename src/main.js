@@ -1,3 +1,4 @@
+import { presets, qualityKey } from "./quality.js";
 import { rings } from "./flight.js";
 import "@fontsource/barlow-condensed/latin-900-italic.css";
 import "./style.css";
@@ -13,7 +14,7 @@ import { resortMap } from "./map.js";
 import { icon } from "./icons.js";
 import { load, save, goals, xp, check } from "./progress.js";
 import { displayTrick } from "./freestyle.js";
-import { finish, altitude, surface, gates, lips } from "./mountain.js";
+import { ice, finish, altitude, surface, gates, lips } from "./mountain.js";
 import { initSound, wind, thump } from "./audio.js";
 
 const $ = (s) => document.querySelector(s);
@@ -21,6 +22,7 @@ const screen = $("#screen"),
   canvas = $("#world"),
   modal = $("dialog");
 const profile = load();
+profile.quality = qualityKey(profile.quality);
 const sports = { ski: "Ski", board: "Snowboard", wing: "Wingsuit" };
 if (!Object.hasOwn(sports, profile.sport)) profile.sport = "ski";
 const num = (n) => Math.round(n).toLocaleString("en-US");
@@ -58,6 +60,16 @@ function sound() {
     profile.sound ? "Mute sound" : "Enable sound",
   );
 }
+function qualityOptions() {
+  return `<div class="weather graphics" role="group" aria-label="Graphics quality">${Object.entries(
+    presets,
+  )
+    .map(
+      ([value, p]) =>
+        `<button data-action="quality" data-quality="${value}" aria-pressed="${profile.quality === value}">${p.label}</button>`,
+    )
+    .join("")}</div>`;
+}
 function weather() {
   return `<div class="weather" role="group" aria-label="Weather">
     <button data-action="clear" aria-pressed="${!profile.snow}">${icon("Sun")}Clear</button>
@@ -79,7 +91,7 @@ function menu() {
         <div><div class="stats"><b>LVL ${two(1 + Math.floor(score / 500))}</b> <span>${score % 500} / 500 XP</span></div>
         <div class="bar"><i style="width:${(score % 500) / 5}%"></i></div></div>
       </div>
-      <div class="tools">${sound()}${document.fullscreenEnabled ? circle("full", document.fullscreenElement ? "Minimize" : "Maximize", "Toggle fullscreen") : ""}</div>
+      <div class="tools">${circle("display", "MonitorCog", "Graphics settings")}${sound()}${document.fullscreenEnabled ? circle("full", document.fullscreenElement ? "Minimize" : "Maximize", "Toggle fullscreen") : ""}</div>
     </header>
     <main>
       <div class="brand"><h1>JABAL</h1><div class="subtitle"><i></i>ALPINE SPORTS</div></div>
@@ -199,7 +211,7 @@ async function graphics() {
   if (view) return true;
   try {
     game = await import("./view.js");
-    view = game.createView(canvas);
+    view = game.createView(canvas, profile.quality);
     return true;
   } catch (error) {
     console.error(error);
@@ -319,6 +331,7 @@ function pause() {
     "Paused",
     `<p>${sports[run.sport]} · ${run.park ? "Freestyle park" : "Zermatt"} · ${num(run.d)} m of ${num(finish)} m · ${num(run.score)} pts</p>
     ${weather()}
+    <h3 class="quality-label">Graphics</h3>${qualityOptions()}
     <nav>${button("resume", "Play", "Resume", "primary")}
     ${button("replay", "Clapperboard", "Instant replay")}
     ${button("restart", "RotateCcw", run.explore ? "Return to summit" : "Restart run")}
@@ -547,6 +560,10 @@ function renderRun(dt) {
   depth.hidden = run.depth < 0.1;
   if (!depth.hidden)
     depth.textContent = "Powder · " + Math.round(run.depth * 100) + " cm";
+  if (ice(run.x, run.d, run.park) && !run.air && run.sport !== "wing") {
+    depth.hidden = false;
+    depth.textContent = "Crystal Lake · Ice";
+  }
   $("#gates").textContent = run.explore
     ? num(run.walked) + " m"
     : run.park
@@ -847,6 +864,21 @@ document.addEventListener("click", async (e) => {
         notify("Fullscreen unavailable");
       }
       return;
+    case "display":
+      return dialog(
+        "Graphics",
+        `<p>Choose the graphics quality for this device.</p>${qualityOptions()}
+        <p><b>Performance</b> shortens the view distance and simplifies snow and rock detail.</p>
+        <p><b>Auto</b> adjusts resolution as you ride.</p>
+        <p><b>High</b> keeps full detail, sharper shadows and a longer view distance. It works best with a dedicated GPU.</p>
+        <small>JABAL · v0.9.1</small>`,
+        "display",
+      );
+    case "quality":
+      profile.quality = qualityKey(e.target.closest("button").dataset.quality);
+      view?.setQuality(profile.quality);
+      if (mode === "menu") close();
+      break;
     case "clear":
     case "snow":
       profile.snow = action === "snow";

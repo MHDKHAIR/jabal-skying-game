@@ -1,3 +1,4 @@
+import { ice } from "./mountain.js";
 import * as T from "three";
 
 // Each strip is bounded in world space. Only bridge two consecutive contacts.
@@ -74,6 +75,7 @@ export function tracks(scene, height) {
   }
   function update(r, brake, scale = 1) {
     if (
+      ice(r.x, r.d, r.park) ||
       r.sport === "wing" ||
       r.travel === "boots" ||
       r.ride ||
@@ -152,7 +154,12 @@ export function bootprints(scene, height) {
   let last = null,
     index = 0;
   function update(run, scale) {
-    if (run.travel !== "boots" || run.ride || run.gait < 0.25) {
+    if (
+      ice(run.x, run.d, run.park) ||
+      run.travel !== "boots" ||
+      run.ride ||
+      run.gait < 0.25
+    ) {
       last = null;
       return;
     }

@@ -1,4 +1,5 @@
 import {
+  lake,
   clamp,
   finish,
   limit,
@@ -23,6 +24,7 @@ export const stations = ["Summit", "Alpine Village", "Valley"].map(
 export const destinations = [
   ...stations.map(({ name, x, d }) => ({ name, x: x - 2, d: d - 10 })),
   ...routes.map(({ name, lane }) => ({ name, x: line(0, lane), d: 0 })),
+  { name: lake.name, x: lake.x, d: lake.d - 43 },
 ];
 export const chalets = stations.flatMap(({ x, d }, i) =>
   [

@@ -15,40 +15,8 @@ import { suspension } from "./suspension.js";
 import { effects } from "./effects.js";
 import { surface, clamp } from "./mountain.js";
 
-function panorama(scene, map) {
-  const mat = new T.ShaderMaterial({
-    uniforms: {
-      photo: { value: map },
-      storm: { value: 0 },
-      wide: { value: 1 },
-      look: { value: 0 },
-      tilt: { value: 0 },
-    },
-    vertexShader: `
-    varying vec2 v;
-    void main(){v=uv; gl_Position=vec4(position.xy,1.,1.);}`,
-    fragmentShader: `
-    uniform sampler2D photo;
-    uniform float storm,wide,look,tilt;
-    varying vec2 v;
-    void main(){
-      vec2 uv=vec2(0.54+look+(v.x-.5)*min(.8,wide*.28),(v.y-.55)*.76+.47+tilt);
-      uv.x=1.-abs(mod(uv.x,2.)-1.);
-      vec3 mountain=texture2D(photo,clamp(uv,vec2(0.),vec2(1.))).rgb;
-      float fog=clamp(.65+abs(v.y-.66)*1.3,0.,1.);
-      vec3 overcast=mix(vec3(.48,.57,.67),vec3(.78,.83,.88),v.y);
-      gl_FragColor=vec4(mix(mountain,overcast,storm*fog),1.);
-      #include <colorspace_fragment>
-    }`,
-    depthWrite: false,
-    depthTest: false,
-  });
-  const sky = new T.Mesh(new T.PlaneGeometry(2, 2), mat);
-  sky.frustumCulled = false;
-  sky.renderOrder = -100;
-  scene.add(sky);
-  return mat.uniforms;
-}
+import { alpineSky } from "./sky.js";
+import { presets, qualityKey } from "./quality.js";
 function lights(scene) {
   const ambient = new T.HemisphereLight(0xe9f3ff, 0xa7bada, 1.58);
   const sun = new T.DirectionalLight(0xfff5e4, 2.1);
@@ -56,7 +24,7 @@ function lights(scene) {
   return { ambient, sun };
 }
 
-export function createView(canvas) {
+export function createView(canvas, initialQuality) {
   const orbit = orbitCamera(),
     review = orbitCamera(),
     focus = new T.Vector3();
@@ -65,14 +33,16 @@ export function createView(canvas) {
     antialias: true,
     alpha: true,
   });
-  const maxScale = Math.min(window.devicePixelRatio, 1.5);
+  let quality = presets[qualityKey(initialQuality)];
+  const detail = { value: quality.detail };
+  let maxScale = Math.min(window.devicePixelRatio, quality.ratio);
   renderer.setPixelRatio(maxScale);
   let scale = maxScale,
     slow = 0,
     fast = 0;
   // Scale back the drawing buffer on software renderers and slower phones.
   function adapt(dt) {
-    if (!dt) return;
+    if (!dt || quality === presets.high) return;
     slow = dt > 0.038 ? slow + 1 : 0;
     fast = dt < 0.019 ? fast + 1 : 0;
     if (slow >= 5 || fast >= 150) {
@@ -92,7 +62,7 @@ export function createView(canvas) {
   renderer.shadowMap.type = T.PCFShadowMap;
   const scene = new T.Scene();
   const drawRings = airCourse(scene);
-  const camera = new T.PerspectiveCamera(58, 1, 0.08, 470);
+  const camera = new T.PerspectiveCamera(58, 1, 0.08, 860);
   const locker = new T.Scene();
   const portrait = new T.PerspectiveCamera(30, 1, 0.1, 10);
   const fill = lights(locker);
@@ -113,9 +83,31 @@ export function createView(canvas) {
   );
   shadow.rotation.x = -Math.PI * 0.5;
   locker.add(shadow);
+  function shadows(sun) {
+    if (sun.shadow.mapSize.x !== quality.shadow) {
+      sun.shadow.map?.dispose();
+      sun.shadow.map = null;
+      sun.shadow.mapSize.setScalar(quality.shadow);
+    }
+  }
+  function setQuality(key) {
+    quality = presets[qualityKey(key)];
+    detail.value = quality.detail;
+    maxScale = Math.min(window.devicePixelRatio, quality.ratio);
+    scale = maxScale;
+    slow = fast = 0;
+    renderer.setPixelRatio(scale);
+    if (light) shadows(light.sun);
+  }
   const textures = import.meta.env.JABAL_TEXTURES ?? {
     alps: "/alps.png",
     fir: "/fir.png",
+    clouds: "/clouds.jpg",
+    snowColor: "/snow-color.jpg",
+    snowNormal: "/snow-normal.jpg",
+    snowArm: "/snow-arm.jpg",
+    rockColor: "/rock-color.jpg",
+    rockNormal: "/rock-normal.jpg",
   };
   const loader = new T.TextureLoader();
   let setup,
@@ -127,6 +119,7 @@ export function createView(canvas) {
     liveWeather,
     player,
     pine,
+    materials,
     support;
   const courses = new Map();
   const pivot = new T.Vector3(),
@@ -134,28 +127,60 @@ export function createView(canvas) {
     euler = new T.Euler();
   function prepare() {
     return (setup ??= Promise.all(
-      ["alps", "fir"].map((file) => loader.loadAsync(textures[file])),
+      [
+        "alps",
+        "fir",
+        "snowColor",
+        "snowNormal",
+        "snowArm",
+        "rockColor",
+        "rockNormal",
+        "clouds",
+      ].map((file) => loader.loadAsync(textures[file])),
     )
-      .then(([map, fir]) => {
-        map.colorSpace = fir.colorSpace = T.SRGBColorSpace;
-        sky = panorama(scene, map);
-        pine = fir;
-        light = lights(scene);
-        const sun = light.sun;
-        sun.castShadow = true;
-        sun.shadow.mapSize.set(512, 512);
-        Object.assign(sun.shadow.camera, {
-          left: -4,
-          right: 4,
-          top: 4,
-          bottom: -4,
-          near: 1,
-          far: 36,
-        });
-        sun.shadow.normalBias = 0.018;
-        sun.shadow.bias = -0.0002;
-        scene.fog = new T.Fog(0xc0d9ef, 105, 360);
-      })
+      .then(
+        ([
+          map,
+          fir,
+          snowColor,
+          snowNormal,
+          snowArm,
+          rockColor,
+          rockNormal,
+          clouds,
+        ]) => {
+          materials = { snowColor, snowNormal, snowArm, rockColor, rockNormal };
+          for (const t of Object.values(materials)) {
+            t.wrapT = t.wrapS = T.RepeatWrapping;
+            t.anisotropy = Math.min(
+              4,
+              renderer.capabilities.getMaxAnisotropy(),
+            );
+          }
+          snowColor.colorSpace = rockColor.colorSpace = T.SRGBColorSpace;
+          map.colorSpace = fir.colorSpace = T.SRGBColorSpace;
+          clouds.colorSpace = T.SRGBColorSpace;
+          clouds.wrapS = T.RepeatWrapping;
+          sky = alpineSky(scene, map, clouds);
+          materials.photo = map;
+          pine = fir;
+          light = lights(scene);
+          const sun = light.sun;
+          sun.castShadow = true;
+          shadows(sun);
+          Object.assign(sun.shadow.camera, {
+            left: -4,
+            right: 4,
+            top: 4,
+            bottom: -4,
+            near: 1,
+            far: 36,
+          });
+          sun.shadow.normalBias = 0.018;
+          sun.shadow.bias = -0.0002;
+          scene.fog = new T.Fog(0xc0d9ef, 105, 360);
+        },
+      )
       .catch((error) => {
         setup = null;
         throw error;
@@ -237,7 +262,7 @@ export function createView(canvas) {
     orbit.reset();
     if (!courses.has(park)) {
       const group = new T.Group();
-      const draw = landscape(group, pine, park);
+      const draw = landscape(group, pine, park, materials, detail);
       scene.add(group);
       courses.set(park, { group, draw });
     }
@@ -335,11 +360,9 @@ export function createView(canvas) {
       y = surface(x, d, r.park);
     const { sun, ambient } = light;
     sky.storm.value = weather;
-    sky.wide.value = camera.aspect;
     const walking = r.travel !== "ski";
-    sky.look.value = walking ? 0.14 * Math.sin(turn) : turn * 0.091;
     scene.fog.near = 94 - 90 * weather;
-    scene.fog.far = 350 - 264 * weather;
+    scene.fog.far = T.MathUtils.lerp(quality.reach, 86, weather);
     scene.fog.color.set(0xbdd6ef).lerp(new T.Color(0xd0dbe7), weather);
     sun.position.set(x - 13, y + 11, 5 - d);
     sun.target.position.set(x, y, -d);
@@ -359,7 +382,7 @@ export function createView(canvas) {
     if (wing) {
       sun.position.y += jump;
       sun.target.position.y += jump;
-      scene.fog.far = 365 - 210 * weather;
+      scene.fog.far = T.MathUtils.lerp(quality.reach + 15, 155, weather);
     }
     const air = r.air;
     const body = support(r, dt, terrain.height, recorded?.body);
@@ -475,18 +498,8 @@ export function createView(canvas) {
         camera.lookAt(focus);
         camera.quaternion.slerp(glide, 1 - T.MathUtils.smoothstep(c, 0, 1));
       }
-      sky.look.value = turn * 0.22;
     }
     cameraControl.apply(camera, focus, r.park, !!r.ride);
-    sky.tilt.value = 0;
-    if (cameraControl.active) {
-      const delta = camera.position.clone().sub(focus);
-      sky.look.value =
-        -0.285 * Math.sin(cameraControl.yaw) -
-        0.12 * (1 - Math.cos(cameraControl.yaw));
-      sky.tilt.value =
-        0.64 * (0.33 - Math.atan2(delta.y, Math.hypot(delta.x, delta.z)));
-    }
     camera.updateProjectionMatrix();
     renderer.render(scene, camera);
   }
@@ -501,6 +514,7 @@ export function createView(canvas) {
     preview,
     start,
     draw,
+    setQuality,
     panoramaUrl: textures.alps,
   };
 }

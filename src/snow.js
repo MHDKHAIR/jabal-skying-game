@@ -1,6 +1,7 @@
+import { alpsShader } from "./sky.js";
 import { chalets, towers } from "./resort.js";
 import * as T from "three";
-import { lips, trees, random, clamp } from "./mountain.js";
+import { lake, lips, trees, random, clamp } from "./mountain.js";
 
 // A tile of wind-scoured snow. Combine periodic noise octaves, then store
 // gradients and height so the GPU can filter the fine relief at a distance.
@@ -133,7 +134,12 @@ function shadeMap(park, fir) {
   return map;
 }
 
-export function snowSurface(park, fir) {
+export function snowSurface(
+  park,
+  fir,
+  { snowColor, snowNormal, snowArm, photo },
+  detailLevel,
+) {
   const tile = new T.DataTexture(snowTile(), 256, 256);
   tile.wrapS = tile.wrapT = T.RepeatWrapping;
   tile.magFilter = T.LinearFilter;
@@ -141,14 +147,27 @@ export function snowSurface(park, fir) {
   tile.generateMipmaps = true;
   tile.anisotropy = 4;
   tile.needsUpdate = true;
-  const mat = new T.MeshLambertMaterial({ map: shadeMap(park, fir) });
+  const mat = new T.MeshStandardMaterial({
+    map: shadeMap(park, fir),
+    roughness: 0.83,
+  });
+  const basin = new T.Vector4(lake.x, lake.d, lake.rx, lake.rd);
   mat.userData.storm = { value: 0 };
   mat.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, {
+      photo: { value: photo },
+      snowColor: { value: snowColor },
+      snowNormal: { value: snowNormal },
+      snowArm: { value: snowArm },
+      quality: detailLevel,
+      basin: { value: basin },
+    });
     shader.uniforms.storm = mat.userData.storm;
     shader.uniforms.relief = { value: tile };
     shader.uniforms.park = { value: park };
     shader.fragmentShader =
-      "uniform sampler2D relief;\nuniform float storm;\nuniform bool park;\n" +
+      alpsShader +
+      "uniform vec4 basin; uniform sampler2D snowColor,snowNormal,snowArm; uniform float quality; uniform sampler2D relief;\nuniform float storm;\nuniform bool park;\n" +
       shader.fragmentShader
         .replace(
           "#include <map_fragment>",
@@ -166,6 +185,18 @@ export function snowSurface(park, fir) {
         vec3 drift=texture2D(relief,p*vec2(.042,.073)).xyz-.5;
         vec3 detail=texture2D(relief,p*vec2(.19,.29)).xyz-.5;
         vec3 grain=texture2D(relief,p*.82).xyz-.5;
+        vec2 snowUV=vec2(p.x*.16,p.y*.16)+drift.xy*.017;
+        vec3 texel=vec3(.8);
+        vec3 scan=vec3(0.);
+        vec2 arm=vec2(1.,.86);
+        if(quality>.5){
+          texel=texture2D(snowColor,snowUV).rgb;
+          scan=texture2D(snowNormal,snowUV).rgb*2.-1.;
+          arm=texture2D(snowArm,snowUV).rg;
+          if(quality>1.5){
+            scan.xy+=.39*(texture2D(snowNormal,p*.57).xy*2.-1.);
+          }
+        }
         float edge=abs(u)-(park?13.:10.)+.65*detail.z+drift.z;
         float loose=smoothstep(-.65,.85,edge);
         float berm=1.-smoothstep(.0,1.2,abs(edge-.38));
@@ -178,17 +209,35 @@ export function snowSurface(park, fir) {
         float blue=.08+loose*.26+berm*.28+.73*shade+storm*.22;
         vec3 base=mix(vec3(.985,.989,1.),vec3(.43,.64,.95),min(.9,blue));
         float reliefLight=.19*grain.z+.11*detail.z+.17*drift.z+.076*ribs-.075*pass;
-        diffuseColor.rgb=base*paint*paint*(1.+reliefLight);
-        vec2 grainId=floor(p*96.);
+        vec3 coat=mix(vec3(1.),texel*1.21,.32+loose*.39);
+        float occlusion=mix(1.,arm.x,.47);
+        diffuseColor.rgb=base*paint*paint*(1.+reliefLight)*coat*occlusion;
+        float shore=length((p-basin.xy)/basin.zw);
+        float ice=park?0.:1.-smoothstep(.92,1.04,shore+.043*drift.z+.038*detail.z);
+        if(ice>0.){
+          // Frost feathers in from the shore. Thin stress lines follow the drift field.
+          float vein=abs(drift.z+.177*detail.z+.05*grain.z);
+          float fissure=1.-smoothstep(.001,.007+fwidth(vein),vein);
+          vec3 glass=mix(vec3(.018,.14,.23),vec3(.14,.44,.55),.52+drift.z);
+          float frost=clamp(.08+detail.z*.25+grain.z*.17+fissure*.37+.27*storm,0.,1.);
+          diffuseColor.rgb=mix(diffuseColor.rgb,mix(glass,vec3(.84,.95,1.),frost),ice);
+        }
+        vec2 grainId=floor(p*96.+detail.xy*13.);
         float crystal=fract(52.982*fract(dot(grainId,vec2(.06711,.005837))));
-        diffuseColor.rgb+=step(.993,crystal)*.62*fade*(1.-storm)*(1.-shade);
+        diffuseColor.rgb+=step(.996,crystal)*.45*fade*(1.-ice)*(1.-storm)*(1.-shade);
       `,
+        )
+        .replace(
+          "#include <roughnessmap_fragment>",
+          "float roughnessFactor=mix(clamp(arm.y*.96,.56,.95),.18+storm*.21,ice);",
         )
         .replace(
           "#include <normal_fragment_maps>",
           `
         vec2 gradient=(.16*grain.xy+.13*detail.xy+drift.xy*(.08+loose*.38))*(1.15-.42*storm);
         gradient.x+=.12*ribs+.26*sign(u)*sign(edge-.38)*berm;
+        gradient+=scan.xy*(.19+.42*loose);
+        gradient=mix(gradient,drift.xy*.026,ice);
         normal=normalize(normal+mat3(viewMatrix)*vec3(-gradient.x,0.,gradient.y));
       `,
         )
@@ -196,6 +245,16 @@ export function snowSurface(park, fir) {
           "#include <lights_fragment_end>",
           `
         #include <lights_fragment_end>
+        float fresnel=pow(1.-abs(dot(normal,normalize(vViewPosition))),3.);
+        if(ice>0.){
+          vec3 viewRay=reflect(-normalize(vViewPosition),normal);
+          vec3 reflected=transformDirectionByInverseViewMatrix(viewRay,viewMatrix);
+          vec3 mirror=alps(reflected);
+          float sheen=ice*(.10+.58*fresnel)*(1.-storm*.8);
+          reflectedLight.directDiffuse*=1.-sheen;
+          reflectedLight.indirectDiffuse*=1.-sheen;
+          reflectedLight.indirectSpecular+=mirror*sheen;
+        }
         reflectedLight.directDiffuse*=1.-shade;
         reflectedLight.indirectDiffuse*=1.-shade*.06;
       `,

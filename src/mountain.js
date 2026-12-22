@@ -8,7 +8,18 @@ export function random(seed) {
 }
 
 // World coordinates in metres, with positive d pointing down the mountain (-Z).
-export function height(x, d) {
+export const lake = { name: "Crystal Lake", x: -150, d: 790, rx: 36, rd: 23 };
+export function shore(x, d) {
+  return Math.hypot((x - lake.x) / lake.rx, (d - lake.d) / lake.rd);
+}
+export function ice(x, d, park) {
+  return !park && Math.abs(d - lake.d) < lake.rd && shore(x, d) < 1;
+}
+function smooth(x) {
+  const t = clamp(x, 0, 1);
+  return t * t * (3 - 2 * t);
+}
+function slope(x, d) {
   return (
     -0.29 * d +
     2.6 * Math.sin(d / 31) +
@@ -17,6 +28,28 @@ export function height(x, d) {
     0.24 * Math.cos(x / 5 - d / 9) +
     Math.max(0, Math.abs(x) - 170) ** 2 * 0.004
   );
+}
+const waterline = slope(lake.x, lake.d);
+export function height(x, d) {
+  const base = slope(x, d);
+  // Rounded snow banks break up the valley between runs. Taper them to
+  // zero at the piste, around the cable and in the station plazas.
+  if (Math.abs(x) < 15) return base;
+  const verge = smooth((Math.abs(trailOffset(x, d, false)) - 10) / 16);
+  const room =
+    smooth((Math.abs(x - 36) - 7) / 12) *
+    smooth((Math.abs(d - 18 - 1176 * Math.round((d - 18) / 1176)) - 36) / 32);
+  const bank =
+    verge *
+    smooth((Math.abs(x) - 15) / 12) *
+    room *
+    (2.6 +
+      1.65 * Math.sin(x * 0.13 + d * 0.057) +
+      1.28 * Math.sin(x * 0.088 - d * 0.107));
+  if (Math.abs(d - lake.d) > 64 || Math.abs(x - lake.x) > 93)
+    return base + bank;
+  const land = smooth((shore(x, d) - 1.1) / 1.42);
+  return waterline + (base + bank - waterline) * land;
 }
 export const lanes = [-2, -1, 0, 1, 2];
 export function line(d, lane = 0) {
@@ -43,6 +76,7 @@ export function trailOffset(x, d, park) {
 
 // Loose snow depth in metres. The piste boundary feathers into wind drifts.
 export function powderDepth(x, d, park, snow) {
+  if (ice(x, d, park)) return 0;
   const edge = Math.abs(trailOffset(x, d, park)) - (park ? 13 : 10);
   const t = clamp((edge + 0.9) / 4.2, 0, 1);
   const drifts =
@@ -104,6 +138,7 @@ for (const [x, d, h] of [
 for (let i = trees.length - 1; i >= 0; i--) {
   const { x, d } = trees[i];
   if (
+    shore(x, d) < 1.21 ||
     Math.abs(trailOffset(x, d, false)) < 12.5 ||
     (x > 16 &&
       x < 69 &&

@@ -90,6 +90,7 @@ export function load() {
   const initial = {
     skier: 0,
     sport: "ski",
+    quality: "auto",
     boardBest: 0,
     boardPark: 0,
     flightBest: 0,

@@ -1,4 +1,17 @@
-# Source token report · v0.8.0
+# Source token report · v0.9.1
+
+| Phase                                |     v0.8.0 |     v0.9.1 | Net change |
+| ------------------------------------ | ---------: | ---------: | ---------: |
+| 1 · Foundation, controls and physics |     35,989 |     36,748 |       +759 |
+| 2 · Visuals and audio                |     27,780 |     28,745 |       +965 |
+| 3 · Mountain and freestyle terrain   |     10,989 |     13,363 |     +2,374 |
+| 4 · Progression                      |        984 |        990 |         +6 |
+| 5 · Tests and build tools            |     14,932 |     16,331 |     +1,399 |
+| **Total**                            | **90,674** | **96,177** | **+5,503** |
+
+Run `npm run tokens` to reproduce the o200k_base inventory. The changes cover ice handling, graphics settings, sky projection, terrain, materials, map updates and tests. Counts exclude binary textures, documentation and generated builds. Billed and conversation token usage were unavailable.
+
+## Snowboarding and wingsuit flight · v0.8.0
 
 | Phase                                |     v0.7.0 |     v0.8.0 |  Net change |
 | ------------------------------------ | ---------: | ---------: | ----------: |

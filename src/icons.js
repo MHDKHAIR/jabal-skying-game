@@ -1,6 +1,7 @@
 import {
   createElement,
   Map,
+  MonitorCog,
   Footprints,
   CableCar,
   Backpack,
@@ -38,6 +39,7 @@ import {
 } from "lucide";
 const icons = {
   Map,
+  MonitorCog,
   Footprints,
   CableCar,
   Backpack,

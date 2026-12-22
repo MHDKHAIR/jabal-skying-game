@@ -1,5 +1,5 @@
 import * as T from "three";
-import { surface, random } from "./mountain.js";
+import { ice, surface, random } from "./mountain.js";
 import { tracks, bootprints } from "./tracks.js";
 
 function particles(scene, n, size) {
@@ -87,6 +87,7 @@ export function effects(scene, height, scale) {
     }
     if (
       !flying &&
+      !ice(x, d, run.park) &&
       run.travel === "ski" &&
       !run.air &&
       run.speed > 1 &&

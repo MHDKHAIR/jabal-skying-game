@@ -1,7 +1,9 @@
 import * as T from "three";
+import { cliffs, stone } from "./ridges.js";
 import { village } from "./village.js";
 import {
   finish,
+  ice,
   lanes,
   line,
   surface,
@@ -39,10 +41,11 @@ export function meshHeight({ xs, ds, position }, x, d) {
   );
 }
 
-export function landscape(scene, fir, park) {
+export function landscape(scene, fir, park, materials, detail) {
   const town = park ? null : village(scene);
   const height = (x, d) => surface(x, d, park);
-  const ground = snowSurface(park, fir);
+  const ground = snowSurface(park, fir, materials, detail);
+  const rocks = stone(materials, detail, ground.userData.storm);
   const rider = { value: new T.Vector3() };
   const pine = new T.MeshBasicMaterial({
     map: fir,
@@ -98,6 +101,9 @@ export function landscape(scene, fir, park) {
   for (let start = -64; start < finish + 64; start += 128) {
     const chunk = new T.Group();
     scene.add(chunk);
+    const ridge = new T.Group();
+    scene.add(ridge);
+    cliffs(ridge, start, park, rocks);
 
     // Add closely spaced rows and columns around each takeoff for a precise lip.
     const nearLip = park && lips.some((d) => d >= start - 5 && d < start + 142);
@@ -120,7 +126,7 @@ export function landscape(scene, fir, park) {
       position.setXYZ(i, x, height(x, d), -d);
       uv.setXY(i, (x + 256) / 512, (d + 64) / 2560);
     }
-    chunks.push({ start, chunk, xs, ds, position });
+    chunks.push({ start, chunk, ridge, xs, ds, position });
     grid.computeVertexNormals();
     const snow = new T.Mesh(grid, ground);
     snow.receiveShadow = true;
@@ -174,6 +180,7 @@ export function landscape(scene, fir, park) {
       for (const s of [-1, 1]) {
         for (const lane of park ? [0] : lanes) {
           const x = park ? s * 13 : line(d, lane) + s * 10;
+          if (ice(x, d, park)) continue;
           post(x, d, 0.61, 0.09, 1.52, 0.09, 0x19578e);
           post(x, d, 1.31, 0.14, 0.212, 0.14, 0xffffff);
         }
@@ -202,10 +209,13 @@ export function landscape(scene, fir, park) {
     town?.(r);
     rider.value.set(x, y + 0.83, -d);
     ground.userData.storm.value = weather;
-    for (const { start, chunk } of chunks)
+    const reach = [280, 370, 430][detail.value];
+    for (const { start, chunk, ridge } of chunks) {
+      ridge.visible = start + 128 > d - 660 && start < d + 660;
       chunk.visible =
-        start + 128 > d - (r.travel === "ski" && !orbit ? 12 : 340) &&
-        start < d + 340;
+        start + 128 > d - (r.travel === "ski" && !orbit ? 12 : reach) &&
+        start < d + reach;
+    }
   }
 
   draw.height = (x, d) => meshHeight(chunks[Math.floor((d + 64) / 128)], x, d);

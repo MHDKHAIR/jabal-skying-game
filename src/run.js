@@ -1,5 +1,6 @@
 import { launch, fly } from "./flight.js";
 import {
+  ice,
   lanes,
   powderDepth,
   clamp,
@@ -194,6 +195,7 @@ function glide(r, k, snow, dt) {
 
   r.depth = powderDepth(r.x, r.d, r.park, snow);
   // Skis plane higher at speed. Loading the edges cuts further into the snow.
+  const slick = ice(r.x, r.d, r.park);
   const loose = r.depth / 0.58;
   const penetration = Math.min(
     0.09,
@@ -208,7 +210,11 @@ function glide(r, k, snow, dt) {
       : (steer - r.turn) * 0.32;
     r.skid += (edge - r.skid) * (1 - Math.exp(-dt * 7));
   }
-  const grip = (board ? 0.84 : 1) * (1 - 0.19 * snow) * (1 - 0.32 * loose);
+  const grip =
+    (slick ? 0.56 : 1) *
+    (board ? 0.84 : 1) *
+    (1 - 0.19 * snow) *
+    (1 - 0.32 * loose);
   // Limit turn rate at speed to avoid instantaneous heading changes.
   const rate = clamp((steer * 1.08 - r.turn) * 3.1, -2.45, 2.45);
   r.turn += rate * dt * grip * Math.min(1, 19 / Math.max(1, r.speed));
@@ -218,13 +224,18 @@ function glide(r, k, snow, dt) {
   r.load = (r.lean * r.speed) / 28;
   const normal = gravity * Math.cos(ski.pitch);
   const friction =
-    normal * (0.018 + 0.016 * snow + 0.055 * Math.abs(r.load) + 0.055 * loose);
+    normal *
+    (slick
+      ? 0.004
+      : 0.018 + 0.016 * snow + 0.055 * Math.abs(r.load) + 0.055 * loose);
   const drag =
     (0.0041 + snow * 0.0013 - 0.00135 * r.tuck + 0.0048 * loose) * r.speed ** 2;
   const thrust = k.brake
-    ? board
-      ? -11.5
-      : -13
+    ? slick
+      ? -5.4
+      : board
+        ? -11.5
+        : -13
     : -gravity * Math.sin(ski.pitch) +
       (k.push ? (board ? 0.92 : 1.55) : 0) -
       Math.abs(r.skid) * 1.6;

@@ -1,0 +1,91 @@
+import * as T from "three";
+import { surface } from "./mountain.js";
+
+// Continuous in world coordinates, including where adjacent terrain chunks meet.
+// A broad glacial valley, buttresses and fractured strata at progressively smaller scales.
+export function ridgePoint(side, d, t, park) {
+  const a = d + side * 323;
+  const toe = 216 + 6 * Math.sin(a * 0.031) + 4 * Math.sin(a * 0.09);
+  const x = toe + 8 + 92 * t;
+  const crag =
+    0.5 +
+    0.26 * Math.cos(0.032 * a) +
+    0.18 * Math.sin(0.053 * a + 1.1) +
+    0.12 * Math.sin(0.11 * a);
+  const peak = 54 + 77 * crag + 18 * Math.sin(a * 0.017);
+  const strata =
+    10 * Math.abs(Math.sin(a * 0.08 + t * 4)) +
+    6 * Math.sin(a * 0.26 - t * 6) +
+    2.8 * Math.cos(a * 0.67 - t * 21) +
+    1.8 * Math.sin(1.67 * a + t * 59);
+  const y =
+    surface(side * toe, d, park) -
+    9 +
+    peak * Math.sin(Math.PI * 0.72 * t) ** 1.38 +
+    strata * Math.min(1, 10 * t);
+  const face =
+    x + Math.sin(10 * t) * 7 + Math.sin(21 * t + a * 0.023) * 3 + strata * 0.33;
+  return [side * face, y, -d];
+}
+export function stone({ rockColor, rockNormal }, detail, storm) {
+  const mat = new T.MeshStandardMaterial({
+    map: rockColor,
+    normalMap: rockNormal,
+    roughness: 0.86,
+    side: T.DoubleSide,
+    transparent: true,
+  });
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.quality = detail;
+    shader.uniforms.storm = storm;
+    shader.fragmentShader =
+      "uniform float storm; uniform float quality;\n" +
+      shader.fragmentShader
+        .replace(
+          "#include <fog_fragment>",
+          `
+          // Keep rock relief readable above the more humid valley floor.
+          float range=length(vViewPosition);
+          float haze=mix(.57*smoothstep(52.,580.,range),smoothstep(12.,165.,range),storm);
+          gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,haze);
+          gl_FragColor.a=1.-smoothstep(480.,660.,range);
+        `,
+        )
+        .replace(
+          "#include <map_fragment>",
+          `
+      vec3 rock=texture2D(map,vMapUv).rgb;
+      vec3 axis=normalize(transformDirectionByInverseViewMatrix(vNormal,viewMatrix));
+      float up=abs(axis.y);
+      float frost=smoothstep(.52,.79,up+(rock.g-.27)*.74);
+      diffuseColor.rgb=mix(rock*vec3(.85,.94,1.13),vec3(.85,.925,1.),frost);
+    `,
+        )
+        .replace(
+          "#include <normal_fragment_maps>",
+          `
+      if(quality>.5){
+        vec3 strata=texture2D(normalMap,vNormalMapUv).xyz*2.-1.;
+        strata.xy*=mix(.91,.15,frost);
+        normal=normalize(tbn*strata);
+      }
+    `,
+        );
+  };
+  return mat;
+}
+export function cliffs(chunk, start, park, material) {
+  for (const side of [-1, 1]) {
+    const grid = new T.PlaneGeometry(1, 1, 32, 48);
+    const { position, uv } = grid.attributes;
+    for (let i = 0; i < position.count; i++) {
+      const t = side === 1 ? uv.getX(i) : 1 - uv.getX(i);
+      const d = start + 128 * uv.getY(i);
+      const p = ridgePoint(side, d, t, park);
+      position.setXYZ(i, ...p);
+      uv.setXY(i, d / 24 + t * 0.7, (p[1] + 0.14 * d + 56 * t) / 24);
+    }
+    grid.computeVertexNormals();
+    chunk.add(new T.Mesh(grid, material));
+  }
+}

@@ -22,6 +22,8 @@ const phases = {
   ],
   "2 · Visuals and audio": [
     "src/view.js",
+    "src/sky.js",
+    "src/quality.js",
     "src/replay.js",
     "src/suspension.js",
     "src/orbit.js",
@@ -37,6 +39,7 @@ const phases = {
   "3 · Mountain": [
     "src/mountain.js",
     "src/landscape.js",
+    "src/ridges.js",
     "src/snow.js",
     "src/resort.js",
     "src/village.js",
@@ -52,6 +55,7 @@ const phases = {
     "tests/fall.test.js",
     "tests/sports.test.js",
     "tests/snow.test.js",
+    "tests/alpine.test.js",
     "tests/resort.test.js",
     "scripts/offline.js",
     "scripts/tokens.js",

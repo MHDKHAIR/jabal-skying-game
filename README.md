@@ -2,6 +2,21 @@
 
 A browser game prototype for skiing, snowboarding and wingsuit flying set on a fictional mountain inspired by Zermatt, Switzerland. Ride down a 2.4 km course with five trails and open terrain between them. The 24 red gates are optional. Head downhill to finish, or explore the forest to collect achievements.
 
+## v0.9 release plan
+
+| Version   | Scope                                                                                                                                                                 | Status                    |
+| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
+| **0.9.1** | World-anchored skyline, panoramic clouds, snow and rock materials, cliffs, banks, Crystal Lake and graphics presets                                                   | Ready to play             |
+| **0.9.5** | Character transitions and balance, deeper powder and longer-lasting tracks, caves and natural jumps, equipment switching, cliff launches and manual parachute control | Planned after playtesting |
+| **0.9.9** | Weather transitions, moving clouds, wind in the trees, wildlife, other riders, sound and performance tuning                                                           | Planned after playtesting |
+
+### Try the first release
+
+- Choose **Ski** or **Snowboard** and open **Explore mountain → Crystal Lake**. You start on the approach in boots. Press **1** or tap the equipment button and ride straight ahead. Brake early on the ice. If you stop on the flat section, hold **W** to push or walk to the other bank.
+- Drag across the scene to pan, tilt and orbit. The mountains stay in the world as you turn. Press **C** to reset. Try banking in the wingsuit to see the horizon roll.
+- Use the monitor icon on the main menu or the **Graphics** row in Pause. **Auto** adapts resolution. **Performance** reduces detail, draw distance and shadow resolution. **High** keeps full detail with a pixel ratio cap of 2. Your choice is saved locally.
+- The alpine cliffs frame the outer trails and lie beyond the rideable boundary. The lake reflects the distant mountain panorama. Nearby riders and trees do not appear in the reflection. The clouds are static in this release.
+
 ## Run locally
 
 Use Node.js 22.12+ or 24, npm and a WebGL 2 browser with hardware acceleration.
@@ -59,7 +74,7 @@ Replay is silent. It uses a separate camera and leaves live time, scores and ach
 
 ### Walking and exploration
 
-Select **Explore mountain** and choose one of three lift stations or five trailheads. You arrive in boots. Open the map again with **M** or the map button. The orange dot marks your position. Choosing a destination during a timed run switches to free exploration. Opening and closing the map alone preserves the run. The map and lifts are on the main mountain. Both walking modes also work in the freestyle park.
+Select **Explore mountain** and choose a lift station, trailhead or Crystal Lake. You arrive in boots. Open the map again with **M** or the map button. The orange dot marks your position. Choosing a destination during a timed run switches to free exploration. Opening and closing the map alone preserves the run. The map and lifts are on the main mountain. Both walking modes also work in the freestyle park.
 
 | Action                                  | Key                   |
 | --------------------------------------- | --------------------- |
@@ -119,7 +134,7 @@ The browser stores the selected sport, character, sound, weather, best trick, be
 
 ## Scope and implementation
 
-Version 0.8.0 has one bounded alpine resort with about 700 metres of vertical drop and a separate freestyle park. The aerial course follows the same valley. The map uses a wider cross-slope scale for readability. The chalet buildings have exteriors only. Travel and gear changes are simplified. Additional mountains, multiplayer and full-body motion capture remain future work.
+Version 0.9.1 has one bounded alpine resort with about 700 metres of vertical drop and a separate freestyle park. The aerial course follows the same valley. The map uses a wider cross-slope scale for readability. The chalet buildings have exteriors only. Travel and gear changes are simplified. Additional mountains, multiplayer and full-body motion capture remain future work.
 
 - Vanilla JavaScript and Three.js render the scene. The scene loads on demand after opening the character picker or starting a run.
 - The custom articulated skier uses two-bone inverse kinematics to position knees and elbows. Pole strokes, edging, braking, grab reach and landing compression respond to the simulation. The character viewer runs the same pose solver. Each outfit combines shaped fabric panels, a curved reflective visor, ski boots and bindings into 20 meshes, with a separate strap mesh when carrying skis. The visor shader approximates a mountain reflection.
@@ -127,7 +142,17 @@ Version 0.8.0 has one bounded alpine resort with about 700 metres of vertical dr
 - A position-based ragdoll uses linked joints, knee limits, snow contact, friction and the original obstacle to model the tumble. Each released ski has separate tip and tail contact points. The solver approximates limbs and obstacles and can show occasional clipping. Recovery automatically resets the skier and equipment. The replay stores the body and skis at each simulation step.
 - The camera and skier share an interpolated position between simulation steps. Each ski follows the snow mesh independently. As the knees flex over uneven ground, damped springs smooth the upper body's motion. Landing impacts briefly deepen the crouch. These changes affect the animation and leave scoring and ski physics unchanged.
 - A circular buffer keeps 1,801 samples at 90 Hz including both endpoints. Replay interpolates recorded motion and suspension, reconstructs joint positions on the snow and cuts across fast travel and recovery. Replaying a jump never calls the scoring logic.
-- The snow shader combines a procedural relief texture with curved grooming grooves and a baked shadow mask. Tree crowns use curved, crossed image planes. Branches between the skier and camera fade out. Tracks follow the visible terrain triangles, retaining up to 240 recent paired segments. They are visual and do not permanently deform the surface.
+- The snow shader combines scanned color, normal and roughness maps and a procedural relief texture with curved grooming grooves and a baked shadow mask. Tree crowns use curved, crossed image planes. Branches between the skier and camera fade out. Tracks follow the visible terrain triangles, retaining up to 240 recent paired segments. They are visual and do not permanently deform the surface.
 - The snow model approximates flotation and resistance using local drift depth, edge load and speed. It is tuned for accessible play. Powder depth is simulated, independent of actual conditions at Zermatt.
-- The menu art, distant panorama and fir cutout are generated assets. The skier, terrain, markings, particles and wind audio are procedural. Fonts come from Fontsource and icons from Lucide.
+- The menu art, distant alpine panorama and fir cutout are generated assets. The panorama is projected on a fixed 6.2 km radius sphere, with a separate cloud layer sampled by world direction. The skier, terrain, markings, particles and wind audio are procedural. Fonts come from Fontsource and icons from Lucide.
 - Run `npm test` for rig, physics and progression checks. Run `npm run tokens -- --files` to reproduce the [phase counts](TOKENS.md).
+
+## Texture credits
+
+The following assets are bundled locally under [Poly Haven’s CC0 license](https://polyhaven.com/license). The offline build embeds the same textures.
+
+| Asset                                                                                                 | Files in public/                                   |
+| ----------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
+| [Snow 02](https://polyhaven.com/a/snow_02)                                                            | snow-color.jpg, snow-normal.jpg (2K), snow-arm.jpg |
+| [Rock Face 03](https://polyhaven.com/a/rock_face_03)                                                  | rock-color.jpg, rock-normal.jpg                    |
+| [Kloofendal 48d Partly Cloudy Pure Sky](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky) | clouds.jpg (4K tone-mapped panorama)               |

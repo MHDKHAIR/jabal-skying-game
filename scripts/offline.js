@@ -10,7 +10,16 @@ function data(name, mime = "image/png") {
     readFileSync("public/" + name).toString("base64")
   );
 }
-const images = { alps: data("alps.png"), fir: data("fir.png") };
+const images = {
+  alps: data("alps.png"),
+  fir: data("fir.png"),
+  clouds: data("clouds.jpg", "image/jpeg"),
+  snowColor: data("snow-color.jpg", "image/jpeg"),
+  snowNormal: data("snow-normal.jpg", "image/jpeg"),
+  snowArm: data("snow-arm.jpg", "image/jpeg"),
+  rockColor: data("rock-color.jpg", "image/jpeg"),
+  rockNormal: data("rock-normal.jpg", "image/jpeg"),
+};
 const result = await build({
   define: { "import.meta.env.JABAL_TEXTURES": JSON.stringify(images) },
   build: {

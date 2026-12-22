@@ -1,4 +1,4 @@
-import { altitude, line, height, finish } from "./mountain.js";
+import { lake, altitude, line, height, finish } from "./mountain.js";
 import { routes, stations, destinations } from "./resort.js";
 import { icon } from "./icons.js";
 
@@ -35,13 +35,16 @@ export function resortMap(r) {
     ? `<circle cx="${x(r.x)}" cy="${y(r.d)}" r="13" fill="#fa422458"/><circle cx="${x(r.x)}" cy="${y(r.d)}" r="7" fill="#ff4529" stroke="white" stroke-width="3"/>`
     : "";
   const pick = (p, i) =>
-    `<button data-action="visit" data-place="${i}">${i < 3 ? icon("CableCar") : '<b style="background:' + routes[i - 3].color + '">' + (i - 2) + "</b>"}${p.name}<small>${Math.round(altitude + height(p.x, p.d))} m</small></button>`;
+    `<button data-action="visit" data-place="${i}">${i < 3 ? icon("CableCar") : i >= 3 + routes.length ? icon("Snowflake") : '<b style="background:' + routes[i - 3].color + '">' + (i - 2) + "</b>"}${p.name}<small>${Math.round(altitude + height(p.x, p.d))} m</small></button>`;
   return `<div class="atlas"><figure><svg viewBox="0 0 368 402" aria-label="Five ski routes with three connected gondola stations" role="img">
  <rect width="368" height="402" fill="#dcecf4"/>${contour}${trails}
+ <g transform="translate(${x(lake.x)} ${y(lake.d)})"><ellipse rx="27" ry="10" fill="#6ecce6" stroke="#fff" stroke-width="2"/><rect x="9" y="-11" width="96" height="22" rx="7" fill="#095976"/><text x="17" y="4" fill="white" font-size="12">${lake.name}</text></g>
  <path d="M${x(36)} 46V363" stroke="#203b53" stroke-width="3" stroke-dasharray="4 4"/>${lift}${pin}
  </svg></figure><div class="destinations"><h3>Lift stations</h3>${destinations.slice(0, 3).map(pick).join("")}<h3>Trailheads</h3>${destinations
-   .slice(3)
+   .slice(3, 3 + routes.length)
    .map((p, i) => pick(p, i + 3))
-   .join("")}</div></div>
- <p>${r ? "The orange dot marks your position. " : ""}Choose a stop to explore on foot. ${r && !r.explore ? "Fast travel ends the timed run." : "Switch to skis whenever you like."}</p>`;
+   .join(
+     "",
+   )}<h3>Landmarks</h3>${pick(destinations.at(-1), destinations.length - 1)}</div></div>
+ <p>${r ? "The orange dot marks your position. " : ""}Choose a stop to explore on foot. ${r && !r.explore ? "Fast travel ends the timed run." : "Press 1 or tap your gear to ride."}</p>`;
 }

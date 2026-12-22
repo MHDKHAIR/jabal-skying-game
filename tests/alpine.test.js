@@ -1,0 +1,120 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { PerspectiveCamera, Scene, Texture, Vector3 } from "three";
+import { alpineSky } from "../src/sky.js";
+import { presets, qualityKey } from "../src/quality.js";
+import {
+  height,
+  ice,
+  lake,
+  limit,
+  powderDepth,
+  trees,
+} from "../src/mountain.js";
+import { ridgePoint } from "../src/ridges.js";
+import { destinations, setTravel, travelTo } from "../src/resort.js";
+import { newRun, step } from "../src/run.js";
+
+test("a skyline landmark stays in world space through a full camera orbit, tilt and zoom", () => {
+  const scene = new Scene(),
+    camera = new PerspectiveCamera(62, 1.6, 0.08, 860);
+  scene.add(camera);
+  const { sky, storm } = alpineSky(scene, new Texture(), new Texture());
+  const peak = new Vector3(1150, 120, -5900);
+  const project = (yaw, pitch = 0, roll = 0) => {
+    camera.rotation.set(pitch, yaw, roll, "YXZ");
+    camera.updateProjectionMatrix();
+    scene.updateMatrixWorld();
+    return sky.localToWorld(peak.clone()).project(camera);
+  };
+  const start = project(0);
+  const anchor = sky.matrixWorld.clone();
+  assert.ok(project(0.29).x > start.x + 0.2);
+  assert.ok(project(0, 0.2).y < start.y - 0.25);
+  assert.ok(project(0, 0, 0.45).y < start.y);
+  storm.value = 1;
+  assert.ok(start.distanceTo(project(Math.PI * 2)) < 1e-10);
+  camera.fov = 38;
+  assert.ok(project(0).x > start.x);
+  camera.position.set(55, -400, -1500);
+  project(0.4, 0.1);
+  assert.ok(sky.matrixWorld.equals(anchor));
+  assert.ok(
+    sky.geometry.parameters.radius > camera.position.distanceTo(sky.position),
+  );
+});
+test("mountain settings preserve saved profiles and fall back to adaptive rendering", () => {
+  for (const key of Object.keys(presets)) assert.equal(qualityKey(key), key);
+  for (const key of [undefined, "bad", "constructor", "__proto__"])
+    assert.equal(qualityKey(key), "auto");
+  assert.ok(
+    presets.performance.reach < presets.auto.reach &&
+      presets.high.shadow > presets.auto.shadow,
+  );
+});
+test("the lake is level, clear of obstacles and never applied to the park", () => {
+  const level = height(lake.x, lake.d);
+  for (let x = lake.x - lake.rx; x <= lake.x + lake.rx; x += 2)
+    for (let d = lake.d - lake.rd; d <= lake.d + lake.rd; d += 2) {
+      if (!ice(x, d, false)) continue;
+      assert.equal(height(x, d), level);
+      assert.equal(powderDepth(x, d, false, 1), 0);
+      assert.equal(ice(x, d, true), false);
+    }
+  assert.ok(!trees.some((t) => ice(t.x, t.d, false)));
+});
+test("snow banks meet the unchanged central course without height steps", () => {
+  for (let d = 0; d < 2400; d += 7)
+    for (const x of [-15, 15, lake.x + 93]) {
+      assert.ok(Math.abs(height(x + 0.001, d) - height(x - 0.001, d)) < 0.01);
+    }
+});
+test("cliff faces stay outside the playable corridor on both sides of every chunk", () => {
+  for (let d = -64; d <= 2496; d += 8)
+    for (let i = 0; i <= 32; i++)
+      for (const side of [-1, 1]) {
+        const [x, y, z] = ridgePoint(side, d, i / 32, false);
+        assert.ok(x * side > limit && Number.isFinite(y));
+        assert.equal(z, -d);
+      }
+});
+for (const sport of ["ski", "board"]) {
+  test(
+    sport + " can reach and cross the ice from the map in both weather modes",
+    () => {
+      for (const snow of [0, 1]) {
+        const r = newRun(false, undefined, sport);
+        assert.ok(
+          travelTo(
+            r,
+            destinations.findIndex((p) => p.name === lake.name),
+          ),
+        );
+        assert.ok(setTravel(r, "ski"));
+        let crossed = false;
+        for (let i = 0; i < 90 * 24 && r.d < lake.d + lake.rd + 5; i++) {
+          step(r, {}, snow, 1 / 90);
+          if (ice(r.x, r.d, false)) crossed = true;
+        }
+        assert.ok(crossed && r.d > lake.d + lake.rd);
+        assert.equal(r.hits, 0);
+      }
+    },
+  );
+  test(sport + " has longer braking and a wider turn on ice", () => {
+    const sample = (x, d) => {
+      const r = Object.assign(newRun(false, undefined, sport), {
+        x,
+        d,
+        speed: 14,
+      });
+      for (let i = 0; i < 40; i++)
+        step(r, { brake: true, left: true }, 0, 1 / 90);
+      return r;
+    };
+    const slick = sample(lake.x, lake.d),
+      packed = sample(0, 0);
+    assert.ok(slick.speed > packed.speed + 2);
+    assert.ok(Math.abs(slick.turn) < Math.abs(packed.turn));
+  });
+}
