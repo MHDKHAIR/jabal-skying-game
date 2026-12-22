@@ -1,4 +1,17 @@
-# Source token report · v0.6.0
+# Source token report · v0.7.0
+
+| Phase                                    |     v0.6.0 |     v0.7.0 | Net change |
+| ---------------------------------------- | ---------: | ---------: | ---------: |
+| 1 · Foundation, controls and ski physics |     26,938 |     31,955 |     +5,017 |
+| 2 · Visuals and audio                    |     22,741 |     23,378 |       +637 |
+| 3 · Mountain and freestyle terrain       |     10,931 |     10,931 |          0 |
+| 4 · Progression                          |        754 |        754 |          0 |
+| 5 · Tests and build tools                |     11,260 |     13,129 |     +1,869 |
+| **Total**                                | **72,624** | **80,147** | **+7,523** |
+
+Phase 1 includes the collision and ragdoll solvers, ski release, recovery and replay controls. Phase 2 includes the camera, recorded pose interpolation, separated ski meshes and snow spray. Phase 5 includes new collision and replay tests. These figures measure source size using o200k_base. Billed usage and conversation token counts were unavailable.
+
+## Instant replay and photos · v0.6.0
 
 | Phase                                    |     v0.5.1 |     v0.6.0 | Net change |
 | ---------------------------------------- | ---------: | ---------: | ---------: |

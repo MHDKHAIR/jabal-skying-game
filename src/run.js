@@ -6,17 +6,19 @@ import {
   limit,
   gates,
   line,
-  trees,
   surface,
   lips,
 } from "./mountain.js";
 import { flight, rotate, grade } from "./freestyle.js";
 
-import { advanceLift, walk, blocked, setTravel } from "./resort.js";
+import { beginFall, advanceFall } from "./fall.js";
+import { obstacle, deflect } from "./collision.js";
+import { advanceLift, walk, setTravel } from "./resort.js";
 const gravity = 9.81;
-export function newRun(park = false) {
+export function newRun(park = false, style = { scale: 1, build: 1, phase: 0 }) {
   return {
     park,
+    style,
     travel: "ski",
     carry: true,
     walked: 0,
@@ -48,6 +50,8 @@ export function newRun(park = false) {
     gateIndex: 0,
     hits: 0,
     stun: 0,
+    fall: null,
+    graze: null,
     invincible: 0,
     done: false,
     score: 0,
@@ -84,6 +88,8 @@ export function recover(run) {
     jump: 0,
     vy: 0,
     stun: 0,
+    fall: null,
+    graze: null,
     invincible: 1,
     air: null,
     pending: null,
@@ -114,12 +120,20 @@ export function contact(r) {
     pitch: Math.atan(slope),
   };
 }
-function crash(r, reason) {
+function crash(r, reason, hit, obstacle) {
+  r.fall = beginFall(r, hit, obstacle);
+  r.impact = r.fall.intensity;
   r.pending = null;
-  r.stun = 1.18;
+  r.stun = 1.18 + clamp((hit - 7) * 0.085, 0, 1.1);
   r.hits++;
   r.speed = 0;
-  r.landing = { grade: "Crash", reason, score: 0, time: r.time };
+  r.landing = {
+    grade: "Crash",
+    reason,
+    score: 0,
+    time: r.time,
+    duration: r.stun,
+  };
   r.air = null;
   r.jump = r.vy = 0;
 }
@@ -143,7 +157,7 @@ function touchDown(r, snow) {
     Math.hypot(r.pitch - ski.pitch, r.bank - ski.bank),
   );
   if (result.grade === "Crash") {
-    crash(r, result.reason);
+    crash(r, result.reason, hit);
     return;
   }
   r.impact = Math.min(1, hit / 9);
@@ -208,6 +222,7 @@ export function step(r, k, snow, dt) {
   if (r.stun > 0) {
     r.stun -= dt;
     if (r.stun <= 0) recover(r);
+    else if (r.fall) r.fall = advanceFall(r, dt);
     return;
   }
   r.invincible = Math.max(0, r.invincible - dt);
@@ -228,7 +243,8 @@ export function step(r, k, snow, dt) {
       dt,
     );
   }
-  const oldD = r.d;
+  const oldD = r.d,
+    oldX = r.x;
   r.x += Math.sin(r.turn) * r.speed * dt;
   r.d = Math.min(finish, r.d + Math.cos(r.turn) * r.speed * dt);
   if (Math.abs(r.x) > limit) {
@@ -274,18 +290,15 @@ export function step(r, k, snow, dt) {
     if (Math.abs(r.x - g.x) < 6) r.passed++;
   }
   if (!r.invincible && !r.stun) {
-    if (r.jump < 7 && blocked(r.x, r.d, r.park)) crash(r, "Obstacle");
-    while (trees[r.treeIndex]?.d < r.d - 1) r.treeIndex++;
-    for (let i = r.treeIndex; i < trees.length && trees[i].d <= r.d + 1; i++) {
-      const t = trees[i];
-      if (r.park && Math.abs(t.x) < 18) continue;
-      if (r.jump < t.h && (t.x - r.x) ** 2 + (t.d - r.d) ** 2 < 0.92) {
-        crash(r, "Tree collision");
-        break;
-      }
+    const hit = obstacle(r, oldX, oldD);
+    if (hit && !deflect(r, hit)) {
+      const closing =
+        r.speed *
+        Math.max(0, -Math.sin(r.turn) * hit.nx - Math.cos(r.turn) * hit.nd);
+      crash(r, hit.name + " collision", closing, hit);
     }
   }
-  if (r.d >= finish && !r.air) {
+  if (r.d >= finish && !r.air && !r.stun) {
     if (r.explore) {
       setTravel(r, "boots");
       r.turn = Math.PI;

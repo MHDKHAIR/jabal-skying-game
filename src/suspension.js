@@ -1,3 +1,4 @@
+import { interpolateFall } from "./fall.js";
 import { Euler, Quaternion } from "three";
 import { clamp, surface } from "./mountain.js";
 
@@ -37,6 +38,8 @@ export function interpolate(previous, r, t) {
   const frame = { ...r };
   for (const key of continuous) frame[key] = lerp(previous[key], r[key], t);
   frame.turn = angle(previous.turn, r.turn, t);
+  if (previous.fall && r.fall)
+    frame.fall = interpolateFall(previous.fall, r.fall, t);
   if (previous.air && r.air) {
     frame.air = { ...r.air };
     for (const key of ["roll", "yaw", "pitch"])

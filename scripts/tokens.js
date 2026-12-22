@@ -15,6 +15,8 @@ const phases = {
     "src/map.js",
     "src/style.css",
     "src/run.js",
+    "src/collision.js",
+    "src/fall.js",
     "src/freestyle.js",
   ],
   "2 · Visuals and audio": [
@@ -45,6 +47,7 @@ const phases = {
     "tests/suspension.test.js",
     "tests/orbit.test.js",
     "tests/replay.test.js",
+    "tests/fall.test.js",
     "tests/snow.test.js",
     "tests/resort.test.js",
     "scripts/offline.js",

@@ -81,3 +81,12 @@ export function jumps(frames) {
   });
   return points;
 }
+
+// One marker per impact, even if the rolling buffer starts during a fall.
+export function impacts(frames) {
+  const markers = [];
+  frames.forEach(({ r }, i) => {
+    if (r.fall && !frames[i - 1]?.r.fall) markers.push(i);
+  });
+  return markers;
+}

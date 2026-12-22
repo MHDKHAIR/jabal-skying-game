@@ -1871,3 +1871,19 @@ main nav button[data-action="map"] {
     top: calc(var(--edge) + 4px);
   }
 }
+
+.film-rail button[data-control="impact"]:before {
+  display: none;
+}
+.film-rail button[data-control="impact"] svg {
+  width: 16px;
+  height: 16px;
+  stroke-width: 3.5;
+  padding: 2px;
+  background: #e93521;
+  border-radius: 50%;
+}
+.film-rail button[data-control="impact"]:hover svg {
+  background: white;
+  color: #da331b;
+}

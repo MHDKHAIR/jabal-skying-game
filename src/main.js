@@ -10,7 +10,6 @@ import {
 } from "./resort.js";
 import { resortMap } from "./map.js";
 import { icon } from "./icons.js";
-import { newRun, step, recover } from "./run.js";
 import { load, save, goals, xp, check } from "./progress.js";
 import { displayTrick } from "./freestyle.js";
 import { finish, altitude, surface, gates, lips } from "./mountain.js";
@@ -135,6 +134,7 @@ function controls() {
     ["Replay play / pause", "Space"],
     ["Replay step one frame", "← / →"],
     ["Save replay photo", "P"],
+    ["Last crash in replay", "I"],
     ["Look around", "Drag the mouse"],
     ["Zoom in or out", "Mouse wheel"],
     ["Reset camera", "C or double-click"],
@@ -156,7 +156,8 @@ function controls() {
     "Controls",
     `<p>Beyond the blue markers, deeper snow slows your turns and cushions landings. Jump anywhere or ride straight over the blue arrows in Freestyle park. Tap a direction in the air for one full rotation. Tap again to chain tricks. Finish upright to score.</p>
     ${list.map(([text, key]) => `<div class="row">${text}<kbd>${key}</kbd></div>`).join("")}
-    <p>Choose Instant replay in Pause or after finishing. Drag the timeline to rewind up to 20 seconds. Select a diamond to freeze a jump at its peak. Drag the scene to frame a photo.</p>
+    <p>Choose Instant replay in Pause or after finishing. Drag the timeline to rewind up to 20 seconds. Select a diamond for a jump peak or a red × for a crash. Drag the scene to frame a photo.</p>
+    <p>A glancing hit costs speed. Hard collisions and missed landings release both skis. Wait for automatic recovery or press R to return to the trail.</p>
     <p>On touchscreens, tap Backflip near a ramp to queue it. Controls switch to tricks in midair. Hold Grab for at least 0.2 seconds. Tap early to leave time for landing.</p>`,
     "controls",
   );
@@ -335,7 +336,7 @@ async function start(park = false, destination = null) {
     return;
   }
   stopOrbitDrag();
-  run = newRun(park);
+  run = game.newRun(park, game.skiers[profile.skier]);
   previousTick = null;
   if (destination !== null) travelTo(run, destination);
   recording = game.recorder();
@@ -522,7 +523,10 @@ function renderRun(dt) {
       : "A / D  Steer    ·    Space  Jump    ·    Drag to look    ·    V  Replay";
   $("#hint").textContent = hint;
   const card = $("#trick");
-  card.hidden = !air && (!landing || run.time - landing.time > 2.1);
+  card.hidden =
+    !air &&
+    (!landing ||
+      (landing.grade === "Crash" ? !run.fall : run.time - landing.time > 2.1));
   if (!card.hidden && !air) $("#hint").textContent = "";
   if (!card.hidden) {
     card.className = air ? "air" : landing.grade === "Crash" ? "fall" : "land";
@@ -536,17 +540,23 @@ function renderRun(dt) {
         run.jump.toFixed(1) +
         " m" +
         (air.queued ? "   ·   Next trick queued" : "")
-      : landing.reason ||
-        (landing.score
-          ? landing.grade +
-            " ×" +
-            landing.factor +
-            "   ·   +" +
-            num(landing.score) +
-            " pts"
-          : "Jump landed");
+      : run.fall
+        ? landing.reason + " · Skis released"
+        : landing.reason ||
+          (landing.score
+            ? landing.grade +
+              " ×" +
+              landing.factor +
+              "   ·   +" +
+              num(landing.score) +
+              " pts"
+            : "Jump landed");
     card.querySelector("i").style.width =
-      (air?.active ? air.rotation / 3.6 : 100) + "%";
+      (run.fall
+        ? (100 * run.stun) / landing.duration
+        : air?.active
+          ? air.rotation / 3.6
+          : 100) + "%";
   }
 }
 function frame(t) {
@@ -561,7 +571,7 @@ function frame(t) {
       previousLanding = run.landing;
     while (!run.done && acc >= 1 / 90) {
       previousTick = game.snapshot(run);
-      step(run, keys, Number(profile.snow), 1 / 90);
+      game.step(run, keys, Number(profile.snow), 1 / 90);
       recording.record(run, keys, profile.snow);
       keys.jump = false;
       keys.trick = null;
@@ -656,8 +666,8 @@ document.addEventListener("click", async (e) => {
         advanceLift(run, 30);
         return resume();
       }
-      run.hits++;
-      recover(run);
+      if (!run.stun) run.hits++;
+      game.recover(run);
       return resume();
     case "menu":
       close();
@@ -793,8 +803,8 @@ window.addEventListener("keydown", (e) => {
     return;
   }
   if (e.code === "KeyR") {
-    run.hits++;
-    recover(run);
+    if (!run.stun) run.hits++;
+    game.recover(run);
   }
   if (tricks[e.code] && (run.air || keys.jump)) {
     keys.trick = tricks[e.code];

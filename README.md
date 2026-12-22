@@ -29,7 +29,7 @@ Press **C**, double-click the scene or select **Reset view** to return to the ch
 
 ### Instant replay and photos
 
-Press **V** during a run or choose **Instant replay** in Pause or on the results screen. The game freezes while you review up to the last 20 seconds. Replay opens in a side view, starting one second before the most recent jump at half speed when possible. With no jumps it plays the last five seconds at normal speed. Drag the timeline to review earlier moments.
+Press **V** during a run or choose **Instant replay** in Pause or on the results screen. The game freezes while you review up to the last 20 seconds. Replay opens in a side view, starting one second before the most recent crash or jump at half speed when possible. If neither occurred it plays the last five seconds at normal speed. Drag the timeline to review earlier moments.
 
 For a first action shot, queue a backflip in the freestyle park with **F**, land it, then press **V**. Select the diamond under the timeline to freeze the jump at its highest point above the snow. Drag to frame the skier and choose **Save photo**. The browser downloads a JPEG with a 1,920-pixel long edge and no interface.
 
@@ -39,6 +39,7 @@ For a first action shot, queue a backflip in the freestyle park with **F**, land
 | Step one frame                      | Left or right arrow, or the buttons beside Play |
 | Go to the beginning or end          | Home or End                                     |
 | Freeze at a jump peak               | Select its diamond                              |
+| Freeze at impact                    | Select a red × or press I for the last crash    |
 | Change speed                        | 0.25×, 0.5× or 1×                               |
 | Frame a shot                        | Chase, Side, Front or Above, then drag or zoom  |
 | Download the current photo          | P or Save photo                                 |
@@ -96,17 +97,24 @@ Tap a direction once per rotation. A second tap queues another trick. On a longe
 
 Landing quality depends on orientation relative to the snow and impact speed. Multipliers range from 0.5× for unstable to 2× for perfect. A crash forfeits that jump's points. The personal best time is for downhill only. Park runs compete on total points.
 
-On a tree collision the skier automatically recovers. A crash or manual reset forfeits the Clean line achievement for that run.
+### Crashes and recovery
+
+Brush a tree, chalet or lift tower at a shallow angle and the skier deflects and loses speed. The skis stay attached and the **Clean line** achievement remains available. A direct collision, hard landing or incomplete trick can cause a full fall. Both bindings release and each ski continues down the slope independently. The red bar shows how much recovery time remains.
+
+Recovery takes about 1.2 to 2.3 seconds depending on impact speed. The skier returns to the nearest trail with both skis attached. Press **R** or choose **Recover to trail** in Pause to skip the wait. A crash or manual reset forfeits **Clean line**. Sliding during a fall earns no gate credit, ski distance or points.
+
+To try a crash replay, press **Space** on the downhill course, wait about three quarters of a second and then tap **W** for a late frontflip. After the fall, press **V**, then **I**. Select **0.25×** and press **Space** to see the bindings release in slow motion.
 
 The browser stores the selected skier, sound, weather, downhill time, best trick, best complete park score and 16 one-time achievements in local storage. XP advances the player one level per 500 points. A reload ends the active run. Saves are local to the same browser and site.
 
 ## Scope and implementation
 
-Version 0.6.0 has one bounded alpine resort with about 700 metres of vertical drop and a separate freestyle park. The map uses a wider cross-slope scale for readability. The chalet buildings have exteriors only. Travel and gear changes are simplified. Additional mountains, multiplayer and full-body motion capture remain future work.
+Version 0.7.0 has one bounded alpine resort with about 700 metres of vertical drop and a separate freestyle park. The map uses a wider cross-slope scale for readability. The chalet buildings have exteriors only. Travel and gear changes are simplified. Additional mountains, multiplayer and full-body motion capture remain future work.
 
 - Vanilla JavaScript and Three.js render the scene. The scene loads on demand after opening the character picker or starting a run.
 - The custom articulated skier uses two-bone inverse kinematics to position knees and elbows. Pole strokes, edging, braking, grab reach and landing compression respond to the simulation. The character viewer runs the same pose solver. Each outfit combines shaped fabric panels, a curved reflective visor, ski boots and bindings into 20 meshes, with a separate strap mesh when carrying skis. The visor shader approximates a mountain reflection.
-- A fixed-step simulation advances the skier at 90 Hz. The custom contact model samples both skis and weights them during turns. Airborne motion follows gravity in world space with horizontal drag. Rotations use assisted timing with a tuck modifier. Rigged ragdolls and independently simulated ski bodies remain future work. Terrain and tree positions are deterministic.
+- A fixed-step simulation advances the skier at 90 Hz. The custom contact model samples both skis and weights them during turns. Airborne motion follows gravity in world space with horizontal drag. Rotations use assisted timing with a tuck modifier. Terrain and tree positions are deterministic.
+- A position-based ragdoll uses linked joints, knee limits, snow contact, friction and the original obstacle to model the tumble. Each released ski has separate tip and tail contact points. The solver approximates limbs and obstacles and can show occasional clipping. Recovery automatically resets the skier and equipment. The replay stores the body and skis at each simulation step.
 - The camera and skier share an interpolated position between simulation steps. Each ski follows the snow mesh independently. As the knees flex over uneven ground, damped springs smooth the upper body's motion. Landing impacts briefly deepen the crouch. These changes affect the animation and leave scoring and ski physics unchanged.
 - A circular buffer keeps 1,801 samples at 90 Hz including both endpoints. Replay interpolates recorded motion and suspension, reconstructs joint positions on the snow and cuts across fast travel and recovery. Replaying a jump never calls the scoring logic.
 - The snow shader combines a procedural relief texture with curved grooming grooves and a baked shadow mask. Tree crowns use curved, crossed image planes. Branches between the skier and camera fade out. Tracks follow the visible terrain triangles, retaining up to 240 recent paired segments. They are visual and do not permanently deform the surface.

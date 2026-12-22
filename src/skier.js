@@ -1,3 +1,4 @@
+import { fallPose } from "./fall.js";
 import * as T from "three";
 import { part, cut, black, trim, steel, white } from "./tailor.js";
 import { helmet, jacket, ski, boot, pole } from "./kit.js";
@@ -193,8 +194,8 @@ function limbs(parent, style, s) {
       board.quaternion.set(0.5, 0.5, 0.5, 0.5);
     } else {
       if (board.parent !== parent) parent.add(board);
-      board.position.copy(state.foot);
-      board.quaternion.copy(state.orient);
+      board.position.copy(state.board ?? state.foot);
+      board.quaternion.copy(state.boardRotation ?? state.orient);
     }
     grip(wrist, tip);
     fore(wrist, elbow);
@@ -222,7 +223,9 @@ export function createSkier(style) {
   const smooth = makeMotion();
   function pose(r, controls, dt, support, recorded) {
     const state = recorded ?? smooth(r, controls, dt);
-    const joints = skeleton(style, r, state, support);
+    const joints = r.fall
+      ? fallPose(r.fall, style.scale)
+      : skeleton(style, r, state, support);
     coat.position.copy(joints.hips);
     coat.quaternion.copy(joints.spine);
     pelvis.position.copy(joints.hips);

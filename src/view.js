@@ -1,3 +1,4 @@
+export { newRun, step, recover } from "./run.js";
 import * as T from "three";
 import { createSkier, skiers } from "./skier.js";
 export { skiers };
@@ -329,7 +330,15 @@ export function createView(canvas) {
     sun.target.position.set(x, y, -d);
     sun.intensity = 2.54 - weather * 2.24;
     ambient.intensity = 1.52 + 1.29 * weather;
-    terrain(d, weather, x, y + jump, r, cameraControl.active);
+    const fallen = r.fall?.points.hips;
+    terrain(
+      fallen ? -fallen.z : d,
+      weather,
+      fallen?.x ?? x,
+      fallen ? fallen.y - 0.83 : y + jump,
+      r,
+      cameraControl.active,
+    );
     const air = r.air;
     const body = support(r, dt, terrain.height, recorded?.body);
     const motion = player.pose(r, controls, dt, body, recorded?.motion);
@@ -355,9 +364,9 @@ export function createView(canvas) {
           .set(0, 0.77 * player.root.scale.x, 0)
           .applyQuaternion(root.quaternion),
       );
-    } else if (motion.fall) {
-      root.rotateZ(1.33 * motion.fall);
-      root.position.y += 0.14 * motion.fall;
+    } else if (r.fall) {
+      root.quaternion.identity();
+      root.position.copy(r.fall.points.hips);
     }
     if (recorded)
       playbackFx.update(r, weather, 0, motion.brake, cameraControl.active);
@@ -406,6 +415,23 @@ export function createView(canvas) {
     focus.set(x, body.y + 1, -d);
     if (r.ride)
       focus.set(r.ride.to < r.ride.from ? 34 : 38, cable(d) - 2.4, -d);
+    if (r.fall) {
+      const t = T.MathUtils.smoothstep(r.fall.age, 0, 0.34);
+      camera.fov += (1 - t) * r.fall.speed * 0.22;
+      focus.lerp(r.fall.focus, t);
+      const prior = camera.quaternion.clone();
+      const distance = Math.max(5.1, 2.8 / camera.aspect);
+      camera.position.lerp(
+        new T.Vector3(
+          focus.x - distance * Math.sin(turn * 0.49),
+          focus.y + distance * 0.58,
+          focus.z + distance * Math.cos(turn * 0.49),
+        ),
+        t,
+      );
+      camera.lookAt(focus);
+      camera.quaternion.slerp(prior, 1 - t);
+    }
     cameraControl.apply(camera, focus, r.park, !!r.ride);
     sky.tilt.value = 0;
     if (cameraControl.active) {

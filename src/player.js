@@ -1,5 +1,5 @@
 import { icon } from "./icons.js";
-import { fps, jumps } from "./replay.js";
+import { fps, jumps, impacts } from "./replay.js";
 import { clamp } from "./mountain.js";
 import { displayTrick } from "./freestyle.js";
 
@@ -10,7 +10,12 @@ const control = (id, name, symbol) =>
 export function replayPlayer(screen, view, frames, exit, notify, back) {
   const end = frames.length - 1;
   const highlights = jumps(frames);
-  const latest = highlights.at(-1);
+  const crashes = impacts(frames);
+  const lastHit = crashes.at(-1);
+  const latest =
+    lastHit !== undefined && lastHit > (highlights.at(-1)?.peak ?? -1)
+      ? { start: lastHit }
+      : highlights.at(-1);
   let position = Math.max(0, latest ? latest.start - fps : end - 5 * fps);
   let speed = latest ? 0.5 : 1,
     playing = end > 0;
@@ -43,7 +48,8 @@ export function replayPlayer(screen, view, frames, exit, notify, back) {
         </div>
         <div class="film-rail">
           <input type="range" aria-label="Replay timeline" min="0" max="${end}" step="1">
-          <div>${highlights.map(({ peak }, i) => `<button data-control="jump" data-peak="${peak}" style="left:${(100 * peak) / (end || 1)}%" title="Jump ${i + 1}" aria-label="Jump ${i + 1} peak"></button>`).join("")}</div>
+          <div>${highlights.map(({ peak }, i) => `<button data-control="jump" data-peak="${peak}" style="left:${(100 * peak) / (end || 1)}%" title="Jump ${i + 1}" aria-label="Jump ${i + 1} peak"></button>`).join("")}
+          ${crashes.map((tick, i) => `<button data-control="impact" data-peak="${tick}" style="left:${(100 * tick) / (end || 1)}%" title="Crash ${i + 1}" aria-label="Crash ${i + 1}">${icon("X")}</button>`).join("")}</div>
         </div>
       </div>
     </div>`;
@@ -113,15 +119,17 @@ export function replayPlayer(screen, view, frames, exit, notify, back) {
     const landing = r.landing;
     const text = r.air
       ? (displayTrick(r.air) || "Jump") + "  ·  " + r.jump.toFixed(1) + " m"
-      : landing && r.time - landing.time < 1.6
-        ? [
-            landing.name,
-            landing.reason || landing.grade,
-            landing.score ? "+" + landing.score + " pts" : "",
-          ]
-            .filter(Boolean)
-            .join("  ·  ")
-        : "";
+      : r.fall
+        ? landing.reason + " · Skis released"
+        : landing && r.time - landing.time < 1.6
+          ? [
+              landing.name,
+              landing.reason || landing.grade,
+              landing.score ? "+" + landing.score + " pts" : "",
+            ]
+              .filter(Boolean)
+              .join("  ·  ")
+          : "";
     if (caption.textContent !== text) caption.textContent = text;
   }
   function savePhoto() {
@@ -154,6 +162,7 @@ export function replayPlayer(screen, view, frames, exit, notify, back) {
         return seek(Math.floor(position) + 1);
       case "previous":
         return seek(Math.ceil(position) - 1);
+      case "impact":
       case "jump":
         return seek(Number(btn.dataset.peak));
       case "photo":
@@ -175,6 +184,9 @@ export function replayPlayer(screen, view, frames, exit, notify, back) {
       Space: play,
       KeyC: () => angle("Chase"),
       KeyP: savePhoto,
+      KeyI: () => {
+        if (lastHit !== undefined) seek(lastHit);
+      },
       ArrowLeft: () => seek(Math.ceil(position) - 1),
       ArrowRight: () => seek(Math.floor(position) + 1),
       Home: () => seek(0),

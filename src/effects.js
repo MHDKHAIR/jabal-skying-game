@@ -61,6 +61,29 @@ export function effects(scene, height, scale) {
       );
       snow.pos.needsUpdate = true;
     }
+    const fall = run.fall;
+    if (fall && dt > 0 && fall.age < 0.48) {
+      const hips = fall.points.hips;
+      const rand = random(Math.round(time * 90));
+      const power = (1 - fall.age / 0.48) * (0.55 + fall.intensity);
+      const ground = height(hips.x, -hips.z);
+      if (hips.y - ground < 1.12) {
+        const count = Math.ceil(680 * dt * power);
+        for (let i = 0; i < count; i++) {
+          const a = rand() * Math.PI * 2;
+          const v = 1.4 + rand() * 3.2 * power;
+          dust.push({
+            x: hips.x + Math.sin(a) * 0.24,
+            y: ground + 0.07,
+            z: hips.z + Math.cos(a) * 0.24,
+            vx: v * Math.sin(a) + 0.25 * fall.velocities.hips.x,
+            vz: v * Math.cos(a) + 0.25 * fall.velocities.hips.z,
+            vy: rand() * 3 * power,
+            age: -dt * rand(),
+          });
+        }
+      }
+    }
     if (run.travel === "ski" && !run.air && run.speed > 1 && dt > 0) {
       // Throw powder outwards from the tails. A loaded outer edge, braking
       // or a landing generates a wider, taller fan.
