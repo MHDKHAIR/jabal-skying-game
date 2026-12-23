@@ -4,6 +4,7 @@ import "@fontsource/barlow-condensed/latin-900-italic.css";
 import "./style.css";
 import {
   setTravel,
+  swapGear,
   travelTo,
   board,
   nearby,
@@ -14,7 +15,16 @@ import { resortMap } from "./map.js";
 import { icon } from "./icons.js";
 import { load, save, goals, xp, check } from "./progress.js";
 import { displayTrick } from "./freestyle.js";
-import { ice, finish, altitude, surface, gates, lips } from "./mountain.js";
+import {
+  cornices,
+  caves,
+  ice,
+  finish,
+  altitude,
+  surface,
+  gates,
+  lips,
+} from "./mountain.js";
 import { initSound, wind, thump } from "./audio.js";
 
 const $ = (s) => document.querySelector(s);
@@ -23,6 +33,7 @@ const screen = $("#screen"),
   modal = $("dialog");
 const profile = load();
 profile.quality = qualityKey(profile.quality);
+const features = [...caves, ...cornices];
 const sports = { ski: "Ski", board: "Snowboard", wing: "Wingsuit" };
 if (!Object.hasOwn(sports, profile.sport)) profile.sport = "ski";
 const num = (n) => Math.round(n).toLocaleString("en-US");
@@ -105,7 +116,7 @@ function menu() {
         )
         .join("")}</div>
       ${button("start", "Play", { ski: "Start skiing", board: "Start riding", wing: "Start flying" }[profile.sport] + icon("ArrowRight"), "primary")}
-      ${profile.sport === "wing" ? '<p class="wing-info">Fly through 12 rings above Zermatt. Bank with A / D, dive with W and pull up with S.</p>' : button("map", "Map", "Explore mountain") + button("park", "Wind", "Freestyle park")}
+      ${profile.sport === "wing" ? button("cliff", "Mountain", "Cliff launch") + '<p class="wing-info">Fly through 12 rings. Press Space to launch from the cliff or deploy your parachute in flight.</p>' : button("map", "Map", "Explore mountain") + button("park", "Wind", "Freestyle park")}
       ${button("skier", "UserRound", "Character")}
       ${button("goals", "Trophy", "Achievements")}
       ${button("controls", "Gamepad2", "Controls")}
@@ -154,12 +165,15 @@ function controls() {
         ["Dive", "W or ↑"],
         ["Pull up", "S or ↓"],
         ["Glide", "Release keys"],
+        ["Cliff launch / open parachute", "Space"],
+        ["Steer / brake under canopy", "A or D / S"],
       ]
     : [
         riding
           ? ["Snowboard / Boots", "1 / 3"]
           : ["Ski / Walk on skis / Boots", "1 / 2 / 3"],
         ["Show or hide gear on pack", "B in boots"],
+        ["Swap skis and snowboard", "G in boots"],
         ["Walk forward / back", "W / S"],
         ["Turn / walk faster", "A or D / Shift"],
         ["Mountain map", "M outside park"],
@@ -188,7 +202,7 @@ function controls() {
   );
   if (!flying) list.push(["Last crash in replay", "I"]);
   const intro = flying
-    ? "<p>Follow the orange ring. The blue ring shows the next turn. Each ring is worth 100 points, or 250 in the centre. The parachute opens automatically at the finish or when you fly too low.</p>"
+    ? "<p>Follow the orange ring. The blue ring shows the next turn. Each ring is worth 100 points, or 250 in the centre. Deploy with Space near the valley. Landing early ends the flight without a personal best. The reserve opens automatically at low altitude or the finish.</p>"
     : (riding
         ? "<p>Carve on the board’s edge and brake sideways. Both feet stay fixed to the board. Switch to boots to carry it.</p>"
         : "") +
@@ -352,13 +366,17 @@ function results() {
   mode = "finish";
   wind(false);
   if (run.sport === "wing") {
-    if (!run.rescued)
-      profile.flightBest = Math.max(profile.flightBest, run.score);
+    const early = run.d < finish;
+    if (!early) profile.flightBest = Math.max(profile.flightBest, run.score);
     save(profile);
     dialog(
-      run.rescued ? "Low altitude" : "Flight complete",
+      run.rescued
+        ? "Low altitude"
+        : early
+          ? "Early landing"
+          : "Flight complete",
       `
-    <p>${run.rescued ? "Your reserve opened early. Stay higher to reach the finish." : "Zermatt · Personal best " + num(profile.flightBest) + " pts"}</p>
+    <p>${run.rescued ? "Your reserve opened early. Stay higher to reach the finish." : early ? "Glide closer to the valley before opening your parachute to set a best." : "Zermatt · Personal best " + num(profile.flightBest) + " pts"}</p>
     <div class="row">Rings <b>${run.rings} / ${rings.length}</b></div>
     <div class="row">Bullseyes <b>${run.precision}</b></div>
     <div class="row">Flight score <b>${num(run.score)} pts</b></div>
@@ -374,13 +392,15 @@ function results() {
   const board = run.sport === "board";
   const parkKey = board ? "boardPark" : "parkBest",
     timeKey = board ? "boardBest" : "best";
-  if (run.park) profile[parkKey] = Math.max(profile[parkKey], run.score);
-  else if (!profile[timeKey] || run.time < profile[timeKey])
-    profile[timeKey] = run.time;
+  if (!run.mixed) {
+    if (run.park) profile[parkKey] = Math.max(profile[parkKey], run.score);
+    else if (!profile[timeKey] || run.time < profile[timeKey])
+      profile[timeKey] = run.time;
+  }
   save(profile);
   dialog(
     "Run complete",
-    `<p>${run.park ? "Park best · " + num(profile[parkKey]) + " pts" : "Zermatt · Personal best " + clock(profile[timeKey])}</p>
+    `<p>${run.mixed ? "Mixed equipment · Unranked" : run.park ? "Park best · " + num(profile[parkKey]) + " pts" : "Zermatt · Personal best " + clock(profile[timeKey])}</p>
     <div class="row">Time <b>${clock(run.time)}</b></div>
     <div class="row">${run.park ? "Ramps <b>" + run.launches + " / 12" : "Gates <b>" + run.passed + " / 24"}</b></div>
     <div class="row">Freestyle score <b>${num(run.score)} pts</b></div>
@@ -393,7 +413,7 @@ function results() {
     false,
   );
 }
-async function start(park = false, destination = null) {
+async function start(park = false, destination = null, cliff = false) {
   close();
   mode = "loading";
   keys = {};
@@ -416,7 +436,7 @@ async function start(park = false, destination = null) {
     return;
   }
   stopOrbitDrag();
-  run = game.newRun(park, game.skiers[profile.skier], profile.sport);
+  run = game.newRun(park, game.skiers[profile.skier], profile.sport, cliff);
   previousTick = null;
   if (destination !== null) travelTo(run, destination);
   recording = game.recorder();
@@ -424,17 +444,19 @@ async function start(park = false, destination = null) {
   close();
   canvas.hidden = false;
   $("#cover").hidden = true;
-  const wing = run.sport === "wing",
-    board = run.sport === "board";
+  const wing = run.sport === "wing";
   screen.innerHTML = `<div class="hud ${run.sport}">
     <header><div class="readout">${icon("Flag")}<b id="gates"></b><span id="time"></span></div>
     <div class="tools">${park || wing ? "" : circle("map", "Map", "Mountain map")}${circle("pause", "Pause", "Pause game")}</div></header>
     <div class="locomotion" role="group" aria-label="Travel mode">
-      ${[board ? "Snowboard" : "Ski", "Walk on skis", "Boots"].map((label, i) => (board && i === 1 ? "" : '<button data-action="travel" data-travel="' + modes[i] + '"><kbd>' + (i + 1) + "</kbd>" + label + "</button>")).join("")}
+      <button data-action="travel" data-travel="ski"><kbd>1</kbd><span></span></button>
+      <button data-action="travel" data-travel="tour"><kbd>2</kbd>Walk on skis</button>
+      <button data-action="travel" data-travel="boots"><kbd>3</kbd>Boots</button>
+      <button data-action="swap" hidden><kbd>G</kbd><span></span></button>
     </div>
     <button class="carry" data-action="carry" hidden>${icon("Backpack")}<span></span></button>
     <div class="boarding"></div>
-    ${wing ? '<div class="flight-guide"></div>' : ""}
+    ${wing ? '<div class="flight-guide"></div><button class="carry deploy" data-action="deploy"></button>' : ""}
     <button data-action="recenter" class="recenter" aria-label="Reset camera" title="Reset camera (C)" hidden>${icon("RotateCcw")}<span>Reset view</span></button>
     <div class="score"><strong id="points">0</strong> PTS</div>
     <div id="trick" hidden><b></b><small></small><div class="rotation"><i></i></div></div>
@@ -477,6 +499,14 @@ function openMap() {
     "mountain-map",
   );
 }
+function changeGear() {
+  if (mode !== "run" || !swapGear(run)) return;
+  keys = {};
+  travelHud();
+  notify(
+    sports[run.sport] + " equipped" + (run.explore ? "" : " · Unranked run"),
+  );
+}
 function switchMode(travel) {
   if (mode !== "run" || !setTravel(run, travel)) return;
   keys = {};
@@ -492,6 +522,7 @@ function travelHud() {
   const station = nearby(run);
   const key = [
     run.travel,
+    run.sport,
     run.carry,
     !!run.air,
     !!run.stun,
@@ -505,6 +536,15 @@ function travelHud() {
   hud.classList.toggle("walking", walking);
   hud.classList.toggle("riding", !!run.ride);
   hud.classList.toggle("busy", !!run.air || !!run.stun);
+  const snowboard = run.sport === "board";
+  $(".hud").classList.toggle("board", snowboard);
+  $(".hud").classList.toggle("ski", !snowboard);
+  $('[data-travel="ski"] span').textContent = sports[run.sport];
+  $('[data-travel="tour"]').hidden = snowboard;
+  $('[data-action="swap"]').hidden = !boots;
+  $('[data-action="swap"] span').textContent = snowboard
+    ? "Get skis"
+    : "Get board";
   $(".carry").hidden = !boots || !!run.ride;
   $(".carry span").textContent =
     (run.carry ? "Hide " : "Carry ") +
@@ -602,7 +642,21 @@ function renderRun(dt) {
           ? (dy > 0 ? "  ↑ " : "  ↓ ") + num(Math.abs(dy)) + " m"
           : "");
     }
-    guide.textContent = label;
+    $(".deploy").hidden = !!run.canopy;
+    $(".deploy").textContent =
+      (touch ? "" : "Space · ") + (run.waiting ? "Launch" : "Open parachute");
+    guide.textContent = run.waiting ? "Summit cliff · 43 m drop" : label;
+    if (run.waiting || run.manual) {
+      $("#hint").textContent = run.waiting
+        ? ""
+        : touch
+          ? "Steer with arrows · Hold Brake to slow"
+          : "A / D  Steer    ·    W  Dive    ·    S  Brake";
+      const button = $(".ground button:last-child");
+      button.textContent = run.manual ? "Brake" : "Lift";
+      button.setAttribute("aria-label", button.textContent);
+      return;
+    }
     const l = run.landing;
     $("#hint").textContent = run.canopy
       ? ""
@@ -630,6 +684,11 @@ function renderRun(dt) {
   $(".hud").classList.toggle("flying", !!air);
   $("#points").textContent = num(run.score);
   let hint = "";
+  const feature =
+    !run.park &&
+    features.find(
+      (p) => Math.abs(run.x - p.x) < 10 && run.d < p.d && p.d - run.d <= 60,
+    );
   if (air)
     hint = touch
       ? "Tap a trick · Finish upright"
@@ -637,6 +696,12 @@ function renderRun(dt) {
   else if (run.ride) hint = "";
   else if (run.travel !== "ski")
     hint = touch ? "" : "W / S  Walk    ·    A / D  Turn    ·    Shift  Faster";
+  else if (feature)
+    hint =
+      feature.name +
+      (cornices.includes(feature)
+        ? " · " + Math.ceil(feature.d - run.d) + " m · Ride straight"
+        : " · Stay between the walls");
   else if (Math.abs(run.x) > 199) hint = "Turn back toward the trails";
   else if (spot)
     hint =
@@ -756,6 +821,13 @@ document.addEventListener("click", async (e) => {
       return openReplay();
     case "recenter":
       return recenter();
+    case "deploy":
+      if (mode === "run" && run.sport === "wing") keys.jump = true;
+      return;
+    case "swap":
+      return changeGear();
+    case "cliff":
+      return start(false, null, true);
     case "travel":
       return switchMode(e.target.closest("button").dataset.travel);
     case "carry":
@@ -795,7 +867,7 @@ document.addEventListener("click", async (e) => {
     case "park":
       return start(true);
     case "restart":
-      return start(run.park, run.explore ? 0 : null);
+      return start(run.park, run.explore ? 0 : null, run.cliff);
     case "pause":
       return pause();
     case "resume":
@@ -871,7 +943,7 @@ document.addEventListener("click", async (e) => {
         <p><b>Performance</b> shortens the view distance and simplifies snow and rock detail.</p>
         <p><b>Auto</b> adjusts resolution as you ride.</p>
         <p><b>High</b> keeps full detail, sharper shadows and a longer view distance. It works best with a dedicated GPU.</p>
-        <small>JABAL · v0.9.1</small>`,
+        <small>JABAL · v0.9.5</small>`,
         "display",
       );
     case "quality":
@@ -929,6 +1001,7 @@ window.addEventListener("keydown", (e) => {
     return mode === "map" ? resume() : openMap();
   if (mode !== "run") return;
   if (e.code === "KeyC") return recenter();
+  if (e.code === "KeyG") return changeGear();
   if (e.code === "KeyB") return toggleCarry();
   if (/^Digit[123]$/.test(e.code))
     return switchMode(modes[Number(e.code[5]) - 1]);
@@ -956,8 +1029,7 @@ window.addEventListener("keydown", (e) => {
     run.pending = run.pending ? null : "back";
     return;
   }
-  if (run.sport === "wing" && ["KeyR", "Space", "KeyF"].includes(e.code))
-    return;
+  if (run.sport === "wing" && ["KeyR", "KeyF"].includes(e.code)) return;
   if (e.code === "KeyR") {
     if (!run.stun) run.hits++;
     game.recover(run);

@@ -7,10 +7,18 @@ A browser game prototype for skiing, snowboarding and wingsuit flying set on a f
 | Version   | Scope                                                                                                                                                                 | Status                    |
 | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
 | **0.9.1** | World-anchored skyline, panoramic clouds, snow and rock materials, cliffs, banks, Crystal Lake and graphics presets                                                   | Ready to play             |
-| **0.9.5** | Character transitions and balance, deeper powder and longer-lasting tracks, caves and natural jumps, equipment switching, cliff launches and manual parachute control | Planned after playtesting |
+| **0.9.5** | Character transitions and balance, deeper powder and longer-lasting tracks, caves and natural jumps, equipment switching, cliff launches and manual parachute control | Ready to play             |
 | **0.9.9** | Weather transitions, moving clouds, wind in the trees, wildlife, other riders, sound and performance tuning                                                           | Planned after playtesting |
 
-### Try the first release
+### Try v0.9.5
+
+- Select **Explore mountain** and pick **Blue Ice Cave** or **Eagle Cave**. Press **1** to ride through the passage. Stay near the centre to clear the rock walls.
+- Choose **Eagle Drop** or **Glacier Drop** and ride straight from the map stop. Cross the crest above 7 m/s (about 25 km/h) to take off automatically. The usual airborne trick controls apply.
+- Press **3** for boots, **G** to swap skis and snowboard, then **1** to ride. Touch players can tap **Get board** or **Get skis**. Swapping makes that run ineligible for ski and snowboard personal bests. The main menu keeps your original sport.
+- Head away from the blue markers for drifts up to 24 cm deeper than before. The rider shifts their weight across the slope and eases into a new stance when changing travel modes. The game keeps the latest 2,048 track segments and 384 bootprints.
+- Select **Wingsuit → Cliff launch** and press **Space** or tap **Launch** to leave the summit. Press **Space** again or tap **Open parachute** to descend.
+
+### Mountain and camera
 
 - Choose **Ski** or **Snowboard** and open **Explore mountain → Crystal Lake**. You start on the approach in boots. Press **1** or tap the equipment button and ride straight ahead. Brake early on the ice. If you stop on the flat section, hold **W** to push or walk to the other bank.
 - Drag across the scene to pan, tilt and orbit. The mountains stay in the world as you turn. Press **C** to reset. Try banking in the wingsuit to see the horizon roll.
@@ -44,7 +52,7 @@ Choose **Start riding**, **Explore mountain** or **Freestyle park**. Steer with 
 
 Choose **Start flying** for a 2.4 km aerial course. You begin in the air. Let go of the controls to glide. Bank with **A / D**, dive with **W** to build speed and pull up with **S** to trade speed for height. On touchscreens use the arrows, **Dive** and **Lift**. Bank briefly and release early to level out. Use the height indicator to stay clear of the snow.
 
-The orange ring is the current target. Blue marks the next one. Each ring earns 100 points, or 250 through its centre, for up to 3,000 points across 12 rings. Earn **Air corridor** for five rings, **Pinpoint** for six centres and **Safe descent** for finishing. The parachute opens automatically at the valley. Dropping within 16 m of the snow before the finish triggers an early landing that cannot set a best score. Flight uses assisted glide and automatic descent. There is no ground launch or manual parachute control.
+The orange ring is the current target. Blue marks the next one. Each ring earns 100 points, or 250 through its centre, for up to 3,000 points across 12 rings. Earn **Air corridor** for five rings, **Pinpoint** for six centres and **Safe descent** for finishing. Open the parachute manually with **Space** near the finish. Steer with **A / D**, dive with **W** or brake with **S**. Once deployed, the canopy stays open and ring scoring stops. Cross the valley finish before touchdown to earn a best score. The parachute opens automatically at the finish or if you drop to 16 m above the snow while flying. An early landing ends the flight without a personal best.
 
 ### Camera
 
@@ -74,14 +82,15 @@ Replay is silent. It uses a separate camera and leaves live time, scores and ach
 
 ### Walking and exploration
 
-Select **Explore mountain** and choose a lift station, trailhead or Crystal Lake. You arrive in boots. Open the map again with **M** or the map button. The orange dot marks your position. Choosing a destination during a timed run switches to free exploration. Opening and closing the map alone preserves the run. The map and lifts are on the main mountain. Both walking modes also work in the freestyle park.
+Select **Explore mountain** and choose a lift station, trailhead or landmark. You arrive in boots. Open the map again with **M** or the map button. The orange dot marks your position. Choosing a destination during a timed run switches to free exploration. Opening and closing the map alone preserves the run. The map and lifts are on the main mountain. Both walking modes also work in the freestyle park.
 
 | Action                                  | Key                   |
 | --------------------------------------- | --------------------- |
 | Ski downhill                            | 1                     |
 | Walk on skis                            | 2                     |
 | Walk in boots                           | 3                     |
-| Show or hide skis on your pack in boots | B                     |
+| Swap skis and snowboard in boots        | G                     |
+| Show or hide gear on your pack in boots | B                     |
 | Walk forward or backward                | W / S or up / down    |
 | Turn in either walking mode             | A / D or left / right |
 | Walk faster                             | Shift                 |
@@ -134,7 +143,7 @@ The browser stores the selected sport, character, sound, weather, best trick, be
 
 ## Scope and implementation
 
-Version 0.9.1 has one bounded alpine resort with about 700 metres of vertical drop and a separate freestyle park. The aerial course follows the same valley. The map uses a wider cross-slope scale for readability. The chalet buildings have exteriors only. Travel and gear changes are simplified. Additional mountains, multiplayer and full-body motion capture remain future work.
+Version 0.9.5 has one bounded alpine resort with about 700 metres of vertical drop and a separate freestyle park. The aerial course follows the same valley. The map uses a wider cross-slope scale for readability. The chalet buildings have exteriors only. Travel and gear changes are simplified. Additional mountains, multiplayer and full-body motion capture remain future work.
 
 - Vanilla JavaScript and Three.js render the scene. The scene loads on demand after opening the character picker or starting a run.
 - The custom articulated skier uses two-bone inverse kinematics to position knees and elbows. Pole strokes, edging, braking, grab reach and landing compression respond to the simulation. The character viewer runs the same pose solver. Each outfit combines shaped fabric panels, a curved reflective visor, ski boots and bindings into 20 meshes, with a separate strap mesh when carrying skis. The visor shader approximates a mountain reflection.

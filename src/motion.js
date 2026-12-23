@@ -104,17 +104,27 @@ function walkingPose(style, r) {
   const slope = Math.tan(r.pitch),
     cross = Math.tan(r.bank);
   const low = boots ? 0.056 : 0;
+  const stance = r.stance ?? 0;
+  const twist = r.sport === "board" ? stance : 0;
   const hips = vec(
     0.032 * step,
-    0.985 - low - 0.03 * Math.abs(swing) - 0.058 * Math.abs(slope) * gait,
+    0.985 -
+      low -
+      0.08 * stance -
+      0.03 * Math.abs(swing) -
+      0.058 * Math.abs(slope) * gait,
     0.016,
   );
   const spine = q(
-    -0.074 - 0.098 * gait - 0.12 * Math.max(0, slope),
-    0.135 * swing,
+    -0.074 - 0.17 * stance - 0.098 * gait - 0.12 * Math.max(0, slope),
+    0.135 * swing - 1.03 * twist,
     -0.045 * step,
   );
-  const head = q(0.054 + 0.065 * gait, -0.13 * swing, 0.03 * step);
+  const head = q(
+    0.054 + 0.065 * gait,
+    -0.13 * swing + 0.92 * twist,
+    0.03 * step,
+  );
   const sides = [-1, 1].map((s) => {
     const lift = unit(s * step);
     const z = -s * swing * (boots ? 0.245 : 0.34);
@@ -162,10 +172,11 @@ export function skeleton(style, r, m, support) {
   if (r.travel === "boots" || r.travel === "tour") return walkingPose(style, r);
   if (r.sport === "board") return snowboardPose(style, r, m, support);
   if (r.sport === "wing") return wingsuitPose(style, r);
-  const { lean, tuck, time, speed } = r;
+  const { lean, tuck, time, speed, balance = 0 } = r;
   const { flight, brake, shock, compact, drive, stroke, grab, fall } = m;
   const edge = lean * (1 - flight) * unit(speed / 9);
   const carve = Math.abs(edge);
+  const settling = 1 - (r.stance ?? 1);
   const reach = Math.cos(stroke) * drive;
   const glide = unit(speed / 14);
   const idle = Math.sin(time * 2.15 + style.phase);
@@ -183,14 +194,24 @@ export function skeleton(style, r, m, support) {
       0.07 * drive,
   );
   const hips = vec(
-    0.315 * edge + 0.009 * idle,
-    0.992 - 0.333 * low - 0.044 * flight + 0.006 * idle - 0.065 * shock,
+    0.315 * edge + 0.082 * balance + 0.009 * idle,
+    0.992 -
+      0.064 * settling -
+      0.333 * low -
+      0.044 * flight +
+      0.006 * idle -
+      0.065 * shock,
     0.048 + 0.202 * low - 0.053 * drive,
   );
   const spine = q(
-    -0.095 - 0.74 * low - 0.15 * tuck + 0.105 * flight + 0.03 * pump,
+    -0.095 -
+      0.12 * Math.sin(settling * Math.PI) -
+      0.74 * low -
+      0.15 * tuck +
+      0.105 * flight +
+      0.03 * pump,
     0.22 * edge + 0.33 * grab + 0.018 * idle,
-    -0.245 * edge - 0.16 * grab,
+    -0.245 * edge - 0.19 * balance - 0.16 * grab,
   );
   const head = q(
     0.04 + 0.62 * low + 0.13 * tuck - 0.07 * shock - 0.045 * pump,
@@ -308,13 +329,22 @@ function snowboardPose(style, r, m, support) {
     boardRotation = q(0, -r.skid, -edge * 0.47);
   support?.plant(board, boardRotation, style.scale, edge, -r.skid);
   board.y += 0.068 * Math.abs(edge) + 0.07 * m.compact;
-  const hips = vec(edge * 0.31, 0.918 - 0.313 * crouch, 0.025 + 0.05 * m.brake);
+  const stance = r.stance ?? 1;
+  const hips = vec(
+    edge * 0.31 + 0.082 * (r.balance ?? 0),
+    0.918 - 0.313 * crouch,
+    0.025 + 0.05 * m.brake,
+  );
   const spine = q(
     -0.16 - 0.53 * crouch,
-    -1.03 - r.skid - 0.13 * edge,
-    -edge * 0.26,
+    -1.03 * stance - r.skid - 0.13 * edge,
+    -edge * 0.26 - 0.19 * (r.balance ?? 0),
   );
-  const head = q(0.15 + 0.44 * crouch, 0.92 + r.skid * 0.6, 0.17 * edge);
+  const head = q(
+    0.15 + 0.44 * crouch,
+    0.92 * stance + r.skid * 0.6,
+    0.17 * edge,
+  );
   const sides = [-1, 1].map((s) => {
     const foot = vec(0, 0.026, s * 0.273)
       .applyQuaternion(boardRotation)
@@ -372,7 +402,9 @@ function snowboardPose(style, r, m, support) {
 }
 
 function wingsuitPose(style, r) {
-  const open = r.canopy,
+  // Fold into the glide gradually as the flyer leaves the ledge.
+  const stand = r.cliff ? 1 - unit(r.time / 0.78) : 0;
+  const open = Math.max(r.canopy, stand),
     flutter = 0.012 * Math.sin(7 * r.time);
   const hips = vec(0, 0.98, 0);
   const spine = q((-Math.PI / 2 + 0.06 + flutter) * (1 - open), 0, 0);
@@ -393,7 +425,7 @@ function wingsuitPose(style, r) {
     const shoulder = local(s * 0.196 * style.build, 0.472, 0);
     const wrist = local(
       s * (0.806 - 0.47 * open),
-      0.27 + 0.49 * open,
+      0.27 + 0.49 * r.canopy - 0.32 * stand,
       0.08 - 0.16 * open + 0.058 * s * r.lean + flutter,
     );
     const arm = bend(

@@ -98,6 +98,8 @@ test("tracks follow the snow and break during jumps and resets, with bounded sto
   ride();
   assert.equal(geo.drawRange.count, 12);
   for (let i = 0; i < 500; i++) ride();
+  assert.equal(geo.drawRange.count, 501 * 12);
+  for (let i = 0; i < 1700; i++) ride();
   assert.equal(geo.drawRange.count, geo.index.count);
   assert.ok(position.array.every(Number.isFinite));
 });

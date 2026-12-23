@@ -13,7 +13,14 @@ import { cable, chalets } from "./resort.js";
 import { orbitCamera } from "./orbit.js";
 import { suspension } from "./suspension.js";
 import { effects } from "./effects.js";
-import { surface, clamp } from "./mountain.js";
+import {
+  caves,
+  caveRadius,
+  caveLength,
+  caveWall,
+  surface,
+  clamp,
+} from "./mountain.js";
 
 import { alpineSky } from "./sky.js";
 import { presets, qualityKey } from "./quality.js";
@@ -360,7 +367,7 @@ export function createView(canvas, initialQuality) {
       y = surface(x, d, r.park);
     const { sun, ambient } = light;
     sky.storm.value = weather;
-    const walking = r.travel !== "ski";
+
     scene.fog.near = 94 - 90 * weather;
     scene.fog.far = T.MathUtils.lerp(quality.reach, 86, weather);
     scene.fog.color.set(0xbdd6ef).lerp(new T.Color(0xd0dbe7), weather);
@@ -368,6 +375,23 @@ export function createView(canvas, initialQuality) {
     sun.target.position.set(x, y, -d);
     sun.intensity = 2.54 - weather * 2.24;
     ambient.intensity = 1.52 + 1.29 * weather;
+    const cave =
+      !r.park &&
+      jump < 8 &&
+      caves.find(
+        (c) =>
+          Math.abs(c.x - x) < caveRadius &&
+          Math.abs(c.d - d) < caveLength / 2 + 5,
+      );
+    if (cave) {
+      const shade = T.MathUtils.smoothstep(
+        caveLength / 2 + 5 - Math.abs(cave.d - d),
+        0,
+        10,
+      );
+      sun.intensity *= 1 - 0.91 * shade;
+      ambient.intensity *= 1 - 0.34 * shade;
+    }
     const fallen = r.fall?.points.hips;
     terrain(
       fallen ? -fallen.z : d,
@@ -390,9 +414,9 @@ export function createView(canvas, initialQuality) {
     const root = player.root;
     root.visible = !r.ride;
     root.rotation.set(
-      walking ? 0 : body.pitch,
+      wing ? body.pitch : r.stance * body.pitch,
       -turn,
-      walking ? 0 : body.bank,
+      wing ? body.bank : r.stance * body.bank,
       "YXZ",
     );
     root.position.set(x, body.y + 0.017 - r.sink, -d);
@@ -428,7 +452,10 @@ export function createView(canvas, initialQuality) {
       -lean * 0.038,
       "YXZ",
     );
-    if (walking) {
+    const walkBlend = wing || air || r.fall ? 0 : 1 - r.stance;
+    if (walkBlend > 0.001) {
+      const chasePosition = camera.position.clone(),
+        chaseRotation = camera.quaternion.clone();
       let back = Math.max(4.05, 2.52 / camera.aspect);
       const dx = Math.sin(turn),
         dd = Math.cos(turn);
@@ -449,6 +476,8 @@ export function createView(canvas, initialQuality) {
       const eye = Math.max(surface(cx, cd, r.park) + 1.2, y + 2.24);
       camera.position.set(cx, eye, -cd);
       camera.lookAt(x, y + 1.01, -d);
+      camera.position.lerp(chasePosition, 1 - walkBlend);
+      camera.quaternion.slerp(chaseRotation, 1 - walkBlend);
     }
     if (r.ride) {
       const carX = r.ride.to < r.ride.from ? 34 : 38;
@@ -456,7 +485,7 @@ export function createView(canvas, initialQuality) {
       camera.lookAt(carX, cable(d) - 2.4, -d);
     }
     camera.fov = 56 + r.speed * 0.22 + Math.min(6, jump * 1.25);
-    if (walking) camera.fov = 52;
+    camera.fov = T.MathUtils.lerp(camera.fov, 52, walkBlend);
     focus.set(x, body.y + 1, -d);
     if (r.ride)
       focus.set(r.ride.to < r.ride.from ? 34 : 38, cable(d) - 2.4, -d);
@@ -500,6 +529,32 @@ export function createView(canvas, initialQuality) {
       }
     }
     cameraControl.apply(camera, focus, r.park, !!r.ride);
+    if (
+      !r.park &&
+      !wing &&
+      caves.some((c) => Math.abs(x - c.x) < 32 && Math.abs(d - c.d) < 40)
+    ) {
+      // Clip both the chase and orbit cameras before the rock or ice.
+      const ray = camera.position.clone().sub(focus);
+      for (let i = 1; i <= 32; i++) {
+        const p = focus.clone().addScaledVector(ray, i / 32);
+        if (
+          caveWall(p.x, -p.z, 0.25) ||
+          (cave &&
+            Math.abs(p.z + cave.d) < caveLength / 2 &&
+            p.y >
+              surface(p.x, -p.z, false) +
+                8 -
+                0.5 * Math.max(0, Math.abs(p.x - cave.x) - 4) ** 1.45)
+        ) {
+          camera.position
+            .copy(focus)
+            .addScaledVector(ray, Math.max(2, i - 1) / 32);
+          camera.lookAt(focus);
+          break;
+        }
+      }
+    }
     camera.updateProjectionMatrix();
     renderer.render(scene, camera);
   }

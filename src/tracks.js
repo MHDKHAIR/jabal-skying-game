@@ -4,7 +4,7 @@ import * as T from "three";
 // Each strip is bounded in world space. Only bridge two consecutive contacts.
 // Vertices are written into a fixed ring so a long descent cannot grow memory.
 export function tracks(scene, height) {
-  const limit = 240;
+  const limit = 2048;
   const geometry = new T.BufferGeometry();
   const positions = new T.BufferAttribute(
     new Float32Array(limit * 8 * 3),
@@ -71,6 +71,8 @@ export function tracks(scene, height) {
         }
       }
     }
+    positions.addUpdateRange(base * 3, 24);
+    uv.addUpdateRange(base * 2, 16);
     cursor++;
   }
   function update(r, brake, scale = 1) {
@@ -105,7 +107,7 @@ export function tracks(scene, height) {
     }
     if (previous && previous.resets === target.resets) {
       const dist = Math.hypot(previous.x - target.x, previous.d - target.d);
-      if (dist < 0.055) return;
+      if (dist < 0.18) return;
       if (dist < 6) {
         const count = Math.ceil(dist / 0.34);
         let p = previous;
@@ -134,7 +136,7 @@ export function tracks(scene, height) {
 // Alternate heel and toe stamps at the planted foot. Tilt the prints to
 // match the local pitch and cross-slope just as the boots do.
 export function bootprints(scene, height) {
-  const limit = 96;
+  const limit = 384;
   const geometry = new T.PlaneGeometry(1, 1);
   geometry.rotateX(-Math.PI / 2);
   const material = new T.MeshBasicMaterial({

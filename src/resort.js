@@ -1,5 +1,8 @@
 import {
   lake,
+  caves,
+  cornices,
+  caveWall,
   clamp,
   finish,
   limit,
@@ -25,6 +28,8 @@ export const destinations = [
   ...stations.map(({ name, x, d }) => ({ name, x: x - 2, d: d - 10 })),
   ...routes.map(({ name, lane }) => ({ name, x: line(0, lane), d: 0 })),
   { name: lake.name, x: lake.x, d: lake.d - 43 },
+  ...caves.map((c) => ({ ...c, d: c.d - 54 })),
+  ...cornices.map((c) => ({ ...c, d: c.d - 58 })),
 ];
 export const chalets = stations.flatMap(({ x, d }, i) =>
   [
@@ -70,6 +75,7 @@ export function setTravel(r, travel) {
     speed: 0,
     walkSpeed: 0,
     lean: 0,
+    balance: 0,
     tuck: 0,
     load: 0,
     impact: 0,
@@ -85,6 +91,21 @@ export function setTravel(r, travel) {
   return true;
 }
 
+export function swapGear(r) {
+  if (
+    r.travel !== "boots" ||
+    r.sport === "wing" ||
+    r.done ||
+    r.air ||
+    r.stun ||
+    r.ride
+  )
+    return false;
+  r.sport = r.sport === "ski" ? "board" : "ski";
+  r.mixed = true;
+  r.resets++;
+  return true;
+}
 export function travelTo(r, index) {
   const point = destinations[index];
   if (r.sport === "wing" || !point || r.park || r.air || r.stun || r.ride)
@@ -92,6 +113,7 @@ export function travelTo(r, index) {
   r.explore = true;
   setTravel(r, "boots");
   Object.assign(r, {
+    stance: 0,
     x: point.x,
     d: point.d,
     turn: 0,
@@ -141,6 +163,7 @@ export function advanceLift(r, dt) {
   }
 }
 export function blocked(x, d, park) {
+  if (!park && caveWall(x, d, 0.45)) return true;
   if (
     !park &&
     chalets.some((h) => Math.abs(x - h.x) < 4.4 && Math.abs(d - h.d) < 4.1)
@@ -169,7 +192,7 @@ export function walk(r, k, snow, dt) {
   const dx = Math.sin(r.turn),
     dd = Math.cos(r.turn);
   r.depth = powderDepth(r.x, r.d, r.park, snow);
-  r.sink = Math.min(0.058, r.depth * 0.16);
+  r.sink = Math.min(0.13, r.depth * (tour ? 0.16 : 0.24));
   const ground = (x, d) => surface(x, d, r.park);
   const y = ground(r.x, r.d);
   const slope = ground(r.x + dx, r.d + dd) - y;

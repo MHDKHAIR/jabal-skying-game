@@ -1,4 +1,11 @@
-import { clamp, trees } from "./mountain.js";
+import {
+  caveWall,
+  caveRadius,
+  caveLength,
+  wallWidth,
+  clamp,
+  trees,
+} from "./mountain.js";
 import { chalets, towers } from "./resort.js";
 
 // Return a horizontal contact normal in the same x / downhill coordinates
@@ -38,6 +45,20 @@ function fresh(r, x, d) {
 
 export function obstacle(r, oldX, oldD) {
   if (!r.park) {
+    const cave = caveWall(r.x, r.d, 0.54);
+    if (cave && fresh(r, cave.x, cave.d)) {
+      const side = Math.sign(r.x - cave.x);
+      const mid = cave.x + side * (caveRadius + wallWidth / 2);
+      const end = Math.abs(oldD - cave.d) >= caveLength / 2 + 0.54;
+      return {
+        name: "Cave wall",
+        centre: cave,
+        nx: end ? 0 : Math.sign(r.x - mid) || -side,
+        nd: end ? -1 : 0,
+        x: r.x,
+        d: r.d,
+      };
+    }
     if (r.jump < 7)
       for (const h of chalets) {
         const dx = r.x - h.x,

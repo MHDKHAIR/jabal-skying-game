@@ -30,8 +30,38 @@ function slope(x, d) {
   );
 }
 const waterline = slope(lake.x, lake.d);
+export const caves = [
+  { name: "Blue Ice Cave", x: -152, d: 256 },
+  { name: "Eagle Cave", x: 151, d: 1328 },
+];
+export const caveRadius = 9,
+  caveLength = 46,
+  wallWidth = 6;
+export function caveWall(x, d, padding = 0) {
+  return caves.find((c) => {
+    const offset = Math.abs(x - c.x);
+    return (
+      Math.abs(d - c.d) < caveLength / 2 + padding &&
+      offset > caveRadius - padding &&
+      offset < caveRadius + wallWidth + padding
+    );
+  });
+}
+export const cornices = [
+  { name: "Eagle Drop", x: 152, d: 256 },
+  { name: "Glacier Drop", x: -154, d: 1840 },
+];
+function drift(x, d) {
+  for (const lip of cornices) {
+    const u = d - lip.d;
+    if (u < -16 || u > 6) continue;
+    const width = smooth((11 - Math.abs(x - lip.x)) / 5);
+    return 1.85 * width * (u <= 0 ? (1 + u / 16) ** 2 : 1 - smooth(u / 6));
+  }
+  return 0;
+}
 export function height(x, d) {
-  const base = slope(x, d);
+  const base = slope(x, d) + drift(x, d);
   // Rounded snow banks break up the valley between runs. Taper them to
   // zero at the piste, around the cable and in the station plazas.
   if (Math.abs(x) < 15) return base;
@@ -83,7 +113,12 @@ export function powderDepth(x, d, park, snow) {
     0.26 +
     0.095 * Math.sin(0.11 * x + 0.058 * d) +
     0.064 * Math.cos(0.17 * x - 0.12 * d);
-  return t * t * (3 - 2 * t) * (drifts + 0.16 * snow);
+  return (
+    t *
+    t *
+    (3 - 2 * t) *
+    (drifts + 0.16 * snow + 0.24 * smooth((edge - 6) / 12))
+  );
 }
 
 export const gates = Array.from({ length: 24 }, (_, i) => {
@@ -139,6 +174,7 @@ for (let i = trees.length - 1; i >= 0; i--) {
   const { x, d } = trees[i];
   if (
     shore(x, d) < 1.21 ||
+    caves.some((c) => Math.abs(x - c.x) < 17 && Math.abs(d - c.d) < 28) ||
     Math.abs(trailOffset(x, d, false)) < 12.5 ||
     (x > 16 &&
       x < 69 &&

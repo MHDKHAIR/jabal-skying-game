@@ -1,8 +1,11 @@
 import * as T from "three";
+import { buildLandmarks } from "./landmarks.js";
 import { cliffs, stone } from "./ridges.js";
 import { village } from "./village.js";
 import {
   finish,
+  cornices,
+  caveWall,
   ice,
   lanes,
   line,
@@ -46,6 +49,7 @@ export function landscape(scene, fir, park, materials, detail) {
   const height = (x, d) => surface(x, d, park);
   const ground = snowSurface(park, fir, materials, detail);
   const rocks = stone(materials, detail, ground.userData.storm);
+  const landmarks = !park && buildLandmarks(scene, materials);
   const rider = { value: new T.Vector3() };
   const pine = new T.MeshBasicMaterial({
     map: fir,
@@ -109,6 +113,15 @@ export function landscape(scene, fir, park, materials, detail) {
     const nearLip = park && lips.some((d) => d >= start - 5 && d < start + 142);
     const xs = Array.from({ length: 193 }, (_, i) => ((i - 96) * 512) / 192);
     const ds = Array.from({ length: 49 }, (_, i) => start + (i * 128) / 48);
+    if (!park)
+      for (const lip of cornices) {
+        for (let i = -16; i <= 6; i++) {
+          const row = lip.d + i;
+          if (row > start && row < start + 128 && !ds.includes(row))
+            ds.push(row);
+        }
+        ds.sort((a, b) => a - b);
+      }
     if (nearLip) {
       xs.push(-5, 5);
       for (const lip of lips)
@@ -180,7 +193,7 @@ export function landscape(scene, fir, park, materials, detail) {
       for (const s of [-1, 1]) {
         for (const lane of park ? [0] : lanes) {
           const x = park ? s * 13 : line(d, lane) + s * 10;
-          if (ice(x, d, park)) continue;
+          if (ice(x, d, park) || (!park && caveWall(x, d, 1))) continue;
           post(x, d, 0.61, 0.09, 1.52, 0.09, 0x19578e);
           post(x, d, 1.31, 0.14, 0.212, 0.14, 0xffffff);
         }
@@ -207,6 +220,7 @@ export function landscape(scene, fir, park, materials, detail) {
   }
   function draw(d, weather, x, y, r, orbit) {
     town?.(r);
+    if (landmarks) landmarks(r);
     rider.value.set(x, y + 0.83, -d);
     ground.userData.storm.value = weather;
     const reach = [280, 370, 430][detail.value];

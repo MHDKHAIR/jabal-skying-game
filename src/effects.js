@@ -1,5 +1,12 @@
 import * as T from "three";
-import { ice, surface, random } from "./mountain.js";
+import {
+  caves,
+  caveLength,
+  caveRadius,
+  ice,
+  surface,
+  random,
+} from "./mountain.js";
 import { tracks, bootprints } from "./tracks.js";
 
 function particles(scene, n, size) {
@@ -50,6 +57,15 @@ export function effects(scene, height, scale) {
     const y = surface(x, d, run.park) + (flying ? run.jump : 0);
     snow.cloud.visible = weather > 0.01;
     snow.mat.opacity = weather * 0.98;
+    if (!run.park && !flying)
+      for (const cave of caves) {
+        if (Math.abs(x - cave.x) < caveRadius)
+          snow.mat.opacity *= T.MathUtils.smoothstep(
+            Math.abs(d - cave.d),
+            caveLength / 2 - 4,
+            caveLength / 2 + 4,
+          );
+      }
     snow.cloud.position.set(x, y, -d);
     if (!history && snow.cloud.visible) {
       flakes.forEach(([a, b, c], i) =>

@@ -1,6 +1,7 @@
 import { launch, fly } from "./flight.js";
 import {
   ice,
+  cornices,
   lanes,
   powderDepth,
   clamp,
@@ -21,12 +22,14 @@ export function newRun(
   park = false,
   style = { scale: 1, build: 1, phase: 0 },
   sport = "ski",
+  cliff = false,
 ) {
   const run = {
     sport,
     park,
     style,
     travel: "ski",
+    stance: 1,
     carry: true,
     walked: 0,
     walkSpeed: 0,
@@ -53,6 +56,10 @@ export function newRun(
     offPiste: 0,
     resets: 0,
     distance: 0,
+    boardDistance: 0,
+    boardTricks: 0,
+    mixed: false,
+    balance: 0,
     top: 0,
     passed: 0,
     gateIndex: 0,
@@ -79,7 +86,7 @@ export function newRun(
     launches: 0,
     treeIndex: 0,
   };
-  if (sport === "wing") launch(run);
+  if (sport === "wing") launch(run, cliff);
   return run;
 }
 export function recover(run) {
@@ -88,6 +95,7 @@ export function recover(run) {
   run.x = centres.sort((a, b) => Math.abs(a - run.x) - Math.abs(b - run.x))[0];
   run.resets++;
   Object.assign(run, {
+    balance: 0,
     depth: 0,
     sink: 0,
     speed: run.travel === "ski" ? 4 : 0,
@@ -172,14 +180,17 @@ function touchDown(r, snow) {
     return;
   }
   r.impact = Math.min(1, hit / 9);
-  r.sink = Math.min(0.095, r.depth * 0.43 * r.impact);
+  r.sink = Math.min(0.16, r.depth * 0.43 * r.impact);
   r.landing = { ...result, time: r.time };
   r.bestAir = Math.max(r.bestAir, r.airtime);
   r.speed *=
     result.grade === "Unstable" ? 0.63 : clamp(1 - hit * 0.009, 0.8, 1);
   r.score += result.score;
   r.bestTrick = Math.max(r.bestTrick, result.score);
-  if (result.score) r.landed++;
+  if (result.score) {
+    r.landed++;
+    if (r.sport === "board") r.boardTricks++;
+  }
   r.flips += result.tricks.filter((t) => t.includes("flip")).length;
   r.spins += result.tricks.filter((t) => t.includes("360")).length;
   if (result.tricks.length >= 2) r.combos++;
@@ -196,9 +207,9 @@ function glide(r, k, snow, dt) {
   r.depth = powderDepth(r.x, r.d, r.park, snow);
   // Skis plane higher at speed. Loading the edges cuts further into the snow.
   const slick = ice(r.x, r.d, r.park);
-  const loose = r.depth / 0.58;
+  const loose = Math.min(1.28, r.depth / 0.58);
   const penetration = Math.min(
-    0.09,
+    0.16,
     (r.depth * ((r.sport === "board" ? 0.28 : 0.4) + 0.12 * Math.abs(r.lean))) /
       (1 + 0.005 * r.speed ** 2),
   );
@@ -222,6 +233,13 @@ function glide(r, k, snow, dt) {
   r.pitch = ski.pitch;
   r.bank = ski.bank;
   r.load = (r.lean * r.speed) / 28;
+  // Counter the cross-slope and shift weight as the edges change direction.
+  const target = clamp(
+    ski.bank * 1.6 + ((steer - r.lean) * r.speed) / 42,
+    -1,
+    1,
+  );
+  r.balance += (target - r.balance) * (1 - Math.exp(-9 * dt));
   const normal = gravity * Math.cos(ski.pitch);
   const friction =
     normal *
@@ -250,7 +268,7 @@ function glide(r, k, snow, dt) {
 // independent of what the mountain is doing underneath the skier.
 export function step(r, k, snow, dt) {
   if (r.done) return;
-  r.time += dt;
+  if (!r.waiting || k.jump) r.time += dt;
   if (r.sport === "wing") return fly(r, k, snow, dt);
   if (r.ride) return advanceLift(r, dt);
   if (r.stun > 0) {
@@ -260,6 +278,8 @@ export function step(r, k, snow, dt) {
     return;
   }
   r.invincible = Math.max(0, r.invincible - dt);
+  // Ease from the upright walking stance to the downhill tuck over a few beats.
+  r.stance += (Number(r.travel === "ski") - r.stance) * (1 - Math.exp(-dt * 8));
   if (r.travel !== "ski") return walk(r, k, snow, dt);
   r.impact *= Math.exp(-dt * 7);
   r.tuck += (Number(!!k.tuck) - r.tuck) * dt * 7;
@@ -268,6 +288,7 @@ export function step(r, k, snow, dt) {
   if (r.air) {
     r.speed *= Math.exp(-0.0012 * r.speed * dt);
     r.lean *= Math.exp(-6 * dt);
+    r.balance *= Math.exp(-6 * dt);
     if (r.vy >= 0) r.bank *= Math.exp(-6 * dt);
     rotate(
       r.air,
@@ -287,6 +308,16 @@ export function step(r, k, snow, dt) {
     r.speed *= 0.97;
   }
   const y = surface(r.x, r.d, r.park);
+  if (!r.park && !r.air && r.speed > 7) {
+    for (const lip of cornices) {
+      if (oldD < lip.d && r.d >= lip.d && Math.abs(r.x - lip.x) < 7) {
+        const slope =
+          (surface(r.x, lip.d, false) - surface(r.x, lip.d - 0.5, false)) * 2;
+        takeoff(r, surface(r.x, lip.d, false), slope * Math.cos(r.turn), 1.35);
+        r.launches++;
+      }
+    }
+  }
   const lip = lips[r.lipIndex];
   if (r.park && oldD < lip && r.d >= lip) {
     r.lipIndex++;
@@ -312,7 +343,9 @@ export function step(r, k, snow, dt) {
     r.pitch += (target - r.pitch) * (1 - Math.exp(-response * dt));
     if (!r.jump) touchDown(r, snow);
   }
-  r.distance += Math.hypot(r.speed * dt, ground - y);
+  const travelled = Math.hypot(r.speed * dt, ground - y);
+  r.distance += travelled;
+  if (r.sport === "board") r.boardDistance += travelled;
   if (!r.air) {
     if (snow > 0.5) r.powder += r.speed * dt;
     if (r.depth >= 0.1) r.offPiste += r.speed * dt;

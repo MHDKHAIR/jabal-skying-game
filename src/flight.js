@@ -1,6 +1,7 @@
 import { clamp, finish, surface } from "./mountain.js";
 
-const path = (d) => 43 - 0.29 * d;
+export const ledgeHeight = 43;
+const path = (d) => ledgeHeight - 0.29 * d;
 export const rings = [0, 0, -17, -33, -17, 10, 34, 19, -12, -34, -12, 0].map(
   (x, i) => {
     const d = 120 + i * 192;
@@ -8,10 +9,13 @@ export const rings = [0, 0, -17, -33, -17, 10, 34, 19, -12, -34, -12, 0].map(
   },
 );
 const trim = -Math.atan(0.29);
-export function launch(r) {
+export function launch(r, cliff = false) {
   Object.assign(r, {
-    speed: 34,
-    pitch: trim,
+    cliff,
+    waiting: cliff,
+    manual: false,
+    speed: cliff ? 0 : 34,
+    pitch: cliff ? 0 : trim,
     jump: path(0) - surface(0, 0, false),
     ringIndex: 0,
     rings: 0,
@@ -28,20 +32,44 @@ export function launch(r) {
 // increases drag. Flight progress and records are separate from skiing.
 export function fly(r, k, snow, dt) {
   const y = surface(r.x, r.d, false) + r.jump;
+  const steer = Number(!!k.right) - Number(!!k.left);
+  if (r.waiting) {
+    if (!k.jump) return;
+    r.waiting = false;
+    r.speed = 9;
+  } else if (k.jump && !r.canopy) {
+    r.manual = true;
+    r.canopy = 0.001;
+  }
   if (r.canopy > 0) {
     r.canopy = Math.min(1, r.canopy + dt * 1.8);
-    r.turn *= Math.exp(-dt * 4);
+    r.turn += ((r.manual ? steer * 1.1 : 0) - r.turn) * (1 - Math.exp(-dt * 3));
+    r.lean += ((r.manual ? steer : 0) - r.lean) * (1 - Math.exp(-dt * 4));
     r.bank *= Math.exp(-dt * 4);
     r.pitch *= Math.exp(-dt * 4);
-    r.speed *= Math.exp(-dt * 1.8);
-    r.jump = Math.max(0, r.jump - dt * Math.min(13, 4 + r.jump * 0.5));
+    const glide = r.manual && r.d < finish;
+    const glideSpeed = k.brake ? 2 : k.push ? 10 : 7;
+    r.speed += ((glide ? glideSpeed : 0) - r.speed) * (1 - Math.exp(-dt * 1.8));
+    if (glide) {
+      const travel = r.speed * dt;
+      r.x = clamp(r.x + travel * Math.sin(r.turn), -150, 150);
+      r.d = Math.min(finish, r.d + travel * Math.cos(r.turn));
+      r.flightDistance += travel;
+    }
+    const descent = glide
+      ? k.brake
+        ? 4
+        : k.push
+          ? 9
+          : 6
+      : Math.min(13, 4 + r.jump * 0.5);
+    r.jump = Math.max(0, y - surface(r.x, r.d, false) - dt * descent);
     if (!r.jump) {
       r.speed = 0;
       r.done = true;
     }
     return;
   }
-  const steer = Number(!!k.right) - Number(!!k.left);
   const tilt = Number(!!k.brake) - Number(!!k.push);
   const target = trim + tilt * 0.24;
   r.lean += (steer - r.lean) * (1 - Math.exp(-dt * 4.8));
@@ -55,7 +83,7 @@ export function fly(r, k, snow, dt) {
     Math.max(0, tilt) * 0.001;
   r.speed = clamp(
     r.speed + dt * (-9.81 * Math.sin(r.pitch) - drag * r.speed ** 2),
-    20,
+    r.cliff && r.time < 1.1 ? 9 + 23 * r.time : 20,
     50,
   );
   const advance = r.speed * Math.cos(r.pitch) * dt;

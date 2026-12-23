@@ -1,3 +1,4 @@
+import { finish } from "./mountain.js";
 export const goals = [
   ["First tracks", "Ride 100 m in one run", 100, (r) => r.distance >= 100],
   ["Air time", "Land a jump", 100, (r) => r.bestAir > 0],
@@ -54,20 +55,15 @@ export const goals = [
     "Sideways",
     "Snowboard 300 m in one run",
     150,
-    (r) => r.sport === "board" && r.distance >= 300,
+    (r) => r.boardDistance >= 300,
   ],
-  [
-    "Board style",
-    "Land a snowboard trick",
-    250,
-    (r) => r.sport === "board" && r.landed > 0,
-  ],
+  ["Board style", "Land a snowboard trick", 250, (r) => r.boardTricks > 0],
   ["Air corridor", "Fly through 5 rings", 250, (r) => r.rings >= 5],
   [
     "Safe descent",
     "Complete the wingsuit course",
     350,
-    (r) => r.sport === "wing" && r.done && !r.rescued,
+    (r) => r.sport === "wing" && r.done && r.d >= finish && !r.rescued,
   ],
   [
     "Pinpoint",

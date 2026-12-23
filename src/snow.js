@@ -1,7 +1,16 @@
 import { alpsShader } from "./sky.js";
 import { chalets, towers } from "./resort.js";
 import * as T from "three";
-import { lake, lips, trees, random, clamp } from "./mountain.js";
+import {
+  caves,
+  caveLength,
+  caveRadius,
+  lake,
+  lips,
+  trees,
+  random,
+  clamp,
+} from "./mountain.js";
 
 // A tile of wind-scoured snow. Combine periodic noise octaves, then store
 // gradients and height so the GPU can filter the fine relief at a distance.
@@ -97,6 +106,28 @@ function shadeMap(park, fir) {
       c.fillStyle = "#454545";
       c.fillRect(x - 4.25, d - 3.75, 8.5, 7.5);
       c.fillStyle = "#989898";
+    }
+    for (const { x, d } of caves) {
+      const shadow = c.createLinearGradient(
+        x,
+        d - caveLength / 2 - 3,
+        x,
+        d + caveLength / 2 + 3,
+      );
+      for (const [offset, color] of [
+        [0, "transparent"],
+        [0.18, "#252525"],
+        [0.82, "#252525"],
+        [1, "transparent"],
+      ])
+        shadow.addColorStop(offset, color);
+      c.fillStyle = shadow;
+      c.fillRect(
+        x - caveRadius - 2,
+        d - caveLength / 2 - 3,
+        2 * caveRadius + 4,
+        caveLength + 6,
+      );
     }
     for (const d of towers) {
       c.save();

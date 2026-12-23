@@ -15,6 +15,8 @@ const continuous = [
   "x",
   "d",
   "lean",
+  "balance",
+  "stance",
   "speed",
   "skid",
   "tuck",

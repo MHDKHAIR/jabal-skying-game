@@ -1243,6 +1243,34 @@ dialog.skier {
   gap: 10px;
   justify-content: start;
 }
+@media (min-width: 760px) {
+  .mountain-map {
+    width: min(920px, 94vw);
+  }
+  .atlas {
+    grid-template-columns: 1fr 1.14fr;
+    align-items: start;
+  }
+  .destinations {
+    grid-template-columns: 1fr 1fr;
+  }
+  .destinations h3 {
+    grid-column: span 2;
+  }
+  .destinations button {
+    gap: 6px;
+    padding: 7px;
+    font-size: 13px;
+  }
+  .destinations small {
+    font-size: 11px;
+  }
+}
+@media (min-width: 760px) and (max-width: 880px) {
+  .destinations small {
+    display: none;
+  }
+}
 .destinations button:hover {
   background: #ffffff25;
 }
@@ -1923,6 +1951,21 @@ main nav {
   line-height: 1.46;
   font-size: 14px;
   text-shadow: 0 1px 6px #071d35;
+}
+.locomotion button[hidden],
+.deploy[hidden] {
+  display: none;
+}
+@media (max-width: 420px) {
+  .hud .locomotion button {
+    padding: 0 8px;
+    font-size: 11px;
+  }
+}
+.hud .deploy:not([hidden]) {
+  background: #c53419;
+  color: white;
+  cursor: pointer;
 }
 .hud.wing .locomotion {
   display: none;
