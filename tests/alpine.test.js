@@ -43,6 +43,22 @@ test("a skyline landmark stays in world space through a full camera orbit, tilt 
     sky.geometry.parameters.radius > camera.position.distanceTo(sky.position),
   );
 });
+test("clouds drift independently of the peaks and rewind with the run", () => {
+  const { sky, update } = alpineSky(new Scene(), new Texture(), new Texture());
+  const { drift, storm } = sky.material.uniforms;
+  sky.updateMatrix();
+  const anchor = sky.matrix.clone();
+  update(12, 0);
+  const start = drift.value;
+  update(32, 1);
+  assert.ok(drift.value > start);
+  assert.equal(storm.value, 1);
+  update(12, 0.5);
+  assert.equal(drift.value, start);
+  assert.equal(storm.value, 0.5);
+  sky.updateMatrix();
+  assert.ok(sky.matrix.equals(anchor));
+});
 test("mountain settings preserve saved profiles and fall back to adaptive rendering", () => {
   for (const key of Object.keys(presets)) assert.equal(qualityKey(key), key);
   for (const key of [undefined, "bad", "constructor", "__proto__"])

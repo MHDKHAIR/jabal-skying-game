@@ -23,8 +23,14 @@ export const alpsShader = `
 // Only depth is pinned to the far plane so nearby terrain retains precision.
 export function alpineSky(scene, map, clouds) {
   const storm = { value: 0 };
+  const drift = { value: 0 };
   const material = new T.ShaderMaterial({
-    uniforms: { photo: { value: map }, clouds: { value: clouds }, storm },
+    uniforms: {
+      photo: { value: map },
+      clouds: { value: clouds },
+      storm,
+      drift,
+    },
     side: T.BackSide,
     depthWrite: false,
     vertexShader: `
@@ -40,6 +46,7 @@ export function alpineSky(scene, map, clouds) {
       ${alpsShader}
       uniform sampler2D clouds;
       uniform float storm;
+      uniform float drift;
       varying vec3 landmark;
       varying vec3 direction;
       void main(){
@@ -48,9 +55,8 @@ export function alpineSky(scene, map, clouds) {
         vec3 mountains=alps(n);
         float v=.676+.96*asin(clamp(n.y,-1.,1.));
         float horizon=smoothstep(.0,.46,ray.y);
-        // Equirectangular sky at infinity. Its bearing is independent of the
-        // terrain shell, and the sun is aligned with the light on the slopes.
-        vec2 uv=vec2(.905+atan(ray.x,-ray.z)*.15915494,
+        // Only the repeating cloud layer moves. Keep the peaks fixed.
+        vec2 uv=vec2(.905+atan(ray.x,-ray.z)*.15915494-drift,
                      .5+asin(clamp(ray.y,-1.,1.))*.31830989);
         vec3 sky=texture2D(clouds,uv).rgb;
         float lit=smoothstep(.34,.84,sky.r);
@@ -68,5 +74,10 @@ export function alpineSky(scene, map, clouds) {
   sky.name = "Alpine horizon";
   sky.renderOrder = 100;
   scene.add(sky);
-  return { sky, storm };
+  function update(time, weather) {
+    // One revolution in 20 minutes. Seeking in replay restores the same sky.
+    drift.value = (time / 1200) % 1;
+    storm.value = weather;
+  }
+  return { sky, storm, update };
 }

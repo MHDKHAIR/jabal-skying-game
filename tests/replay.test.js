@@ -21,6 +21,25 @@ test("a long session retains exactly 20 seconds, in order, with both endpoints",
   frames.forEach(({ r }, i) => assert.equal(r.time, (43 * fps + i) / fps));
 });
 
+test("weather fades and reverses at the same pace in live play and replay", () => {
+  const tape = recorder();
+  const r = newRun();
+  tape.record(r, {}, false);
+  assert.equal(tape.liveWeather(0), 0);
+  for (let i = 0; i < 6 * fps; i++) tape.record(r, {}, true);
+  const peak = tape.liveWeather(1);
+  assert.ok(peak > 0.95 && peak < 0.96);
+  tape.record(r, {}, false);
+  assert.equal(tape.liveWeather(0), peak);
+  assert.ok(tape.liveWeather(1) < peak);
+  const frames = tape.clip();
+  for (const t of [0, 0.25, 0.5, 1])
+    assert.equal(
+      tape.liveWeather(t),
+      sample(frames, frames.length - 2 + t).weather,
+    );
+});
+
 test("backflip replay keeps trick history, peak, score and impact without modifying live play", () => {
   const r = newRun(true),
     tape = recorder();

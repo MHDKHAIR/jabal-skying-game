@@ -123,7 +123,6 @@ export function createView(canvas, initialQuality) {
     fx,
     playbackFx,
     light,
-    liveWeather,
     player,
     pine,
     materials,
@@ -264,7 +263,7 @@ export function createView(canvas, initialQuality) {
     player.pose(stage, {}, dt);
     renderer.render(locker, portrait);
   }
-  function start(index, snow, park) {
+  function start(index, park) {
     support = suspension();
     orbit.reset();
     if (!courses.has(park)) {
@@ -281,7 +280,6 @@ export function createView(canvas, initialQuality) {
     disposeEffects(playbackFx);
     playbackFx = null;
     fx = createEffects();
-    liveWeather = Number(snow);
   }
   function disposeEffects(group) {
     if (!group) return;
@@ -356,17 +354,14 @@ export function createView(canvas, initialQuality) {
     }
   }
 
-  function draw(r, snow, dt, controls, recorded) {
+  function draw(r, weather, dt, controls, recorded) {
     adapt(dt);
     size(camera);
-    if (!recorded)
-      liveWeather += (Number(snow) - liveWeather) * Math.min(1, dt * 1.65);
-    const weather = recorded ? recorded.weather : liveWeather;
     const cameraControl = recorded ? review : orbit;
     const { x, d, turn, lean, tuck, jump } = r,
       y = surface(x, d, r.park);
     const { sun, ambient } = light;
-    sky.storm.value = weather;
+    sky.update(r.time, weather);
 
     scene.fog.near = 94 - 90 * weather;
     scene.fog.far = T.MathUtils.lerp(quality.reach, 86, weather);

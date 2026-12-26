@@ -8,7 +8,11 @@ A browser game prototype for skiing, snowboarding and wingsuit flying set on a f
 | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
 | **0.9.1** | World-anchored skyline, panoramic clouds, snow and rock materials, cliffs, banks, Crystal Lake and graphics presets                                                   | Ready to play             |
 | **0.9.5** | Character transitions and balance, deeper powder and longer-lasting tracks, caves and natural jumps, equipment switching, cliff launches and manual parachute control | Ready to play             |
-| **0.9.9** | Weather transitions, moving clouds, wind in the trees, wildlife, other riders, sound and performance tuning                                                           | Planned after playtesting |
+| **0.9.9** | Weather transitions, moving clouds, wind in the trees, wildlife, other riders, sound and performance tuning                                                           | In development            |
+
+### Try the v0.9.9 development build
+
+Start a run in **Clear** weather and look above the peaks to watch the clouds drift. In **Pause**, choose **Snowy** and resume. The sky, fog, lighting and snowfall change gradually over about six seconds. Scrub **Instant replay** to see the clouds and weather rewind together. The other v0.9.9 features are still planned.
 
 ### Try v0.9.5
 
@@ -23,11 +27,13 @@ A browser game prototype for skiing, snowboarding and wingsuit flying set on a f
 - Choose **Ski** or **Snowboard** and open **Explore mountain → Crystal Lake**. You start on the approach in boots. Press **1** or tap the equipment button and ride straight ahead. Brake early on the ice. If you stop on the flat section, hold **W** to push or walk to the other bank.
 - Drag across the scene to pan, tilt and orbit. The mountains stay in the world as you turn. Press **C** to reset. Try banking in the wingsuit to see the horizon roll.
 - Use the monitor icon on the main menu or the **Graphics** row in Pause. **Auto** adapts resolution. **Performance** reduces detail, draw distance and shadow resolution. **High** keeps full detail with a pixel ratio cap of 2. Your choice is saved locally.
-- The alpine cliffs frame the outer trails and lie beyond the rideable boundary. The lake reflects the distant mountain panorama. Nearby riders and trees do not appear in the reflection. The clouds are static in this release.
+- The alpine cliffs frame the outer trails and lie beyond the rideable boundary. The lake reflects the distant mountain panorama. Nearby riders and trees do not appear in the reflection.
 
 ## Run locally
 
 Use Node.js 22.12+ or 24, npm and a WebGL 2 browser with hardware acceleration.
+
+On Windows, stop any running JABAL server with **Ctrl+C** in its terminal before running `npm ci`. Vite keeps native files open, which can cause an `EPERM` error during installation.
 
 ```sh
 npm ci

@@ -4,6 +4,8 @@ import { clamp } from "./mountain.js";
 
 export const fps = 90;
 const capacity = 20 * fps + 1;
+// Reach 95% of the selected weather in six seconds, even after a reversal.
+const weatherBlend = 1 - Math.exp(-1 / (2 * fps));
 
 // Store simulation samples rather than pixels so the camera stays free.
 // Each clip keeps its own spring and joint history, independent of display FPS.
@@ -12,12 +14,12 @@ export function recorder() {
   const body = bodyFilter(),
     motion = makeMotion();
   let count = 0,
+    previousWeather,
     weather;
   function record(run, controls, snow) {
     const dt = count ? 1 / fps : 0;
-    weather = count
-      ? weather + (Number(snow) - weather) * dt * 1.65
-      : Number(snow);
+    previousWeather = weather ?? Number(snow);
+    weather = previousWeather + (Number(snow) - previousWeather) * weatherBlend;
     const r = snapshot(run);
     if (r.air) r.air.tricks = r.air.tricks.slice();
     if (r.ride) r.ride = { ...r.ride };
@@ -35,7 +37,11 @@ export function recorder() {
       (_, i) => frames[(start + i) % capacity],
     );
   }
-  return { record, clip };
+  // Use the same two ticks for live rendering and replay interpolation.
+  function liveWeather(t) {
+    return previousWeather + (weather - previousWeather) * t;
+  }
+  return { record, clip, liveWeather };
 }
 
 function mix(a, b, t) {

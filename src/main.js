@@ -424,7 +424,7 @@ async function start(park = false, destination = null, cliff = false) {
   }
   try {
     await view.prepare();
-    view.start(profile.skier, profile.snow, park);
+    view.start(profile.skier, park);
   } catch (error) {
     console.error(error);
     mode = "menu";
@@ -581,7 +581,7 @@ function travelHud() {
 function renderRun(dt) {
   view.draw(
     game.interpolate(previousTick, run, acc * 90),
-    profile.snow,
+    recording.liveWeather(run.done ? 1 : acc * 90),
     dt,
     keys,
   );
@@ -943,7 +943,7 @@ document.addEventListener("click", async (e) => {
         <p><b>Performance</b> shortens the view distance and simplifies snow and rock detail.</p>
         <p><b>Auto</b> adjusts resolution as you ride.</p>
         <p><b>High</b> keeps full detail, sharper shadows and a longer view distance. It works best with a dedicated GPU.</p>
-        <small>JABAL · v0.9.5</small>`,
+        <small>JABAL · v0.9.9-dev.0</small>`,
         "display",
       );
     case "quality":
