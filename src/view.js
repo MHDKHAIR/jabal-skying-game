@@ -9,6 +9,8 @@ import { fps, sample } from "./replay.js";
 export { snapshot, interpolate } from "./suspension.js";
 import { previewPose } from "./motion.js";
 import { landscape } from "./landscape.js";
+import { wildlifeView } from "./wildlifeView.js";
+export { wildlife } from "./wildlife.js";
 import { cable, chalets } from "./resort.js";
 import { orbitCamera } from "./orbit.js";
 import { suspension } from "./suspension.js";
@@ -121,6 +123,7 @@ export function createView(canvas, initialQuality) {
   const loader = new T.TextureLoader();
   let setup,
     terrain,
+    animals,
     sky,
     fx,
     playbackFx,
@@ -277,6 +280,11 @@ export function createView(canvas, initialQuality) {
     if (!courses.has(park)) {
       const group = new T.Group();
       const draw = landscape(group, treeMaps, park, materials, detail);
+      if (!park) {
+        const wildlifeGroup = new T.Group();
+        group.add(wildlifeGroup);
+        animals = wildlifeView(wildlifeGroup, draw.height);
+      }
       scene.add(group);
       courses.set(park, { group, draw });
     }
@@ -399,6 +407,7 @@ export function createView(canvas, initialQuality) {
       cameraControl.active,
     );
     const wing = r.sport === "wing";
+    if (!r.park) animals(r, quality);
     drawRings(r);
     if (wing) {
       sun.position.y += jump;

@@ -47,6 +47,7 @@ const num = (n) => Math.round(n).toLocaleString("en-US");
 const two = (n) => String(n).padStart(2, "0");
 const clock = (t) => two(Math.floor(t / 60)) + ":" + two(Math.floor(t % 60));
 let previousTick,
+  advanceWildlife,
   recording,
   playback,
   view,
@@ -458,6 +459,8 @@ async function start(park = false, destination = null, cliff = false) {
   if (destination !== null) travelTo(run, destination);
   recording = game.recorder();
   updateWeather(run, forecast(profile.weather));
+  advanceWildlife = park ? null : game.wildlife();
+  if (advanceWildlife) run.wildlife = advanceWildlife(run);
   recording.record(run, keys);
   close();
   canvas.hidden = false;
@@ -788,6 +791,7 @@ function frame(t) {
       previousTick = game.snapshot(run);
       updateWeather(run, forecast(profile.weather, run.time), 1 / 90);
       game.step(run, keys, run.snow, 1 / 90);
+      if (advanceWildlife) run.wildlife = advanceWildlife(run);
       recording.record(run, keys);
       keys.jump = false;
       keys.trick = null;

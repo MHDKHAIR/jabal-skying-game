@@ -10,13 +10,24 @@ A browser game prototype for skiing, snowboarding and wingsuit flying set on a f
 | **0.9.5** | Character transitions and balance, deeper powder and longer-lasting tracks, caves and natural jumps, equipment switching, cliff launches and manual parachute control | Ready to play             |
 | **0.9.9** | Weather transitions, moving clouds, wind in the trees, wildlife, other riders, sound and performance tuning                                                           | In development            |
 
+### Try v0.9.9-dev.2
+
+The main mountain has **100 animals** across five species, including 24 red deer, 16 Alpine ibex, 18 red foxes, 36 mountain hares and 6 golden eagles. The freestyle park stays clear of wildlife.
+
+- Choose **Explore mountain → Larch Forest**. Stand still in boots for two seconds to attract the nearest golden eagle. Give it time to fly in. Look downhill or drag the camera upward to watch it circle about 14 m away. Start walking and it returns to its patrol.
+- From the same trailhead, look left for a mountain hare and right for a red fox. Walk diagonally downhill toward either clearing. Follow the prints to a dark entrance under snow-covered rocks. Each fox and hare has its own den. Back away about 25 m and wait for it to come out.
+- Look for deer near the first downhill turn and ibex along the outer slopes. Approaching quickly startles animals from farther away. Snowfall covers their prints faster. Wildlife leaves the player's movement, score, achievements and track limits unchanged.
+- Press **V** to review an encounter or save a photo. Scrubbing the replay rewinds the animals and their tracks. Returning to the run resumes the live encounter.
+
+AI riders, environmental sound and further performance tuning are planned for later builds.
+
 ### Try v0.9.9-dev.1
 
 Choose **Weather** on the main menu or in **Pause**. Pick **Sunny**, **Sunny & Windy**, **Snowy**, or **Snowy & Windy** to hold those conditions. **Auto** starts sunny and cycles through those four settings every 25 seconds of run time. Your choice is saved.
 
 Try **Sunny & Windy** beside the first turn to see gusts lift snow across your path and bend the treetops. Switch to **Snowy & Windy** to add falling flakes, fog and softer lighting. Changes take about six seconds. Scrub **Instant replay** to see the blowing snow, trees and clouds rewind together.
 
-Choose **Explore mountain → Larch Forest** to see winter larches with bare, snow-lined branches. The resort now has 9,735 trees, including broad Swiss stone pines and the original firs. Wind bends the larches more than the firs and pines. Trunks, collision points and baked shadows stay fixed. Wildlife, other riders, sound and performance tuning are still planned.
+Choose **Explore mountain → Larch Forest** to see winter larches with bare, snow-lined branches. The resort now has 9,735 trees, including broad Swiss stone pines and the original firs. Wind bends the larches more than the firs and pines. Trunks, collision points and baked shadows stay fixed.
 
 ### Try v0.9.5
 
@@ -161,7 +172,8 @@ Version 0.9.5 has one bounded alpine resort with about 700 metres of vertical dr
 - A position-based ragdoll uses linked joints, knee limits, snow contact, friction and the original obstacle to model the tumble. Each released ski has separate tip and tail contact points. The solver approximates limbs and obstacles and can show occasional clipping. Recovery automatically resets the skier and equipment. The replay stores the body and skis at each simulation step.
 - The camera and skier share an interpolated position between simulation steps. Each ski follows the snow mesh independently. As the knees flex over uneven ground, damped springs smooth the upper body's motion. Landing impacts briefly deepen the crouch. These changes affect the animation and leave scoring and ski physics unchanged.
 - A circular buffer keeps 1,801 samples at 90 Hz including both endpoints. Replay interpolates recorded motion and suspension, reconstructs joint positions on the snow and cuts across fast travel and recovery. Replaying a jump never calls the scoring logic.
-- The snow shader combines scanned color, normal and roughness maps and a procedural relief texture with curved grooming grooves and a baked shadow mask. Tree crowns use curved, crossed image planes. Branches between the skier and camera fade out. Tracks follow the visible terrain triangles, retaining up to 240 recent paired segments. They are visual and do not permanently deform the surface.
+- Wildlife updates every sixth physics tick (15 Hz). Replay frames share immutable poses and up to 1,024 recent animal track events. Graphics settings limit the number of nearby ground animals and prints drawn. The population is the same on every preset.
+- The snow shader combines scanned color, normal and roughness maps and a procedural relief texture with curved grooming grooves and a baked shadow mask. Tree crowns use curved, crossed image planes. Branches between the skier and camera fade out. Tracks follow the visible terrain triangles, retaining up to 2,048 recent player track segments. They are visual and do not permanently deform the surface.
 - The snow model approximates flotation and resistance using local drift depth, edge load and speed. It is tuned for accessible play. Powder depth is simulated, independent of actual conditions at Zermatt.
 - The menu art, distant alpine panorama and tree cutouts are generated assets. See the [pine and larch texture prompts](docs/tree-textures.md). The panorama is projected on a fixed 6.2 km radius sphere, with a separate cloud layer sampled by world direction. The skier, terrain, markings, particles and wind audio are procedural. Fonts come from Fontsource and icons from Lucide.
 - Run `npm test` for rig, physics and progression checks. Run `npm run tokens -- --files` to reproduce the [phase counts](TOKENS.md).
