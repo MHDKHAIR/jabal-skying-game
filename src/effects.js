@@ -9,13 +9,65 @@ import {
 } from "./mountain.js";
 import { tracks, bootprints } from "./tracks.js";
 
-function particles(scene, n, size) {
+// Repeat a seeded field around the rider. Individual eddies move in world
+// space, so riding through one or rewinding a clip leaves its path intact.
+const wrap = (value, size) => value - size * Math.floor(value / size);
+const seed = random(631);
+const gusts = Array.from({ length: 24 }, (_, i) => ({
+  x: seed() * 40,
+  d: i * 1.5,
+  phase: seed() * Math.PI * 2,
+  grains: Array.from({ length: 40 }, () => [
+    (seed() + seed() - 1) * 5,
+    (seed() + seed() - 1) * 2.4,
+    seed() ** 2,
+  ]),
+}));
+const grainCount = gusts.length * gusts[0].grains.length;
+
+export function writeSpindrift(run, height, grains, mist) {
+  const { x, d, wind, windTravel, park } = run;
+  let count = 0,
+    wisps = 0;
+  for (const gust of gusts) {
+    const cx = x + wrap(gust.x + windTravel - x + 20, 40) - 20;
+    const cd = d + wrap(gust.d + windTravel * 0.16 - d + 9, 36) - 9;
+    const phase = gust.phase + windTravel * 0.42;
+    const lift = wind * (0.96 + 0.68 * Math.sin(phase));
+    for (let i = 0; i < gust.grains.length; i++) {
+      const [dx, dd, rise] = gust.grains[i];
+      const px = cx + dx,
+        pd = cd + dd + 0.35 * Math.sin(phase + dx);
+      if (
+        ice(px, pd, park) ||
+        (!park &&
+          caves.some(
+            (c) =>
+              Math.abs(px - c.x) < caveRadius &&
+              Math.abs(pd - c.d) < caveLength / 2,
+          ))
+      )
+        continue;
+      const py =
+        height(px, pd) + 0.04 + lift * rise * (1 + 0.26 * Math.sin(phase - dx));
+      grains.setXYZ(count, px, py, -pd);
+      if (i % 4 === 0) mist.setXYZ(wisps++, px, py + 0.12, -pd);
+      count++;
+    }
+  }
+  return { count, wisps };
+}
+
+function particles(scene, n, size, aspect = 1) {
   const geometry = new T.BufferGeometry();
   const pos = new T.BufferAttribute(new Float32Array(n * 3).fill(-1000), 3);
   geometry.setAttribute("position", pos);
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 32;
   const ctx = canvas.getContext("2d");
+  ctx.translate(16, 16);
+  ctx.scale(1, aspect);
+  ctx.translate(-16, -16);
   const grad = ctx.createRadialGradient(16, 16, 0, 16, 16, 16);
   grad.addColorStop(0, "white");
   grad.addColorStop(1, "rgba(255,255,255,0)");
@@ -36,6 +88,12 @@ function particles(scene, n, size) {
 export function effects(scene, height, scale) {
   const pattern = random(1978);
   const snow = particles(scene, 2400, 0.081);
+  const grains = particles(scene, grainCount, 0.095, 0.65);
+  const mist = particles(scene, grainCount / 4, 2.3, 0.36);
+  mist.mat.blending = T.NormalBlending;
+  mist.mat.color.set(0xf1f8ff);
+  grains.cloud.name = "Windblown snow";
+  mist.cloud.name = "Powder mist";
   const spray = particles(scene, 480, 0.105);
   const plume = particles(scene, 160, 0.57);
   plume.mat.blending = T.NormalBlending;
@@ -49,12 +107,30 @@ export function effects(scene, height, scale) {
   const trace = tracks(scene, height);
   const prints = bootprints(scene, height);
   let emitted = 0;
-  function update(run, weather, dt, brake, orbit, history = false) {
+  function update(run, dt, brake, orbit, history = false) {
     trace(run, run.travel === "tour" ? 0 : brake, scale);
     prints(run, scale);
-    const { x, d, time, turn, lean } = run;
+    const { x, d, time, turn, lean, snow: weather, wind, windTravel } = run;
     const flying = run.sport === "wing";
     const y = surface(x, d, run.park) + (flying ? run.jump : 0);
+    if (!history) {
+      const visible = wind > 0.015 && !run.ride && run.jump < 18;
+      grains.cloud.visible = mist.cloud.visible = visible;
+      if (visible) {
+        const { count, wisps } = writeSpindrift(
+          run,
+          height,
+          grains.pos,
+          mist.pos,
+        );
+        grains.cloud.geometry.setDrawRange(0, count);
+        mist.cloud.geometry.setDrawRange(0, wisps);
+        grains.pos.needsUpdate = mist.pos.needsUpdate = true;
+        const strength = wind * (1 - T.MathUtils.smoothstep(run.jump, 9, 18));
+        grains.mat.opacity = 0.64 * strength;
+        mist.mat.opacity = 0.34 * strength;
+      }
+    }
     snow.cloud.visible = weather > 0.01;
     snow.mat.opacity = weather * 0.98;
     if (!run.park && !flying)
@@ -71,9 +147,10 @@ export function effects(scene, height, scale) {
       flakes.forEach(([a, b, c], i) =>
         snow.pos.setXYZ(
           i,
-          ((a + time * 2.7) % 40) - 20,
+          wrap(a + time * 0.52 + windTravel - x, 40) - 20,
           12 - ((b + time * 3.1) % 22),
-          ((c + d) % 38) - (orbit || run.travel !== "ski" ? 19 : 32),
+          wrap(c + d - windTravel * 0.16, 38) -
+            (orbit || run.travel !== "ski" ? 19 : 32),
         ),
       );
       snow.pos.needsUpdate = true;

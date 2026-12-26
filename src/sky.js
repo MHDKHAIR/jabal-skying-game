@@ -74,9 +74,9 @@ export function alpineSky(scene, map, clouds) {
   sky.name = "Alpine horizon";
   sky.renderOrder = 100;
   scene.add(sky);
-  function update(time, weather) {
-    // One revolution in 20 minutes. Seeking in replay restores the same sky.
-    drift.value = (time / 1200) % 1;
+  function update(time, weather, windTravel = 0) {
+    // Let gusts speed up the cloud layer without jumping when the wind drops.
+    drift.value = (time / 1200 + windTravel / 12000) % 1;
     storm.value = weather;
   }
   return { sky, storm, update };

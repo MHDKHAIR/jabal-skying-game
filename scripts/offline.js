@@ -13,6 +13,8 @@ function data(name, mime = "image/png") {
 const images = {
   alps: data("alps.png"),
   fir: data("fir.png"),
+  pine: data("pine.png"),
+  larch: data("larch.png"),
   clouds: data("clouds.jpg", "image/jpeg"),
   snowColor: data("snow-color.jpg", "image/jpeg"),
   snowNormal: data("snow-normal.jpg", "image/jpeg"),

@@ -2,13 +2,16 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { PerspectiveCamera, Scene, Texture, Vector3 } from "three";
 import { alpineSky } from "../src/sky.js";
+import { treeGeometry } from "../src/landscape.js";
 import { presets, qualityKey } from "../src/quality.js";
 import {
+  finish,
   height,
   ice,
   lake,
   limit,
   powderDepth,
+  trailOffset,
   trees,
 } from "../src/mountain.js";
 import { ridgePoint } from "../src/ridges.js";
@@ -50,6 +53,8 @@ test("clouds drift independently of the peaks and rewind with the run", () => {
   const anchor = sky.matrix.clone();
   update(12, 0);
   const start = drift.value;
+  update(12, 0, 100);
+  assert.ok(drift.value > start);
   update(32, 1);
   assert.ok(drift.value > start);
   assert.equal(storm.value, 1);
@@ -58,6 +63,46 @@ test("clouds drift independently of the peaks and rewind with the run", () => {
   assert.equal(storm.value, 0.5);
   sky.updateMatrix();
   assert.ok(sky.matrix.equals(anchor));
+});
+for (const kind of ["fir", "pine", "larch"]) {
+  test(
+    kind + " crowns bend progressively while the trunk stays anchored",
+    () => {
+      const { uv, bend } = treeGeometry(kind).attributes;
+      const rows = new Map();
+      for (let i = 0; i < uv.count; i++) {
+        const y = uv.getY(i);
+        if (rows.has(y)) assert.equal(bend.getX(i), rows.get(y));
+        rows.set(y, bend.getX(i));
+      }
+      const weights = [...rows.keys()]
+        .sort((a, b) => a - b)
+        .map((y) => rows.get(y));
+      assert.deepEqual(weights.slice(0, 2), [0, 0]);
+      assert.ok(
+        Math.abs(weights.at(-1) - { fir: 1, pine: 0.72, larch: 1.15 }[kind]) <
+          1e-6,
+      );
+      for (let i = 2; i < weights.length; i++)
+        assert.ok(
+          weights[i] - weights[i - 1] > weights[i - 1] - weights[i - 2],
+        );
+    },
+  );
+}
+test("all three tree models span the mountain, clear of pistes and lift towers", () => {
+  const bands = Array.from({ length: 6 }, () => new Set());
+  let last = -Infinity;
+  for (const { kind, x, d, width } of trees) {
+    assert.ok(d >= last);
+    last = d;
+    assert.ok(width > 0 && Math.abs(trailOffset(x, d, false)) >= 12.5);
+    assert.ok(Math.abs(x - 36) >= 6);
+    if (d >= 0 && d < finish)
+      bands[Math.floor((d / finish) * bands.length)].add(kind);
+  }
+  for (const band of bands)
+    assert.deepEqual(band, new Set(["pine", "fir", "larch"]));
 });
 test("mountain settings preserve saved profiles and fall back to adaptive rendering", () => {
   for (const key of Object.keys(presets)) assert.equal(qualityKey(key), key);

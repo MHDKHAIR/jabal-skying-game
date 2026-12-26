@@ -44,37 +44,66 @@ export function meshHeight({ xs, ds, position }, x, d) {
   );
 }
 
-export function landscape(scene, fir, park, materials, detail) {
-  const town = park ? null : village(scene);
-  const height = (x, d) => surface(x, d, park);
-  const ground = snowSurface(park, fir, materials, detail);
-  const rocks = stone(materials, detail, ground.userData.storm);
-  const landmarks = !park && buildLandmarks(scene, materials);
-  const rider = { value: new T.Vector3() };
-  const pine = new T.MeshBasicMaterial({
-    map: fir,
-    alphaTest: 0.44,
-    side: T.DoubleSide,
-  });
-  // Wrap the crossed boughs around a central stem. Shade the lower canopy
-  // and screen-door fade only the branches that obscure the follow camera.
-  const plane = new T.PlaneGeometry(1, 1, 6, 6);
+// Both crossed planes share a bend profile. Keep the lowest two rows
+// rooted in the snow and let the more flexible crown take most of the wind.
+export function treeGeometry(kind) {
+  const plane = new T.PlaneGeometry(1, 1, 4, 6);
   const pos = plane.attributes.position;
+  const bend = new T.BufferAttribute(new Float32Array(pos.count), 1);
+  const flexibility = { fir: 1, pine: 0.72, larch: 1.15 }[kind];
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i),
       y = pos.getY(i);
-    pos.setZ(i, 0.15 * Math.sin(x * 5.5) * (0.5 - y) * Math.sin(11 * y));
+    // Keep the central stem straight. The pine carries broad tufts high
+    // above its bare trunk, while the finer larch branches sweep upwards.
+    if (kind === "pine") {
+      pos.setZ(
+        i,
+        0.22 * Math.sin(x * 4) * Math.cos(7 * y) * Math.max(0, 1 - 4 * y * y),
+      );
+    } else if (kind === "larch") {
+      pos.setZ(i, 0.12 * Math.sin(x * 5) * Math.sin(13 * y));
+      pos.setY(i, y + 0.14 * x * x * (1 - 4 * y * y));
+    } else {
+      pos.setZ(i, 0.15 * Math.sin(x * 5.5) * (0.5 - y) * Math.sin(11 * y));
+    }
+    const crown = Math.max(0, (y + 0.5) * 1.2 - 0.2);
+    bend.setX(i, flexibility * crown * crown);
   }
-  pine.onBeforeCompile = (shader) => {
+  plane.setAttribute("bend", bend);
+  return plane;
+}
+
+export function landscape(scene, treeMaps, park, materials, detail) {
+  const town = park ? null : village(scene);
+  const height = (x, d) => surface(x, d, park);
+  const ground = snowSurface(park, treeMaps, materials, detail);
+  const rocks = stone(materials, detail, ground.userData.storm);
+  const landmarks = !park && buildLandmarks(scene, materials);
+  const rider = { value: new T.Vector3() };
+  const windTime = { value: 0 };
+  const windStrength = { value: 0 };
+  function treeShader(shader) {
     shader.uniforms.rider = rider;
     shader.uniforms.storm = ground.userData.storm;
+    shader.uniforms.windTime = windTime;
+    shader.uniforms.windStrength = windStrength;
     shader.vertexShader =
-      "varying vec3 canopy;\n" +
+      "varying vec3 canopy; attribute float bend; uniform float windTime, windStrength;\n" +
       shader.vertexShader.replace(
         "#include <project_vertex>",
         `
-      #include <project_vertex>
+      // The two planes have different rotations but share a centre and height.
+      // Bend after instancing so gusts travel across the slope in world space.
+      vec2 centre=instanceMatrix[3].xz;
+      float height=instanceMatrix[1].y;
+      float gust=sin(1.45*windTime-dot(centre,vec2(.17,-.05)));
+      float sway=sin(3.1*windTime+height*.83-dot(centre,vec2(.36,.09)));
+      float flex=bend*height*mix(.009,.064,windStrength);
       canopy=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;
+      canopy.xz+=flex*vec2(.43+.42*gust+.15*sway, -.12-.1*gust+.13*sway);
+      vec4 mvPosition=viewMatrix*vec4(canopy,1.);
+      gl_Position=projectionMatrix*mvPosition;
     `,
       );
     shader.fragmentShader =
@@ -98,7 +127,16 @@ export function landscape(scene, fir, park, materials, detail) {
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.48,.58,.67),.24*storm);
     `,
       );
-  };
+  }
+  const models = Object.entries(treeMaps).map(([kind, map]) => {
+    const material = new T.MeshBasicMaterial({
+      map,
+      alphaTest: kind === "larch" ? 0.32 : 0.44,
+      side: T.DoubleSide,
+    });
+    material.onBeforeCompile = treeShader;
+    return { kind, geometry: treeGeometry(kind), material };
+  });
   const marker = new T.BoxGeometry();
   const ob = new T.Object3D();
   const chunks = [];
@@ -148,23 +186,28 @@ export function landscape(scene, fir, park, materials, detail) {
       (t) =>
         t.d >= start && t.d < start + 128 && (!park || Math.abs(t.x) >= 18),
     );
-    const forest = new T.InstancedMesh(plane, pine, local.length * 2);
-    local.forEach(({ x, d, h }, i) => {
-      ob.position.set(x, height(x, d) + h * 0.46, -d);
-      ob.scale.set((0.39 + 0.073 * Math.cos(d * 7)) * h, h, h * 0.41);
-      for (let a = 0; a < 2; a++) {
-        ob.rotation.y = 0.59 * Math.sin(x * 11) + a * 1.52;
-        ob.updateMatrix();
-        forest.setMatrixAt(i * 2 + a, ob.matrix);
-        forest.setColorAt(
-          i * 2 + a,
-          new T.Color().setScalar(
-            0.85 + 0.17 * Math.sin(x) + 0.08 * Math.sin(5 * d + a),
-          ),
-        );
-      }
-    });
-    chunk.add(forest);
+    for (const { kind, geometry, material } of models) {
+      const group = local.filter((t) => t.kind === kind);
+      if (!group.length) continue;
+      const forest = new T.InstancedMesh(geometry, material, group.length * 2);
+      forest.name = kind;
+      group.forEach(({ x, d, h, width }, i) => {
+        ob.position.set(x, height(x, d) + h * 0.46, -d);
+        ob.scale.set(width * h, h, width * h);
+        for (let a = 0; a < 2; a++) {
+          ob.rotation.y = 0.59 * Math.sin(x * 11) + a * 1.52;
+          ob.updateMatrix();
+          forest.setMatrixAt(i * 2 + a, ob.matrix);
+          forest.setColorAt(
+            i * 2 + a,
+            new T.Color().setScalar(
+              0.85 + 0.17 * Math.sin(x) + 0.08 * Math.sin(5 * d + a),
+            ),
+          );
+        }
+      });
+      chunk.add(forest);
+    }
     const posts = [];
     const post = (x, d, y, w, h, depth, c) =>
       posts.push({ x, d, y: height(x, d) + y, w, h, depth, c });
@@ -222,6 +265,8 @@ export function landscape(scene, fir, park, materials, detail) {
     town?.(r);
     if (landmarks) landmarks(r);
     rider.value.set(x, y + 0.83, -d);
+    windTime.value = r.time;
+    windStrength.value = r.wind;
     ground.userData.storm.value = weather;
     const reach = [280, 370, 430][detail.value];
     for (const { start, chunk, ridge } of chunks) {

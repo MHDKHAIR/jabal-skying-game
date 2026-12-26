@@ -1,4 +1,5 @@
 import { finish } from "./mountain.js";
+import { weatherChoice } from "./weather.js";
 export const goals = [
   ["First tracks", "Ride 100 m in one run", 100, (r) => r.distance >= 100],
   ["Air time", "Land a jump", 100, (r) => r.bestAir > 0],
@@ -90,7 +91,7 @@ export function load() {
     boardBest: 0,
     boardPark: 0,
     flightBest: 0,
-    snow: false,
+    weather: "sunny",
     sound: true,
     earned: [],
     best: 0,
@@ -98,7 +99,9 @@ export function load() {
     parkBest: 0,
   };
   try {
-    return { ...initial, ...JSON.parse(localStorage.getItem("jabal-v1")) };
+    const { snow, weather, ...saved } =
+      JSON.parse(localStorage.getItem("jabal-v1")) ?? {};
+    return { ...initial, ...saved, weather: weatherChoice(weather, snow) };
   } catch {
     return initial;
   }

@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { recorder, fps, jumps, sample } from "../src/replay.js";
 import { step, newRun, recover } from "../src/run.js";
 import { travelTo, board, advanceLift } from "../src/resort.js";
-import { suspension } from "../src/suspension.js";
+import { interpolate, snapshot, suspension } from "../src/suspension.js";
+import { forecasts, updateWeather } from "../src/weather.js";
 import { surface } from "../src/mountain.js";
 import { orbitCamera } from "../src/orbit.js";
 
@@ -24,20 +25,26 @@ test("a long session retains exactly 20 seconds, in order, with both endpoints",
 test("weather fades and reverses at the same pace in live play and replay", () => {
   const tape = recorder();
   const r = newRun();
-  tape.record(r, {}, false);
-  assert.equal(tape.liveWeather(0), 0);
-  for (let i = 0; i < 6 * fps; i++) tape.record(r, {}, true);
-  const peak = tape.liveWeather(1);
-  assert.ok(peak > 0.95 && peak < 0.96);
-  tape.record(r, {}, false);
-  assert.equal(tape.liveWeather(0), peak);
-  assert.ok(tape.liveWeather(1) < peak);
+  tape.record(r, {});
+  assert.equal(r.snow, 0);
+  for (let i = 0; i < 6 * fps; i++) {
+    updateWeather(r, forecasts.snowyWind, 1 / fps);
+    tape.record(r, {});
+  }
+  const peak = snapshot(r);
+  assert.ok(peak.snow > 0.95 && peak.snow < 0.96);
+  assert.equal(peak.wind, peak.snow);
+  updateWeather(r, forecasts.sunny, 1 / fps);
+  tape.record(r, {});
+  assert.ok(r.snow < peak.snow && r.wind < peak.wind);
+  assert.ok(r.windTravel > peak.windTravel);
   const frames = tape.clip();
-  for (const t of [0, 0.25, 0.5, 1])
-    assert.equal(
-      tape.liveWeather(t),
-      sample(frames, frames.length - 2 + t).weather,
-    );
+  for (const t of [0, 0.25, 0.5, 1]) {
+    const live = interpolate(peak, r, t);
+    const replay = sample(frames, frames.length - 2 + t).r;
+    for (const key of ["snow", "wind", "windTravel"])
+      assert.equal(live[key], replay[key]);
+  }
 });
 
 test("backflip replay keeps trick history, peak, score and impact without modifying live play", () => {
@@ -118,11 +125,14 @@ test("scrubbing stored poses never advances the live suspension filters", () => 
 test("weather, leg motion and pole stroke are preserved between ticks", () => {
   const tape = recorder(),
     r = newRun();
-  for (let i = 0; i < fps * 2; i++) tape.record(r, { brake: i > 0 }, i > 0);
+  for (let i = 0; i < fps * 2; i++) {
+    if (i) updateWeather(r, forecasts.snowy, 1 / fps);
+    tape.record(r, { brake: i > 0 });
+  }
   const frames = tape.clip();
-  assert.equal(frames[0].weather, 0);
+  assert.equal(frames[0].r.snow, 0);
   const half = sample(frames, 0.5);
-  assert.ok(half.weather > 0 && half.weather < frames[1].weather);
+  assert.ok(half.r.snow > 0 && half.r.snow < frames[1].r.snow);
   assert.ok(
     half.motion.brake > 0 && half.motion.brake < frames[1].motion.brake,
   );

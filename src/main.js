@@ -1,4 +1,11 @@
 import { presets, qualityKey } from "./quality.js";
+import {
+  forecast,
+  forecasts,
+  stageSeconds,
+  updateWeather,
+  weatherChoice,
+} from "./weather.js";
 import { rings } from "./flight.js";
 import "@fontsource/barlow-condensed/latin-900-italic.css";
 import "./style.css";
@@ -82,10 +89,19 @@ function qualityOptions() {
     .join("")}</div>`;
 }
 function weather() {
-  return `<div class="weather" role="group" aria-label="Weather">
-    <button data-action="clear" aria-pressed="${!profile.snow}">${icon("Sun")}Clear</button>
-    <button data-action="snow" aria-pressed="${profile.snow}">${icon("Snowflake")}Snowy</button>
-  </div>`;
+  const current = forecast(profile.weather, mode === "pause" ? run.time : 0);
+  const choices = { auto: { label: "Auto" }, ...forecasts };
+  return `<label class="weather forecast">
+    ${icon(current.wind ? "Wind" : current.snow ? "Snowflake" : "Sun")}Weather
+    <select aria-label="Weather" name="weather">
+    ${Object.entries(choices)
+      .map(
+        ([key, { label }]) =>
+          `<option value="${key}" ${key === profile.weather ? "selected" : ""}>${label}</option>`,
+      )
+      .join("")}
+    </select></label>
+    ${mode === "pause" && profile.weather === "auto" ? `<small>Auto · ${current.label} · Changes every ${stageSeconds}s</small>` : ""}`;
 }
 function menu() {
   if (mode !== "menu") wind(false);
@@ -94,7 +110,8 @@ function menu() {
   mode = "menu";
   canvas.hidden = true;
   $("#cover").hidden = false;
-  $("#cover").classList.toggle("storm", profile.snow);
+  const conditions = forecast(profile.weather);
+  $("#cover").classList.toggle("storm", !!conditions.snow);
   const score = xp(profile);
   screen.innerHTML = `
     <header>
@@ -124,7 +141,7 @@ function menu() {
     </main>
     <footer>
       <div class="location"><span class="flag"></span><div><strong>Zermatt, Switzerland</strong>
-        <small>${num(altitude)} m <span>•</span> ${profile.snow ? "−8" : "−3"}°C</small></div>
+        <small>${num(altitude)} m <span>•</span> ${conditions.snow ? "−8" : "−3"}°C</small></div>
       </div>
       ${weather()}
     </footer>`;
@@ -440,7 +457,8 @@ async function start(park = false, destination = null, cliff = false) {
   previousTick = null;
   if (destination !== null) travelTo(run, destination);
   recording = game.recorder();
-  recording.record(run, keys, profile.snow);
+  updateWeather(run, forecast(profile.weather));
+  recording.record(run, keys);
   close();
   canvas.hidden = false;
   $("#cover").hidden = true;
@@ -579,15 +597,10 @@ function travelHud() {
           .join("");
 }
 function renderRun(dt) {
-  view.draw(
-    game.interpolate(previousTick, run, acc * 90),
-    recording.liveWeather(run.done ? 1 : acc * 90),
-    dt,
-    keys,
-  );
+  view.draw(game.interpolate(previousTick, run, acc * 90), dt, keys);
   wind(
     profile.sound,
-    run.speed,
+    run.speed + run.wind * (7 + 2 * Math.sin(run.time * 1.45)),
     run.sport === "wing" || run.jump || run.travel !== "ski"
       ? 0
       : (Math.abs(run.lean) + Number(!!keys.brake)) * (1 - run.depth) +
@@ -769,11 +782,13 @@ function frame(t) {
     const beat = Math.floor(run.stride / Math.PI + 0.5);
     acc += dt;
     const passed = run.passed,
-      previousLanding = run.landing;
+      previousLanding = run.landing,
+      before = forecast(profile.weather, run.time);
     while (!run.done && acc >= 1 / 90) {
       previousTick = game.snapshot(run);
-      game.step(run, keys, Number(profile.snow), 1 / 90);
-      recording.record(run, keys, profile.snow);
+      updateWeather(run, forecast(profile.weather, run.time), 1 / 90);
+      game.step(run, keys, run.snow, 1 / 90);
+      recording.record(run, keys);
       keys.jump = false;
       keys.trick = null;
       acc -= 1 / 90;
@@ -792,7 +807,9 @@ function frame(t) {
       save(profile);
     }
     const rewards = check(run, profile);
+    const now = forecast(profile.weather, run.time);
     if (rewards.length) notify(rewards.join("  /  "));
+    else if (now !== before) notify("Weather · " + now.label);
     else if (passed < run.passed && !$("#toast").textContent)
       notify("Gate " + run.passed + "  /  24");
     renderRun(dt);
@@ -811,6 +828,17 @@ function dismiss() {
 modal.addEventListener("cancel", (e) => {
   e.preventDefault();
   dismiss();
+});
+document.addEventListener("change", (e) => {
+  if (!e.target.matches('select[name="weather"]')) return;
+  profile.weather = weatherChoice(e.target.value);
+  save(profile);
+  if (mode === "menu") menu();
+  else if (mode === "pause") {
+    mode = "run";
+    pause();
+  }
+  $('select[name="weather"]')?.focus({ preventScroll: true });
 });
 document.addEventListener("click", async (e) => {
   const action = e.target.closest("button")?.dataset.action;
@@ -943,17 +971,13 @@ document.addEventListener("click", async (e) => {
         <p><b>Performance</b> shortens the view distance and simplifies snow and rock detail.</p>
         <p><b>Auto</b> adjusts resolution as you ride.</p>
         <p><b>High</b> keeps full detail, sharper shadows and a longer view distance. It works best with a dedicated GPU.</p>
-        <small>JABAL · v0.9.9-dev.0</small>`,
+        <small>JABAL · v0.9.9-dev.1</small>`,
         "display",
       );
     case "quality":
       profile.quality = qualityKey(e.target.closest("button").dataset.quality);
       view?.setQuality(profile.quality);
       if (mode === "menu") close();
-      break;
-    case "clear":
-    case "snow":
-      profile.snow = action === "snow";
       break;
   }
   save(profile);
@@ -993,6 +1017,7 @@ const bindings = {
   Space: "jump",
 };
 window.addEventListener("keydown", (e) => {
+  if (e.target instanceof HTMLSelectElement) return;
   if (e.ctrlKey || e.altKey || e.metaKey) return;
   if (mode === "replay") return playback.key(e);
   if (e.repeat) return;

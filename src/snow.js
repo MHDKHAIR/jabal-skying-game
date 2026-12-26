@@ -54,9 +54,9 @@ export function snowTile(size = 256) {
   return bytes;
 }
 
-// Project the fir silhouette along the sunlight vector. This mask is static,
+// Project each species' silhouette along the sunlight vector. This mask is static,
 // but the shader varies the amount of direct light blocked as clouds roll in.
-function shadeMap(park, fir) {
+function shadeMap(park, treeMaps) {
   const canvas = document.createElement("canvas");
   canvas.width = 1024;
   canvas.height = 4096;
@@ -65,18 +65,22 @@ function shadeMap(park, fir) {
   c.fillRect(0, 0, canvas.width, canvas.height);
   c.scale(2, 1.6);
   c.translate(256, 64);
-  const stamp = document.createElement("canvas");
-  stamp.width = 64;
-  stamp.height = 160;
-  const ink = stamp.getContext("2d");
-  ink.drawImage(fir.image, 0, 0, 64, 160);
-  ink.globalCompositeOperation = "source-in";
-  ink.fillStyle = "#111111";
-  ink.fillRect(0, 0, 64, 160);
+  const stamps = {};
+  for (const [kind, texture] of Object.entries(treeMaps)) {
+    const stamp = document.createElement("canvas");
+    stamp.width = 96;
+    stamp.height = 160;
+    const ink = stamp.getContext("2d");
+    ink.drawImage(texture.image, 0, 0, stamp.width, stamp.height);
+    ink.globalCompositeOperation = "source-in";
+    ink.fillStyle = "#111111";
+    ink.fillRect(0, 0, stamp.width, stamp.height);
+    stamps[kind] = stamp;
+  }
   const base = c.createRadialGradient(0, 0, 0, 0, 0, 1);
   base.addColorStop(0, "rgba(0,0,0,.8)");
   base.addColorStop(1, "rgba(0,0,0,0)");
-  for (const { x, d, h } of trees) {
+  for (const { x, d, h, kind, width } of trees) {
     if (park && Math.abs(x) < 18) continue;
     c.save();
     c.translate(x, d);
@@ -88,7 +92,7 @@ function shadeMap(park, fir) {
     c.fillRect(-1, -1, 2, 2);
     c.restore();
     c.globalAlpha = 0.78;
-    c.drawImage(stamp, -0.22, -1.46, 0.44, 1.54);
+    c.drawImage(stamps[kind], -width / 2, -1.46, width, 1.54);
     c.restore();
   }
   // Static cast shadows and contact darkening around the resort.
@@ -167,7 +171,7 @@ function shadeMap(park, fir) {
 
 export function snowSurface(
   park,
-  fir,
+  treeMaps,
   { snowColor, snowNormal, snowArm, photo },
   detailLevel,
 ) {
@@ -179,7 +183,7 @@ export function snowSurface(
   tile.anisotropy = 4;
   tile.needsUpdate = true;
   const mat = new T.MeshStandardMaterial({
-    map: shadeMap(park, fir),
+    map: shadeMap(park, treeMaps),
     roughness: 0.83,
   });
   const basin = new T.Vector4(lake.x, lake.d, lake.rx, lake.rd);

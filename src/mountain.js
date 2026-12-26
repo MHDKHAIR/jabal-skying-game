@@ -167,12 +167,8 @@ for (const [x, d, h] of [
   trees.push({ x, d, h });
 }
 
-// Jitter within each row changes the order. The collision loop stops at the
-// first tree beyond the skier, so the complete list must be sorted.
-// Keep new pistes and village squares clear of obstacles.
-for (let i = trees.length - 1; i >= 0; i--) {
-  const { x, d } = trees[i];
-  if (
+function clearing(x, d) {
+  return (
     shore(x, d) < 1.21 ||
     caves.some((c) => Math.abs(x - c.x) < 17 && Math.abs(d - c.d) < 28) ||
     Math.abs(trailOffset(x, d, false)) < 12.5 ||
@@ -180,10 +176,62 @@ for (let i = trees.length - 1; i >= 0; i--) {
       x < 69 &&
       Math.abs(d - 18 - 1176 * Math.round((d - 18) / 1176)) < 33) ||
     Math.abs(x - 36) < 6
-  )
-    trees.splice(i, 1);
+  );
 }
+for (let i = trees.length - 1; i >= 0; i--)
+  if (clearing(trees[i].x, trees[i].d)) trees.splice(i, 1);
+
+// Fill gaps between existing stands without moving the original trunks.
+// Each jittered row stays at least four metres from the next new row.
+function fillForest() {
+  const scatter = random(913);
+  const approaches = [...caves, ...cornices, lake];
+  const existing = trees.slice().sort((a, b) => a.d - b.d);
+  let first = 0;
+  for (let row = 2; row < finish; row += 7) {
+    while (existing[first]?.d < row - 4) first++;
+    for (let col = -230; col < 230; col += 7) {
+      const x = col + 3 * scatter(),
+        d = row + 3 * scatter();
+      const density = 0.36 + 0.17 * Math.cos(x / 23 - d / 31);
+      if (scatter() > density || clearing(x, d)) continue;
+      if (
+        approaches.some(
+          (p) => Math.abs(x - p.x) < 10 && d > p.d - 65 && d < p.d + 55,
+        )
+      )
+        continue;
+      let crowded = false;
+      for (let i = first; existing[i]?.d < d + 4; i++) {
+        const t = existing[i];
+        if ((t.x - x) ** 2 + (t.d - d) ** 2 < 16) {
+          crowded = true;
+          break;
+        }
+      }
+      if (!crowded) trees.push({ x, d, h: 4 + 8 * scatter() });
+    }
+  }
+}
+fillForest();
+
+// The collision loop stops at the first trunk beyond the skier.
 trees.sort((a, b) => a.d - b.d);
+const species = random(255);
+const crownWidth = { fir: 0.39, pine: 0.66, larch: 0.45 };
+for (const tree of trees) {
+  const { x, d } = tree;
+  const grove = Math.sin(x / 30 + d / 45);
+  const larch = Math.abs(x - line(d, -1)) < 36 ? 0.53 : 0.22;
+  const roll = species();
+  tree.kind =
+    roll < larch + 0.1 * grove
+      ? "larch"
+      : roll > 0.69 + 0.1 * grove
+        ? "pine"
+        : "fir";
+  tree.width = crownWidth[tree.kind] + 0.065 * Math.cos(d * 7);
+}
 
 // A straight park line with space on either side to bypass the jumps.
 // The same surface is sampled by the ski contacts and the visible snow mesh.

@@ -1,0 +1,29 @@
+// Adjacent stages change one condition at a time, including the wrap to sun.
+export const forecasts = {
+  sunny: { label: "Sunny", snow: 0, wind: 0 },
+  sunnyWind: { label: "Sunny & Windy", snow: 0, wind: 1 },
+  snowyWind: { label: "Snowy & Windy", snow: 1, wind: 1 },
+  snowy: { label: "Snowy", snow: 1, wind: 0 },
+};
+const stages = Object.values(forecasts);
+export const stageSeconds = 25;
+
+export function weatherChoice(value, legacySnow = false) {
+  if (value === "auto" || Object.hasOwn(forecasts, value)) return value;
+  return legacySnow ? "snowy" : "sunny";
+}
+
+export function forecast(choice, time = 0) {
+  return choice === "auto"
+    ? stages[Math.floor(time / stageSeconds) % stages.length]
+    : forecasts[choice];
+}
+
+// Set the initial conditions immediately. Subsequent changes reach 95% in
+// six seconds. Integrate wind travel so switching modes never teleports flakes.
+export function updateWeather(run, target, dt = 0) {
+  const blend = dt ? 1 - Math.exp(-dt / 2) : 1;
+  run.snow += (target.snow - run.snow) * blend;
+  run.wind += (target.wind - run.wind) * blend;
+  run.windTravel += run.wind * dt * (9 + 2 * Math.sin(run.time * 1.45));
+}

@@ -109,6 +109,8 @@ export function createView(canvas, initialQuality) {
   const textures = import.meta.env.JABAL_TEXTURES ?? {
     alps: "/alps.png",
     fir: "/fir.png",
+    pine: "/pine.png",
+    larch: "/larch.png",
     clouds: "/clouds.jpg",
     snowColor: "/snow-color.jpg",
     snowNormal: "/snow-normal.jpg",
@@ -124,7 +126,7 @@ export function createView(canvas, initialQuality) {
     playbackFx,
     light,
     player,
-    pine,
+    treeMaps,
     materials,
     support;
   const courses = new Map();
@@ -136,6 +138,8 @@ export function createView(canvas, initialQuality) {
       [
         "alps",
         "fir",
+        "pine",
+        "larch",
         "snowColor",
         "snowNormal",
         "snowArm",
@@ -148,6 +152,8 @@ export function createView(canvas, initialQuality) {
         ([
           map,
           fir,
+          pine,
+          larch,
           snowColor,
           snowNormal,
           snowArm,
@@ -164,12 +170,14 @@ export function createView(canvas, initialQuality) {
             );
           }
           snowColor.colorSpace = rockColor.colorSpace = T.SRGBColorSpace;
-          map.colorSpace = fir.colorSpace = T.SRGBColorSpace;
+          map.colorSpace = T.SRGBColorSpace;
+          treeMaps = { fir, pine, larch };
+          for (const texture of Object.values(treeMaps))
+            texture.colorSpace = T.SRGBColorSpace;
           clouds.colorSpace = T.SRGBColorSpace;
           clouds.wrapS = T.RepeatWrapping;
           sky = alpineSky(scene, map, clouds);
           materials.photo = map;
-          pine = fir;
           light = lights(scene);
           const sun = light.sun;
           sun.castShadow = true;
@@ -268,7 +276,7 @@ export function createView(canvas, initialQuality) {
     orbit.reset();
     if (!courses.has(park)) {
       const group = new T.Group();
-      const draw = landscape(group, pine, park, materials, detail);
+      const draw = landscape(group, treeMaps, park, materials, detail);
       scene.add(group);
       courses.set(park, { group, draw });
     }
@@ -321,18 +329,11 @@ export function createView(canvas, initialQuality) {
       cursor = Math.max(0, tick - 3 * fps) - 1;
     }
     while (cursor < tick) {
-      const { r, weather, motion } = frames[++cursor];
+      const { r, motion } = frames[++cursor];
       if (cursor % 3 === 0)
-        playbackFx.update(
-          r,
-          weather,
-          3 / fps,
-          motion.brake,
-          review.active,
-          true,
-        );
+        playbackFx.update(r, 3 / fps, motion.brake, review.active, true);
     }
-    draw(current.r, current.weather, dt, {}, current);
+    draw(current.r, dt, {}, current);
     return current.r;
   }
 
@@ -354,14 +355,15 @@ export function createView(canvas, initialQuality) {
     }
   }
 
-  function draw(r, weather, dt, controls, recorded) {
+  function draw(r, dt, controls, recorded) {
+    const weather = r.snow;
     adapt(dt);
     size(camera);
     const cameraControl = recorded ? review : orbit;
     const { x, d, turn, lean, tuck, jump } = r,
       y = surface(x, d, r.park);
     const { sun, ambient } = light;
-    sky.update(r.time, weather);
+    sky.update(r.time, weather, r.windTravel);
 
     scene.fog.near = 94 - 90 * weather;
     scene.fog.far = T.MathUtils.lerp(quality.reach, 86, weather);
@@ -432,9 +434,8 @@ export function createView(canvas, initialQuality) {
       root.quaternion.identity();
       root.position.copy(r.fall.points.hips);
     }
-    if (recorded)
-      playbackFx.update(r, weather, 0, motion.brake, cameraControl.active);
-    else fx.update(r, weather, dt, motion.brake, cameraControl.active);
+    if (recorded) playbackFx.update(r, 0, motion.brake, cameraControl.active);
+    else fx.update(r, dt, motion.brake, cameraControl.active);
     const { back, cameraY } = body;
     camera.position.set(
       x - back * Math.sin(turn * 0.49),
