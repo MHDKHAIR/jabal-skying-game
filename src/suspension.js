@@ -41,7 +41,8 @@ export function interpolate(previous, r, t) {
     previous.resets !== r.resets ||
     previous.travel !== r.travel ||
     previous.ride !== r.ride ||
-    r.done
+    previous.sport !== r.sport ||
+    !!previous.canopy !== !!r.canopy
   )
     return r;
   const frame = { ...r };
@@ -87,14 +88,14 @@ export function bodyFilter() {
   return (r, dt) => {
     const reset = resets !== r.resets || dt === 0 || r.travel !== "ski";
     resets = r.resets;
-    const ground = surface(r.x, r.d, r.park);
+    const ground = surface(r.x, r.d);
     const dx = Math.sin(r.turn),
       dd = Math.cos(r.turn);
     // Look both ways along the skis to isolate short bumps from a
     // sustained gradient. The legs absorb a crest and extend into a dip.
     const span = clamp(r.speed * 0.12, 0.85, 3.5);
-    const ahead = surface(r.x + dx * span, r.d + dd * span, r.park);
-    const behind = surface(r.x - dx * span, r.d - dd * span, r.park);
+    const ahead = surface(r.x + dx * span, r.d + dd * span);
+    const behind = surface(r.x - dx * span, r.d - dd * span);
     const planted =
       r.sport !== "wing" && !r.air && !r.stun && r.travel === "ski";
     const bend = planted

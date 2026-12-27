@@ -44,52 +44,49 @@ function fresh(r, x, d) {
 }
 
 export function obstacle(r, oldX, oldD) {
-  if (!r.park) {
-    const cave = caveWall(r.x, r.d, 0.54);
-    if (cave && fresh(r, cave.x, cave.d)) {
-      const side = Math.sign(r.x - cave.x);
-      const mid = cave.x + side * (caveRadius + wallWidth / 2);
-      const end = Math.abs(oldD - cave.d) >= caveLength / 2 + 0.54;
-      return {
-        name: "Cave wall",
-        centre: cave,
-        nx: end ? 0 : Math.sign(r.x - mid) || -side,
-        nd: end ? -1 : 0,
-        x: r.x,
-        d: r.d,
-      };
-    }
-    if (r.jump < 7)
-      for (const h of chalets) {
-        const dx = r.x - h.x,
-          dd = r.d - h.d;
-        const xGap = 4.4 - Math.abs(dx),
-          dGap = 4.1 - Math.abs(dd);
-        if (xGap > 0 && dGap > 0 && fresh(r, h.x, h.d)) {
-          const nx = xGap < dGap ? Math.sign(dx) || 1 : 0,
-            nd = nx ? 0 : Math.sign(dd) || 1;
-          return {
-            name: "Chalet",
-            centre: h,
-            nx,
-            nd,
-            x: h.x + nx * 4,
-            d: h.d + nd * 3.5,
-          };
-        }
-      }
-    if (Math.abs(r.x - 36) < 1.6)
-      for (const d of towers) {
-        if (Math.abs(r.d - d) > 1.6 || !fresh(r, 36, d)) continue;
-        const hit = roundHit(r, 36, d, 0.46, "Lift tower", oldX, oldD);
-        if (hit) return hit;
-      }
+  const cave = caveWall(r.x, r.d, 0.54);
+  if (cave && fresh(r, cave.x, cave.d)) {
+    const side = Math.sign(r.x - cave.x);
+    const mid = cave.x + side * (caveRadius + wallWidth / 2);
+    const end = Math.abs(oldD - cave.d) >= caveLength / 2 + 0.54;
+    return {
+      name: "Cave wall",
+      centre: cave,
+      nx: end ? 0 : Math.sign(r.x - mid) || -side,
+      nd: end ? -1 : 0,
+      x: r.x,
+      d: r.d,
+    };
   }
+  if (r.jump < 7)
+    for (const h of chalets) {
+      const dx = r.x - h.x,
+        dd = r.d - h.d;
+      const xGap = 4.4 - Math.abs(dx),
+        dGap = 4.1 - Math.abs(dd);
+      if (xGap > 0 && dGap > 0 && fresh(r, h.x, h.d)) {
+        const nx = xGap < dGap ? Math.sign(dx) || 1 : 0,
+          nd = nx ? 0 : Math.sign(dd) || 1;
+        return {
+          name: "Chalet",
+          centre: h,
+          nx,
+          nd,
+          x: h.x + nx * 4,
+          d: h.d + nd * 3.5,
+        };
+      }
+    }
+  if (Math.abs(r.x - 36) < 1.6)
+    for (const d of towers) {
+      if (Math.abs(r.d - d) > 1.6 || !fresh(r, 36, d)) continue;
+      const hit = roundHit(r, 36, d, 0.46, "Lift tower", oldX, oldD);
+      if (hit) return hit;
+    }
   while (trees[r.treeIndex]?.d < oldD - 1) r.treeIndex++;
   for (let i = r.treeIndex; i < trees.length && trees[i].d <= r.d + 1; i++) {
     const t = trees[i];
-    if ((r.park && Math.abs(t.x) < 18) || r.jump >= t.h || !fresh(r, t.x, t.d))
-      continue;
+    if (r.jump >= t.h || !fresh(r, t.x, t.d)) continue;
     const hit = roundHit(r, t.x, t.d, 0.42, "Tree", oldX, oldD);
     if (hit) return hit;
   }

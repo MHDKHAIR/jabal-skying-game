@@ -1,4 +1,3 @@
-import { finish } from "./mountain.js";
 import { weatherChoice } from "./weather.js";
 export const goals = [
   ["First tracks", "Ride 100 m in one run", 100, (r) => r.distance >= 100],
@@ -17,12 +16,12 @@ export const goals = [
   ],
   ["Full throttle", "Reach 90 km/h", 200, (r) => r.top >= 90],
   ["Powder day", "Ride 500 m in snowy weather", 200, (r) => r.powder >= 500],
-  ["Valley bound", "Finish a descent", 250, (r) => r.done],
+  ["Valley bound", "Finish a descent", 250, (r) => !!r.downhillResult],
   [
     "Clean line",
     "Finish with no crashes or resets",
     350,
-    (r) => r.done && !r.hits,
+    (r) => r.downhillResult?.clean,
   ],
   [
     "Slalom ace",
@@ -37,7 +36,7 @@ export const goals = [
     "Park regular",
     "Land five scoring jumps in one park run",
     400,
-    (r) => r.park && r.landed >= 5,
+    (r) => r.parkLandings >= 5,
   ],
   [
     "Fresh lines",
@@ -64,7 +63,7 @@ export const goals = [
     "Safe descent",
     "Complete the wingsuit course",
     350,
-    (r) => r.sport === "wing" && r.done && r.d >= finish && !r.rescued,
+    (r) => r.flightResult?.complete,
   ],
   [
     "Pinpoint",
@@ -86,10 +85,10 @@ export function save(profile) {
 export function load() {
   const initial = {
     skier: 0,
-    sport: "ski",
     quality: "auto",
     activity: "normal",
-    boardBest: 0,
+    boardTime4800: 0,
+    skiTime4800: 0,
     boardPark: 0,
     flightBest: 0,
     weather: "sunny",
@@ -97,7 +96,6 @@ export function load() {
     ambience: 85,
     effects: 90,
     earned: [],
-    best: 0,
     record: 0,
     parkBest: 0,
   };
@@ -124,4 +122,59 @@ export function check(r, p) {
   });
   if (unlocked.length) save(p);
   return unlocked;
+}
+
+function countLabel(n, noun) {
+  return n + " " + noun + (n === 1 ? "" : "s");
+}
+
+// Results are immutable events. Consume each once in live play, even when
+// several simulation ticks run in the same display frame.
+export function recordResults(profile, before, r) {
+  const messages = [];
+  const downhill = r.downhillResult,
+    park = r.parkResult,
+    flight = r.flightResult;
+  if (downhill && downhill !== before.downhillResult) {
+    const key = downhill.sport === "board" ? "boardTime4800" : "skiTime4800";
+    const best = !profile[key] || downhill.elapsed < profile[key];
+    if (best) profile[key] = downhill.elapsed;
+    messages.push(
+      "Downhill · " +
+        downhill.elapsed.toFixed(1) +
+        " s · " +
+        countLabel(downhill.passed, "gate") +
+        (best ? " · Best time" : ""),
+    );
+  }
+  if (r.gateResult && r.gateResult !== before.gateResult)
+    messages.push(
+      "Valley · " + countLabel(r.gateResult.passed, "gate") + " · Untimed",
+    );
+  if (park && park !== before.parkResult) {
+    const key = park.sport === "board" ? "boardPark" : "parkBest";
+    if (park.sport !== "mixed")
+      profile[key] = Math.max(profile[key], park.score);
+    messages.push(
+      "Park · " +
+        countLabel(park.jumps, "jump") +
+        " · " +
+        park.score +
+        " pts" +
+        (park.sport === "mixed" ? " · Mixed gear" : ""),
+    );
+  }
+  if (flight && flight !== before.flightResult) {
+    if (flight.complete)
+      profile.flightBest = Math.max(profile.flightBest, flight.score);
+    messages.push(
+      "Flight · " +
+        countLabel(flight.rings, "ring") +
+        " · " +
+        flight.score +
+        " pts",
+    );
+  }
+  if (messages.length) save(profile);
+  return messages;
 }

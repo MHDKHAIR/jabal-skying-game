@@ -100,7 +100,7 @@ test("the moving limbs stay linked, knees bend forward and detached skis clear t
         const forward = new Vector3(0, 0, -1).applyQuaternion(pose.spine);
         for (const { key, radius } of nodes) {
           const p = points[key];
-          assert.ok(p.y >= surface(p.x, -p.z, false) + radius - 1e-6, key);
+          assert.ok(p.y >= surface(p.x, -p.z) + radius - 1e-6, key);
         }
         if (frame < 9) continue;
         for (const { a, b, length, minimum } of links) {

@@ -153,22 +153,22 @@ test("all map destinations are accessible and the cabin clears the terrain", () 
   for (const [i, p] of destinations.entries()) {
     const r = newRun();
     assert.ok(travelTo(r, i));
-    assert.ok(!blocked(p.x, p.d, false));
+    assert.ok(!blocked(p.x, p.d));
     assert.ok(!trees.some((t) => Math.hypot(t.x - p.x, t.d - p.d) < 1));
     assert.equal(r.travel, "boots");
-    assert.equal(r.explore, true);
+    assert.equal(r.downhillStart, null);
   }
-  for (let d = stations[0].d; d <= stations[2].d; d++)
+  for (let d = stations[0].d; d <= stations.at(-1).d; d++)
     for (const x of [34, 38]) assert.ok(cable(d) - height(x, d) > 4);
-  assert.equal(travelTo(newRun(true), 2), false);
+  assert.ok(travelTo(newRun(true), 2));
 });
 for (const [i, route] of routes.entries())
   test(route.name + " is skiable to the valley in both weathers", () => {
     for (const snow of [0, 1]) {
       const r = newRun();
-      travelTo(r, i + 3);
+      travelTo(r, i + stations.length);
       setTravel(r, "ski");
-      for (let j = 0; j < 90 * 190 && r.travel === "ski"; j++) {
+      for (let j = 0; j < 90 * 260 && r.travel === "ski"; j++) {
         const offset =
           line(r.d + r.speed * 0.38, route.lane) -
           r.x -
@@ -183,6 +183,6 @@ for (const [i, route] of routes.entries())
       assert.equal(r.hits, 0);
       assert.equal(r.d, finish);
       assert.equal(r.travel, "boots");
-      assert.equal(r.done, false);
+      assert.ok(r.downhillResult);
     }
   });

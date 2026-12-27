@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { lake, surface } from "../src/mountain.js";
+import { park, lake, surface } from "../src/mountain.js";
 import { load } from "../src/progress.js";
 import { newRun } from "../src/run.js";
 import { stations, towers } from "../src/resort.js";
@@ -40,7 +40,7 @@ test("wind in the forest, snowfall and canopy follow live conditions", () => {
   assert.equal(flight.trees[0], 0);
   assert.ok(flight.fabric[0] > 0);
   assert.ok(mix(stations[0]).motor[0] > 0);
-  assert.equal(mix({ ...stations[0], park: true }).motor[0], 0);
+  assert.equal(mix(park).motor[0], 0);
 });
 
 test("passing riders fade with distance and change sides as the camera turns", () => {
@@ -106,7 +106,7 @@ test("only nearby, active wildlife makes a sound, with a cooldown", () => {
     kind: "eagle",
     x: -14,
     d: 0,
-    y: surface(0, 0, false) + 8,
+    y: surface(0, 0) + 8,
     state: "visit",
   };
   const r = { ...newRun(), wildlife: { current: [fox, bird] } };

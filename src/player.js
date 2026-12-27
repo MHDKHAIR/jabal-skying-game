@@ -117,20 +117,28 @@ export function replayPlayer(screen, view, frames, exit, notify, back) {
     time.textContent = label(position) + " / " + label(end);
     slider.setAttribute("aria-valuetext", label(position));
     const landing = r.landing;
-    const text = r.air
-      ? (displayTrick(r.air) || "Jump") + "  ·  " + r.jump.toFixed(1) + " m"
-      : r.fall
-        ? landing.reason +
-          (r.sport === "board" ? " · Board attached" : " · Skis released")
-        : landing && r.time - landing.time < 1.6
-          ? [
-              landing.name,
-              landing.reason || landing.grade,
-              landing.score ? "+" + landing.score + " pts" : "",
-            ]
-              .filter(Boolean)
-              .join("  ·  ")
-          : "";
+    const text =
+      r.sport === "wing"
+        ? (r.canopy ? "Parachute" : "Wingsuit") +
+          " · " +
+          r.bags +
+          (r.bags === 1 ? " bag · " : " bags · ") +
+          r.flightScore +
+          " pts"
+        : r.air
+          ? (displayTrick(r.air) || "Jump") + "  ·  " + r.jump.toFixed(1) + " m"
+          : r.fall
+            ? landing.reason +
+              (r.sport === "board" ? " · Board attached" : " · Skis released")
+            : landing && r.time - landing.time < 1.6
+              ? [
+                  landing.name,
+                  landing.reason || landing.grade,
+                  landing.score ? "+" + landing.score + " pts" : "",
+                ]
+                  .filter(Boolean)
+                  .join("  ·  ")
+              : "";
     if (caption.textContent !== text) caption.textContent = text;
   }
   function savePhoto() {

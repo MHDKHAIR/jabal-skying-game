@@ -1,4 +1,7 @@
 import {
+  cliffs,
+  park,
+  stationGap,
   lake,
   caves,
   cornices,
@@ -21,12 +24,18 @@ export const routes = [
   { lane: 1, name: "Sun Bowl", color: "#1971ce" },
   { lane: 2, name: "Eagle Ridge", color: "#9d4c86" },
 ];
-export const stations = ["Summit", "Alpine Village", "Valley"].map(
-  (name, i) => ({ name, x: 36, d: 18 + i * 1176 }),
-);
+export const stations = [
+  "Summit",
+  "High Pass",
+  "Midway",
+  "Alpine Village",
+  "Valley",
+].map((name, i) => ({ name, x: 36, d: 18 + i * stationGap }));
 export const destinations = [
   ...stations.map(({ name, x, d }) => ({ name, x: x - 2, d: d - 10 })),
   ...routes.map(({ name, lane }) => ({ name, x: line(0, lane), d: 0 })),
+  ...cliffs.map((c) => ({ ...c, d: c.d - 1 })),
+  park,
   { name: lake.name, x: lake.x, d: lake.d - 43 },
   ...caves.map((c) => ({ ...c, d: c.d - 54 })),
   ...cornices.map((c) => ({ ...c, d: c.d - 58 })),
@@ -46,15 +55,19 @@ export const chalets = stations.flatMap(({ x, d }, i) =>
       : []),
   ].map(([a, b]) => ({ x: x + a, d: d + b })),
 );
-export const towers = Array.from({ length: 25 }, (_, i) => 18 + i * 98);
+export const towerGap = stationGap / 12;
+export const towers = Array.from(
+  { length: 12 * (stations.length - 1) + 1 },
+  (_, i) => 18 + i * towerGap,
+);
 export function cable(d) {
-  const i = clamp(Math.floor((d - 18) / 98), 0, 23);
-  const t = (d - towers[i]) / 98;
-  const top = (j) => surface(36, towers[j], false) + (j % 12 === 0 ? 7.25 : 16);
+  const i = clamp(Math.floor((d - 18) / towerGap), 0, towers.length - 2);
+  const t = (d - towers[i]) / towerGap;
+  const top = (j) => surface(36, towers[j]) + (j % 12 === 0 ? 7.25 : 16);
   return top(i) * (1 - t) + top(i + 1) * t - 4 * t * (1 - t) * 1.25;
 }
 export function nearby(r) {
-  if (r.park || r.air || r.stun || r.ride || r.dropped) return -1;
+  if (r.sport === "wing" || r.air || r.stun || r.ride || r.dropped) return -1;
   return stations.findIndex((s) => Math.hypot(s.x - r.x, s.d - r.d) <= 16);
 }
 export function setTravel(r, travel) {
@@ -64,12 +77,12 @@ export function setTravel(r, travel) {
     (r.sport === "board" && travel === "tour") ||
     !["ski", "tour", "boots"].includes(travel) ||
     r.ride ||
-    r.done ||
     r.air ||
     r.stun
   )
     return false;
   if (r.travel === travel) return true;
+  if (travel !== "ski") r.downhillStart = null;
   r.travel = travel;
   r.skid = 0;
   Object.assign(r, {
@@ -101,31 +114,21 @@ export function swapGear(r) {
     r.dropped ||
     r.travel !== "boots" ||
     r.sport === "wing" ||
-    r.done ||
     r.air ||
     r.stun ||
     r.ride
   )
     return false;
   r.sport = r.sport === "ski" ? "board" : "ski";
+  r.downhillStart = null;
   r.stillTime = r.warmPhase = r.warmBlend = 0;
-  r.mixed = true;
   r.resets++;
   return true;
 }
 export function travelTo(r, index) {
   const point = destinations[index];
-  if (
-    r.sport === "wing" ||
-    !point ||
-    r.park ||
-    r.air ||
-    r.stun ||
-    r.ride ||
-    r.dropped
-  )
+  if (r.sport === "wing" || !point || r.air || r.stun || r.ride || r.dropped)
     return false;
-  r.explore = true;
   setTravel(r, "boots");
   Object.assign(r, {
     stillTime: 0,
@@ -137,6 +140,15 @@ export function travelTo(r, index) {
     d: point.d,
     turn: 0,
     treeIndex: 0,
+    downhillStart: null,
+    passed: 0,
+    gateIndex: gates.filter((g) => g.d <= point.d).length,
+    lipIndex: lips.filter((d) => d <= point.d).length,
+    parkScore: 0,
+    parkLandings: 0,
+    parkJumps: 0,
+    parkSport: null,
+    pending: null,
     walkSpeed: 0,
     speed: 0,
     gait: 0,
@@ -161,7 +173,6 @@ export function board(r, to) {
   )
     return false;
   setTravel(r, "boots");
-  r.explore = true;
   r.ride = { from, to, elapsed: 0 };
   r.speed = r.walkSpeed = 0;
   r.x = 36;
@@ -178,25 +189,22 @@ export function advanceLift(r, dt) {
   if (t >= 1) {
     r.ride = null;
     travelTo(r, ride.to);
+    if (ride.to === 0) r.bags = 2;
     r.rides++;
   }
 }
-export function blocked(x, d, park) {
-  if (!park && caveWall(x, d, 0.45)) return true;
-  if (
-    !park &&
-    chalets.some((h) => Math.abs(x - h.x) < 4.4 && Math.abs(d - h.d) < 4.1)
-  )
+export function blocked(x, d) {
+  if (caveWall(x, d, 0.45)) return true;
+  if (chalets.some((h) => Math.abs(x - h.x) < 4.4 && Math.abs(d - h.d) < 4.1))
     return true;
-  if (!park && Math.abs(x - 36) < 1 && towers.some((t) => Math.abs(d - t) < 1))
+  if (Math.abs(x - 36) < 1 && towers.some((t) => Math.abs(d - t) < 1))
     return true;
   return false;
 }
 export function walkable(r, x, d) {
-  if (blocked(x, d, r.park)) return false;
+  if (blocked(x, d)) return false;
   for (let i = r.treeIndex; i < trees.length && trees[i].d < d + 1; i++) {
     const t = trees[i];
-    if (r.park && Math.abs(t.x) < 18) continue;
     if ((x - t.x) ** 2 + (d - t.d) ** 2 < 0.8) return false;
   }
   return true;
@@ -215,9 +223,9 @@ export function walk(r, k, snow, dt) {
   const forward = Number(!!k.push) - Number(!!k.brake);
   const dx = Math.sin(r.turn),
     dd = Math.cos(r.turn);
-  r.depth = powderDepth(r.x, r.d, r.park, snow);
+  r.depth = powderDepth(r.x, r.d, snow);
   r.sink = Math.min(0.13, r.depth * (tour ? 0.16 : 0.24));
-  const ground = (x, d) => surface(x, d, r.park);
+  const ground = (x, d) => surface(x, d);
   const y = ground(r.x, r.d);
   const slope = ground(r.x + dx, r.d + dd) - y;
   r.pitch = Math.atan(slope);

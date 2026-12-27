@@ -15,7 +15,7 @@ for (const snow of [0, 1]) {
     () => {
       const r = newRun();
       // Follow the centre trail using the same left/right inputs as the keyboard.
-      for (let i = 0; !r.done && i < 180 / dt; i++) {
+      for (let i = 0; !r.downhillResult && i < 260 / dt; i++) {
         const delta =
           line(r.d + r.speed * 0.38) - r.x - r.turn * r.speed * 0.25;
         step(
@@ -28,9 +28,12 @@ for (const snow of [0, 1]) {
       assert.equal(r.d, finish);
       assert.equal(r.hits, 0);
       assert.equal(r.passed, gates.length);
-      const snapshot = { ...r };
-      advance(r, 2, { left: true }, snow);
-      assert.deepEqual(r, snapshot);
+      const result = r.downhillResult;
+      assert.equal(result.passed, gates.length);
+      assert.equal(r.travel, "boots");
+      advance(r, 2, { push: true }, snow);
+      assert.ok(r.d < finish);
+      assert.equal(r.downhillResult, result);
     },
   );
 }

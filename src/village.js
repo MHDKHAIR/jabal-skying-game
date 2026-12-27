@@ -1,5 +1,5 @@
 import * as T from "three";
-import { stations, towers, cable, chalets } from "./resort.js";
+import { stations, towers, towerGap, cable, chalets } from "./resort.js";
 import { height } from "./mountain.js";
 
 // Batch the wooden buildings, window frames, snow caps and lift hardware.
@@ -110,10 +110,10 @@ export function village(group) {
           box(snow, 36, y + h + 0.37, d + z, 0.19, 0.76, 0.06);
         }
       }
-      if (i === 24) return;
+      if (i === towers.length - 1) return;
       for (let j = 0; j < 6; j++) {
-        const a = d + (j * 98) / 6,
-          b = d + ((j + 1) * 98) / 6;
+        const a = d + (j * towerGap) / 6,
+          b = d + ((j + 1) * towerGap) / 6;
         const rise = cable(b) - cable(a);
         for (const x of [34, 38])
           box(
@@ -132,7 +132,7 @@ export function village(group) {
   });
   fixed.receiveShadow = true;
   const car = batch(group, cabin);
-  const gondolas = Array.from({ length: 18 }, (_, i) => {
+  const gondolas = Array.from({ length: 36 }, (_, i) => {
     const m = car.clone();
     group.add(m);
     return m;
@@ -144,8 +144,10 @@ export function village(group) {
       car.position.set(ride.to < ride.from ? 34 : 38, cable(r.d) - 3.2, -r.d);
     gondolas.forEach((m, i) => {
       const up = i % 2 === 0;
-      const phase = (Math.floor(i / 2) / 9 + r.time / 264) % 1;
-      const d = stations[0].d + (up ? 1 - phase : phase) * 2352;
+      const phase = (Math.floor(i / 2) / 18 + r.time / 528) % 1;
+      const d =
+        stations[0].d +
+        (up ? 1 - phase : phase) * (stations.at(-1).d - stations[0].d);
       m.visible = Math.abs(r.d - d) < 315 && (!ride || Math.abs(r.d - d) > 35);
       if (m.visible) m.position.set(up ? 34 : 38, cable(d) - 3.2, -d);
     });

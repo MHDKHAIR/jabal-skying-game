@@ -49,7 +49,8 @@ export function sample(frames, position) {
     a.r.resets !== b.r.resets ||
     a.r.travel !== b.r.travel ||
     !!a.r.ride !== !!b.r.ride ||
-    b.r.done
+    a.r.sport !== b.r.sport ||
+    !!a.r.canopy !== !!b.r.canopy
   )
     return a;
   // A lift snapshot has a distinct elapsed time, but it's the same cabin.

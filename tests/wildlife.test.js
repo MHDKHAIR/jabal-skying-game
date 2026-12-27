@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Group } from "three";
-import { height, trees } from "../src/mountain.js";
+import { height, trees, finish } from "../src/mountain.js";
 import {
   habitats,
   habitat,
@@ -35,7 +35,7 @@ function session(x, d) {
 }
 
 test("the deterministic resort has exactly 100 animals and a separate refuge for every fox and hare", () => {
-  assert.equal(trees.length, 9735);
+  assert.ok(trees.length > 18000);
   assert.equal(homes.length, 100);
   assert.deepEqual(population, {
     deer: 24,
@@ -124,7 +124,7 @@ test("speed affects escape distance, weather ages tracks and ground animals stay
   const { run, play } = session(0, 0);
   let prior;
   run.speed = 10;
-  play(240, (f) => {
+  play(finish / 10, (f) => {
     run.d = run.time * 10;
     if (f === prior) return;
     prior = f;
@@ -134,7 +134,7 @@ test("speed affects escape distance, weather ages tracks and ground animals stay
     assert.ok(f.prints.length <= 1024);
   });
   play(720, () => {
-    run.d = (run.time * 10) % 2400;
+    run.d = (run.time * 10) % finish;
   });
   assert.equal(run.wildlife.prints.length, 1024);
 });

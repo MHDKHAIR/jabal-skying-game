@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { newRun, step, recover } from "../src/run.js";
 import { grade, flight } from "../src/freestyle.js";
-import { lips, surface } from "../src/mountain.js";
+import { park, lips, surface } from "../src/mountain.js";
 import { check } from "../src/progress.js";
 const dt = 1 / 90;
 function jump(trick, controls = {}) {
@@ -37,7 +37,7 @@ test("World-space vertical acceleration is independent of terrain and steering",
   for (let i = 0; i < 36; i++) step(r, { left: true }, 0, dt);
   assert.ok(Math.abs(r.air.y - y - (vy * 0.4 - (9.81 * 0.4 ** 2) / 2)) < 1e-8);
   assert.equal(r.x, 0);
-  assert.ok(Math.abs(r.air.y - surface(r.x, r.d, false) - r.jump) < 1e-8);
+  assert.ok(Math.abs(r.air.y - surface(r.x, r.d) - r.jump) < 1e-8);
 });
 test("Late rotation crashes without points or an Air time unlock", () => {
   const r = newRun();
@@ -93,11 +93,11 @@ for (const snow of [0, 1])
       " weather",
     () => {
       const r = newRun(true);
-      for (let i = 0; i < 190 / dt && !r.done; i++) {
+      for (let i = 0; i < 190 / dt && !r.parkResult; i++) {
         if (!r.air && lips[r.lipIndex] - r.d < 25) r.pending = "back";
         step(r, {}, snow, dt);
       }
-      assert.ok(r.done);
+      assert.equal(r.parkResult.score, r.score);
       assert.equal(r.hits, 0);
       assert.equal(r.passed, 0);
       assert.equal(r.launches, 12);
@@ -108,7 +108,12 @@ for (const snow of [0, 1])
   );
 test("A missed ramp clears the queue and a reset cancels any current trick", () => {
   const r = newRun(true);
-  Object.assign(r, { x: 10, d: 44.95, speed: 14, pending: "back" });
+  Object.assign(r, {
+    x: park.x + 10,
+    d: lips[0] - 0.05,
+    speed: 14,
+    pending: "back",
+  });
   step(r, {}, 0, dt);
   assert.equal(r.pending, null);
   assert.equal(r.launches, 0);
@@ -117,5 +122,5 @@ test("A missed ramp clears the queue and a reset cancels any current trick", () 
   recover(r);
   assert.equal(r.air, null);
   assert.equal(r.score, 0);
-  assert.equal(r.x, 0);
+  assert.equal(r.x, park.x);
 });

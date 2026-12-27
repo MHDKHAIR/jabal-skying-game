@@ -25,7 +25,7 @@ export function collectGear(r) {
 // Ragdolls can slide behind a trunk or beyond the playable edge. Find
 // walkable snow near the hips, then keep every pickup reachable on foot.
 function site(r, hips) {
-  const probe = { park: r.park, treeIndex: 0 };
+  const probe = { treeIndex: 0 };
   const x = clamp(hips.x, -limit, limit),
     d = clamp(-hips.z, 0, finish - 0.1);
   while (trees[probe.treeIndex]?.d < d - 32) probe.treeIndex++;
@@ -114,7 +114,7 @@ export function standUp(r) {
   r.turn = nearestGear(r).angle;
   const sn = Math.sin(r.turn),
     cs = Math.cos(r.turn),
-    y = surface(r.x, r.d, r.park);
-  r.pitch = Math.atan(surface(r.x + sn, r.d + cs, r.park) - y);
-  r.bank = Math.atan(surface(r.x + cs, r.d - sn, r.park) - y);
+    y = surface(r.x, r.d);
+  r.pitch = Math.atan(surface(r.x + sn, r.d + cs) - y);
+  r.bank = Math.atan(surface(r.x + cs, r.d - sn) - y);
 }

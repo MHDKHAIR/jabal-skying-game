@@ -26,7 +26,7 @@ const gusts = Array.from({ length: 24 }, (_, i) => ({
 const grainCount = gusts.length * gusts[0].grains.length;
 
 export function writeSpindrift(run, height, grains, mist) {
-  const { x, d, wind, windTravel, park } = run;
+  const { x, d, wind, windTravel } = run;
   let count = 0,
     wisps = 0;
   for (const gust of gusts) {
@@ -39,13 +39,12 @@ export function writeSpindrift(run, height, grains, mist) {
       const px = cx + dx,
         pd = cd + dd + 0.35 * Math.sin(phase + dx);
       if (
-        ice(px, pd, park) ||
-        (!park &&
-          caves.some(
-            (c) =>
-              Math.abs(px - c.x) < caveRadius &&
-              Math.abs(pd - c.d) < caveLength / 2,
-          ))
+        ice(px, pd) ||
+        caves.some(
+          (c) =>
+            Math.abs(px - c.x) < caveRadius &&
+            Math.abs(pd - c.d) < caveLength / 2,
+        )
       )
         continue;
       const py =
@@ -112,7 +111,7 @@ export function effects(scene, height, scale) {
     prints(run, scale);
     const { x, d, time, turn, lean, snow: weather, wind, windTravel } = run;
     const flying = run.sport === "wing";
-    const y = surface(x, d, run.park) + (flying ? run.jump : 0);
+    const y = surface(x, d) + (flying ? run.jump : 0);
     if (!history) {
       const visible = wind > 0.015 && !run.ride && run.jump < 18;
       grains.cloud.visible = mist.cloud.visible = visible;
@@ -133,7 +132,7 @@ export function effects(scene, height, scale) {
     }
     snow.cloud.visible = weather > 0.01;
     snow.mat.opacity = weather * 0.98;
-    if (!run.park && !flying)
+    if (!flying)
       for (const cave of caves) {
         if (Math.abs(x - cave.x) < caveRadius)
           snow.mat.opacity *= T.MathUtils.smoothstep(
@@ -180,7 +179,7 @@ export function effects(scene, height, scale) {
     }
     if (
       !flying &&
-      !ice(x, d, run.park) &&
+      !ice(x, d) &&
       run.travel === "ski" &&
       !run.air &&
       run.speed > 1 &&

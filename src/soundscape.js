@@ -19,7 +19,6 @@ function forest(r, right) {
     lateral = 0;
   for (let i = firstTree(r.d - 24); trees[i]?.d < r.d + 24; i++) {
     const t = trees[i];
-    if (r.park && Math.abs(t.x) < 18) continue;
     const x = t.x - r.x,
       d = t.d - r.d;
     const range = x ** 2 + d ** 2 + r.jump ** 2;
@@ -44,7 +43,7 @@ export function soundscape(r, right, brake) {
   const glide = grounded && r.travel === "ski" ? Math.sqrt(speed) : 0;
   const powder = unit(r.depth / 0.44);
   const edge = unit(Math.abs(r.lean) + Math.abs(r.skid) + Number(!!brake));
-  const slick = ice(r.x, r.d, r.park);
+  const slick = ice(r.x, r.d);
   const scrape = glide * (0.34 + edge * 0.66);
   const canopy = r.canopy || 0;
   const woods = forest(r, right);
@@ -72,7 +71,7 @@ export function soundscape(r, right, brake) {
     left: [0, 1000, 0],
     right: [0, 1000, 0],
   };
-  if (!r.park && !r.ride) {
+  if (!r.ride) {
     for (const station of stations) {
       const { level, pan } = locate(r, right, station, 44);
       if (level) layers.motor = [level * 0.052, 82, pan];
@@ -100,7 +99,7 @@ function wildlifeCue(r, right) {
   for (const a of r.wildlife?.current ?? []) {
     const bird = a.kind === "eagle";
     if (bird ? a.state !== "visit" : a.state !== "flee") continue;
-    const vertical = bird ? surface(r.x, r.d, false) + r.jump - a.y : r.jump;
+    const vertical = bird ? surface(r.x, r.d) + r.jump - a.y : r.jump;
     const { level, pan } = locate(r, right, a, bird ? 68 : 36, vertical);
     if (level > (best?.level ?? 0)) best = { name: a.kind, level, pan };
   }
@@ -142,7 +141,7 @@ export function soundEvents() {
       beat !== before.beat
     )
       play(
-        ice(r.x, r.d, r.park) ? "ice" : "step",
+        ice(r.x, r.d) ? "ice" : "step",
         r.travel === "boots" ? 1 : 0.6,
         beat % 2 ? -0.18 : 0.18,
       );

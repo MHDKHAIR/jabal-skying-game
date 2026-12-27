@@ -77,7 +77,7 @@ export function tracks(scene, height) {
   }
   function update(r, brake, scale = 1) {
     if (
-      ice(r.x, r.d, r.park) ||
+      ice(r.x, r.d) ||
       r.sport === "wing" ||
       r.travel === "boots" ||
       r.ride ||
@@ -157,7 +157,7 @@ export function bootprints(scene, height) {
     index = 0;
   function update(run, scale) {
     if (
-      ice(run.x, run.d, run.park) ||
+      ice(run.x, run.d) ||
       run.travel !== "boots" ||
       run.ride ||
       run.gait < 0.25

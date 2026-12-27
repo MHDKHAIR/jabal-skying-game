@@ -174,7 +174,6 @@ export function createView(canvas, initialQuality) {
     treeMaps,
     materials,
     support;
-  const courses = new Map();
   const pivot = new T.Vector3(),
     spin = new T.Quaternion(),
     euler = new T.Euler();
@@ -316,25 +315,17 @@ export function createView(canvas, initialQuality) {
     player.pose(stage, {}, dt);
     renderer.render(locker, portrait);
   }
-  function start(index, park) {
+  function start(index) {
     support = suspension();
     orbit.reset();
-    if (!courses.has(park)) {
-      const group = new T.Group();
-      const draw = landscape(group, treeMaps, park, materials, detail);
-      if (!park) {
-        const wildlifeGroup = new T.Group();
-        group.add(wildlifeGroup);
-        animals = wildlifeView(wildlifeGroup, draw.height);
-        const trafficGroup = new T.Group();
-        group.add(trafficGroup);
-        drawTraffic = trafficView(trafficGroup, draw.height);
-      }
-      scene.add(group);
-      courses.set(park, { group, draw });
+    if (!terrain) {
+      terrain = landscape(scene, treeMaps, materials, detail);
+      const wildlifeGroup = new T.Group(),
+        trafficGroup = new T.Group();
+      animals = wildlifeView(wildlifeGroup, terrain.height);
+      drawTraffic = trafficView(trafficGroup, terrain.height);
+      scene.add(wildlifeGroup, trafficGroup);
     }
-    for (const [key, course] of courses) course.group.visible = key === park;
-    terrain = courses.get(park).draw;
     select(index);
     scene.add(player.root);
     disposeEffects(fx);
@@ -414,7 +405,7 @@ export function createView(canvas, initialQuality) {
     size(camera);
     const cameraControl = recorded ? review : orbit;
     const { x, d, turn, lean, tuck, jump } = r,
-      y = surface(x, d, r.park);
+      y = surface(x, d);
     const { sun, ambient } = light;
     sky.update(r.time, weather, r.windTravel);
 
@@ -426,7 +417,6 @@ export function createView(canvas, initialQuality) {
     sun.intensity = 2.54 - weather * 2.24;
     ambient.intensity = 1.52 + 1.29 * weather;
     const cave =
-      !r.park &&
       jump < 8 &&
       caves.find(
         (c) =>
@@ -452,10 +442,8 @@ export function createView(canvas, initialQuality) {
       cameraControl.active,
     );
     const wing = r.sport === "wing";
-    if (!r.park) {
-      animals(r, quality);
-      drawTraffic(r, quality);
-    }
+    animals(r, quality);
+    drawTraffic(r, quality);
     drawGear(r);
     drawRings(r);
     if (wing) {
@@ -514,20 +502,19 @@ export function createView(canvas, initialQuality) {
       const dx = Math.sin(turn),
         dd = Math.cos(turn);
       // Keep the follow camera outside cabin walls and above the snow.
-      if (!r.park)
-        for (let b = 0.35; b < back; b += 0.2) {
-          if (
-            chalets.some(
-              (h) =>
-                Math.abs(h.x - x + b * dx) < 4.2 &&
-                Math.abs(h.d - d + b * dd) < 3.8,
-            )
+      for (let b = 0.35; b < back; b += 0.2) {
+        if (
+          chalets.some(
+            (h) =>
+              Math.abs(h.x - x + b * dx) < 4.2 &&
+              Math.abs(h.d - d + b * dd) < 3.8,
           )
-            back = Math.max(0.82, b - 0.25);
-        }
+        )
+          back = Math.max(0.82, b - 0.25);
+      }
       const cx = x - back * dx,
         cd = d - back * dd;
-      const eye = Math.max(surface(cx, cd, r.park) + 1.2, y + 2.24);
+      const eye = Math.max(surface(cx, cd) + 1.2, y + 2.24);
       camera.position.set(cx, eye, -cd);
       camera.lookAt(x, y + 1.01, -d);
       camera.position.lerp(chasePosition, 1 - walkBlend);
@@ -599,9 +586,8 @@ export function createView(canvas, initialQuality) {
         camera.quaternion.slerp(glide, 1 - T.MathUtils.smoothstep(c, 0, 1));
       }
     }
-    cameraControl.apply(camera, focus, r.park, !!r.ride);
+    cameraControl.apply(camera, focus, !!r.ride);
     if (
-      !r.park &&
       !wing &&
       caves.some((c) => Math.abs(x - c.x) < 32 && Math.abs(d - c.d) < 40)
     ) {
@@ -614,7 +600,7 @@ export function createView(canvas, initialQuality) {
           (cave &&
             Math.abs(p.z + cave.d) < caveLength / 2 &&
             p.y >
-              surface(p.x, -p.z, false) +
+              surface(p.x, -p.z) +
                 8 -
                 0.5 * Math.max(0, Math.abs(p.x - cave.x) - 4) ** 1.45)
         ) {

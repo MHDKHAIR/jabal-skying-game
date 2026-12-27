@@ -38,9 +38,9 @@ export function habitat({ x, d }, margin = 0) {
     Math.abs(x) < limit - margin &&
     d > 2 &&
     d < finish - 2 &&
-    Math.abs(trailOffset(x, d, false)) > 12 + margin &&
+    Math.abs(trailOffset(x, d)) > 12 + margin &&
     shore(x, d) > 1.18 &&
-    !blocked(x, d, false) &&
+    !blocked(x, d) &&
     Math.abs(x - 36) > 4 &&
     !landmarks.some((p) => Math.abs(x - p.x) < 19 && Math.abs(d - p.d) < 31) &&
     trunkClear(x, d, 1.05 + margin)

@@ -16,7 +16,7 @@ import { activityLevels, activityKey, presets } from "../src/quality.js";
 import { snapshot, interpolate } from "../src/suspension.js";
 import { recorder, sample, impacts } from "../src/replay.js";
 import { skiers, createSkier } from "../src/skier.js";
-import { height } from "../src/mountain.js";
+import { height, finish, inPark, cliffs } from "../src/mountain.js";
 
 const dt = 1 / 90;
 const advance = (r, n) => {
@@ -39,9 +39,9 @@ function approach(sport, id = 0) {
 test("mountain activity saves valid levels and the normal population has four skill groups", () => {
   assert.deepEqual(activityLevels, {
     private: 0,
-    quiet: 20,
-    normal: 60,
-    busy: 100,
+    quiet: 150,
+    normal: 225,
+    busy: 300,
   });
   assert.equal(activityKey("bad"), "normal");
   assert.equal(activityKey("private"), "private");
@@ -53,13 +53,18 @@ test("mountain activity saves valid levels and the normal population has four sk
     [16, 22, 14, 8],
   );
   const run = newPlayerRun();
-  for (const count of [20, 60, 100]) {
+  for (const count of [150, 225, 300]) {
     const world = traffic(count),
       ids = new Set();
-    for (let d = 0; d <= 2400; d += 100) {
+    for (let d = 0; d <= finish; d += 100) {
       run.d = d;
       run.resets++;
-      for (const a of world(run).riders) ids.add(a.id);
+      for (const a of world(run).riders) {
+        ids.add(a.id);
+        assert.ok(!inPark(a.x, a.d));
+        for (const p of cliffs)
+          assert.ok(Math.hypot(a.d - p.d, a.x - p.x) > 12);
+      }
     }
     assert.equal(ids.size, count);
   }
@@ -132,7 +137,7 @@ for (const sport of ["ski", "board"]) {
         assert.equal(travelTo(r, 0), false);
         assert.equal(board(r, 1), false);
         const { gear } = nearestGear(r);
-        assert.ok(walkable({ park: r.park, treeIndex: 0 }, gear.x, gear.d));
+        assert.ok(walkable({ treeIndex: 0 }, gear.x, gear.d));
         for (
           let tick = 0;
           tick < 1300 && nearestGear(r).range > pickupReach;
@@ -152,11 +157,10 @@ for (const sport of ["ski", "board"]) {
   );
 }
 
-test("relative sweeps ignore overhead jumps, lift travel, private parks, wingsuits and resets", () => {
+test("relative sweeps ignore overhead jumps, lift travel, wingsuits and resets", () => {
   for (const props of [
     { jump: 3 },
     { ride: {} },
-    { park: true },
     { sport: "wing" },
     { resets: 1 },
     { invincible: 1 },
@@ -216,19 +220,21 @@ test("replay retains the AI fall, stand animation and dropped gear independently
 });
 
 test("visible AI riders stay on valid snow with bounded tracks and render across all presets", () => {
-  const r = newPlayerRun(false, skiers[1], "wing"),
-    move = traffic(100),
+  const r = newPlayerRun(false, skiers[1]),
+    move = traffic(300),
     scene = new Group(),
     draw = trafficView(scene, height);
   let prior;
   for (let i = 0; i < 90 * 65; i++) {
+    r.sport = "wing";
     r.time = i * dt;
-    r.d = r.time * 34;
+    r.d = r.time * 73;
     r.traffic = move(r, prior);
     prior = { time: r.time };
     if (i % 45) continue;
     for (const a of r.traffic.riders) {
       assert.ok(a.trail.length <= 90);
+      assert.ok(!inPark(a.x, a.d));
       if (a.fall || a.jump) continue;
       assert.ok(
         walkable({ park: false, treeIndex: 0 }, a.x, a.d),

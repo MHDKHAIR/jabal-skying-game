@@ -1,7 +1,7 @@
 {
   "name": "jabal-skiing",
   "private": true,
-  "version": "0.9.9-dev.4",
+  "version": "0.9.9-dev.5",
   "type": "module",
   "scripts": {
     "dev": "vite",

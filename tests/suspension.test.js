@@ -5,13 +5,17 @@ import { newRun, recover, step } from "../src/run.js";
 import { snapshot, interpolate, suspension } from "../src/suspension.js";
 import { skiers } from "../src/skier.js";
 import { skeleton, makeMotion } from "../src/motion.js";
-import { surface } from "../src/mountain.js";
+import { park, surface } from "../src/mountain.js";
 import { flight } from "../src/freestyle.js";
 const tick = 1 / 90;
 
 test("the camera and skier advance together at display rates above and below the physics rate", () => {
   for (const fps of [30, 60, 90, 120, 144]) {
-    const r = Object.assign(newRun(true), { speed: 25, d: 71, lipIndex: 1 });
+    const r = Object.assign(newRun(true), {
+      speed: 25,
+      d: park.d + 71,
+      lipIndex: 1,
+    });
     const support = suspension();
     let acc = 0,
       prior,
@@ -24,7 +28,7 @@ test("the camera and skier advance together at display rates above and below the
         acc -= tick;
       }
       const frame = interpolate(prior, r, acc / tick);
-      const body = support(frame, 1 / fps, (x, d) => surface(x, d, true));
+      const body = support(frame, 1 / fps, (x, d) => surface(x, d));
       if (last && i > fps) {
         assert.ok(Math.abs((frame.d - last.d) * fps - 25) < 0.02);
         assert.ok(Math.abs(body.cameraY - body.y - last.offset) < 0.0001);
@@ -43,7 +47,7 @@ test("an uphill step under one boot bends its knee without kicking the pelvis", 
   });
   const pose = makeMotion()(r, {}, 0);
   const support = suspension();
-  const flat = (x, d) => surface(r.x, r.d, false) - 0.31 * (d - r.d);
+  const flat = (x, d) => surface(r.x, r.d) - 0.31 * (d - r.d);
   const raised = (x, d) => flat(x, d) + (x > 0.04 ? 0.074 : 0);
   for (const style of skiers) {
     const body = support(r, 0, raised);

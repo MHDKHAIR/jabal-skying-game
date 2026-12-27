@@ -4,6 +4,10 @@ import { cliffs, stone } from "./ridges.js";
 import { village } from "./village.js";
 import {
   finish,
+  park,
+  parkEnd,
+  shadeLength,
+  cliffs as launches,
   cornices,
   caveWall,
   ice,
@@ -74,12 +78,12 @@ export function treeGeometry(kind) {
   return plane;
 }
 
-export function landscape(scene, treeMaps, park, materials, detail) {
-  const town = park ? null : village(scene);
-  const height = (x, d) => surface(x, d, park);
-  const ground = snowSurface(park, treeMaps, materials, detail);
+export function landscape(scene, treeMaps, materials, detail) {
+  const town = village(scene);
+  const height = surface;
+  const ground = snowSurface(treeMaps, materials, detail);
   const rocks = stone(materials, detail, ground.userData.storm);
-  const landmarks = !park && buildLandmarks(scene, materials);
+  buildLandmarks(scene, materials);
   const rider = { value: new T.Vector3() };
   const windTime = { value: 0 };
   const windStrength = { value: 0 };
@@ -145,28 +149,34 @@ export function landscape(scene, treeMaps, park, materials, detail) {
     scene.add(chunk);
     const ridge = new T.Group();
     scene.add(ridge);
-    cliffs(ridge, start, park, rocks);
+    cliffs(ridge, start, rocks);
 
     // Add closely spaced rows and columns around each takeoff for a precise lip.
-    const nearLip = park && lips.some((d) => d >= start - 5 && d < start + 142);
+    const nearLip = lips.some((d) => d >= start - 5 && d < start + 142);
     const xs = Array.from({ length: 193 }, (_, i) => ((i - 96) * 512) / 192);
     const ds = Array.from({ length: 49 }, (_, i) => start + (i * 128) / 48);
-    if (!park)
-      for (const lip of cornices) {
-        for (let i = -16; i <= 6; i++) {
-          const row = lip.d + i;
-          if (row > start && row < start + 128 && !ds.includes(row))
-            ds.push(row);
-        }
-        ds.sort((a, b) => a - b);
+    for (const lip of cornices) {
+      for (let i = -16; i <= 6; i++) {
+        const row = lip.d + i;
+        if (row > start && row < start + 128 && !ds.includes(row)) ds.push(row);
       }
+      ds.sort((a, b) => a - b);
+    }
     if (nearLip) {
-      xs.push(-5, 5);
+      for (const edge of [park.x - 5, park.x + 5])
+        if (!xs.includes(edge)) xs.push(edge);
       for (const lip of lips)
         for (let i = -14; i <= 5; i++) {
-          if (lip + i > start && lip + i < start + 128) ds.push(lip + i);
+          if (lip + i > start && lip + i < start + 128 && !ds.includes(lip + i))
+            ds.push(lip + i);
         }
       xs.sort((a, b) => a - b);
+      ds.sort((a, b) => a - b);
+    }
+    if (start < 0) {
+      for (const { d } of launches) {
+        for (let i = 0; i <= 8; i++) if (!ds.includes(d + i)) ds.push(d + i);
+      }
       ds.sort((a, b) => a - b);
     }
     const grid = new T.PlaneGeometry(512, 128, xs.length - 1, ds.length - 1);
@@ -175,17 +185,14 @@ export function landscape(scene, treeMaps, park, materials, detail) {
       const x = xs[i % xs.length],
         d = ds[ds.length - 1 - Math.floor(i / xs.length)];
       position.setXYZ(i, x, height(x, d), -d);
-      uv.setXY(i, (x + 256) / 512, (d + 64) / 2560);
+      uv.setXY(i, (x + 256) / 512, (d + 64) / shadeLength);
     }
     chunks.push({ start, chunk, ridge, xs, ds, position });
     grid.computeVertexNormals();
     const snow = new T.Mesh(grid, ground);
     snow.receiveShadow = true;
     chunk.add(snow);
-    const local = trees.filter(
-      (t) =>
-        t.d >= start && t.d < start + 128 && (!park || Math.abs(t.x) >= 18),
-    );
+    const local = trees.filter((t) => t.d >= start && t.d < start + 128);
     for (const { kind, geometry, material } of models) {
       const group = local.filter((t) => t.kind === kind);
       if (!group.length) continue;
@@ -211,32 +218,40 @@ export function landscape(scene, treeMaps, park, materials, detail) {
     const posts = [];
     const post = (x, d, y, w, h, depth, c) =>
       posts.push({ x, d, y: height(x, d) + y, w, h, depth, c });
-    if (park)
-      for (const d of lips) {
-        if (d < start || d >= start + 128) continue;
-        for (const s of [-1, 1]) {
-          const x = s * 5;
-          post(x, d, 1, 0.11, 2.1, 0.11, 0x203951);
-          post(x + s * 0.36, d, 1.58, 0.72, 1.14, 0.055, 0xff3f18);
-          for (let i = 0; i < 3; i++)
-            post(x + s * 0.36, d, 1.39 + i * 0.24, 0.44, 0.087, 0.07, 0xffffff);
-        }
+    for (const launch of launches) {
+      if (launch.d < start || launch.d >= start + 128) continue;
+      for (const side of [-1, 1]) {
+        const x = launch.x + side * 5;
+        post(x, launch.d, 1.3, 0.12, 2.6, 0.12, 0x203951);
+        post(x + side * 0.55, launch.d, 2, 1.1, 0.8, 0.1, 0xff511b);
       }
-    if (!park)
-      for (const { x, d } of gates) {
-        if (d < start || d >= start + 128) continue;
-        for (const s of [-1, 1]) {
-          post(x + s * 6, d, 1.25, 0.085, 2.85, 0.085, 0xfa3216);
-          post(x + s * 6.72, d, 2.12, 1.42, 0.84, 0.05, 0xff3816);
-          post(x + s * 6.72, d, 2.12, 0.51, 0.133, 0.066, 0xffffff);
-          post(x + s * 6.72, d, 2.12, 0.133, 0.51, 0.066, 0xffffff);
-        }
+    }
+    for (const d of lips) {
+      if (d < start || d >= start + 128) continue;
+      for (const s of [-1, 1]) {
+        const x = park.x + s * 5;
+        post(x, d, 1, 0.11, 2.1, 0.11, 0x203951);
+        post(x + s * 0.36, d, 1.58, 0.72, 1.14, 0.055, 0xff3f18);
+        for (let i = 0; i < 3; i++)
+          post(x + s * 0.36, d, 1.39 + i * 0.24, 0.44, 0.087, 0.07, 0xffffff);
       }
+    }
+    for (const { x, d } of gates) {
+      if (d < start || d >= start + 128) continue;
+      for (const s of [-1, 1]) {
+        post(x + s * 6, d, 1.25, 0.085, 2.85, 0.085, 0xfa3216);
+        post(x + s * 6.72, d, 2.12, 1.42, 0.84, 0.05, 0xff3816);
+        post(x + s * 6.72, d, 2.12, 0.51, 0.133, 0.066, 0xffffff);
+        post(x + s * 6.72, d, 2.12, 0.133, 0.51, 0.066, 0xffffff);
+      }
+    }
     for (let d = start + 16; d < start + 128; d += 32) {
       for (const s of [-1, 1]) {
-        for (const lane of park ? [0] : lanes) {
-          const x = park ? s * 13 : line(d, lane) + s * 10;
-          if (ice(x, d, park) || (!park && caveWall(x, d, 1))) continue;
+        if (d >= park.d && d <= parkEnd)
+          post(park.x + s * 13, d, 0.65, 0.12, 1.5, 0.12, 0x19578e);
+        for (const lane of lanes) {
+          const x = line(d, lane) + s * 10;
+          if (ice(x, d) || caveWall(x, d, 1)) continue;
           post(x, d, 0.61, 0.09, 1.52, 0.09, 0x19578e);
           post(x, d, 1.31, 0.14, 0.212, 0.14, 0xffffff);
         }
@@ -262,8 +277,7 @@ export function landscape(scene, treeMaps, park, materials, detail) {
     chunk.add(poles);
   }
   function draw(d, weather, x, y, r, orbit) {
-    town?.(r);
-    if (landmarks) landmarks(r);
+    town(r);
     rider.value.set(x, y + 0.83, -d);
     windTime.value = r.time;
     windStrength.value = r.wind;

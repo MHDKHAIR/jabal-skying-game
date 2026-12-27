@@ -1,6 +1,20 @@
-export const finish = 2400;
+export const upper = 2400;
+export const finish = upper + 2400;
+export const stationGap = 1188;
+export const shadeLength = finish + 192;
+export const cliffs = [
+  { name: "West Cliff", x: -43, d: 12 },
+  { name: "East Cliff", x: 126, d: 12 },
+];
+export const ledgeHeight = 43;
+export const park = { name: "Freestyle Park", x: -43, d: upper };
+export const lips = Array.from({ length: 12 }, (_, i) => park.d + 45 + 200 * i);
+export const parkEnd = lips.at(-1) + 100;
+export function inPark(x, d, width = 13) {
+  return d >= park.d && d <= parkEnd && Math.abs(x - park.x) <= width;
+}
 export const limit = 206;
-export const altitude = 3100;
+export const altitude = 3100 + 0.29 * upper;
 export const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 export function random(seed) {
   return () =>
@@ -8,12 +22,18 @@ export function random(seed) {
 }
 
 // World coordinates in metres, with positive d pointing down the mountain (-Z).
-export const lake = { name: "Crystal Lake", x: -150, d: 790, rx: 36, rd: 23 };
+export const lake = {
+  name: "Crystal Lake",
+  x: -150,
+  d: upper + 790,
+  rx: 36,
+  rd: 23,
+};
 export function shore(x, d) {
   return Math.hypot((x - lake.x) / lake.rx, (d - lake.d) / lake.rd);
 }
-export function ice(x, d, park) {
-  return !park && Math.abs(d - lake.d) < lake.rd && shore(x, d) < 1;
+export function ice(x, d) {
+  return Math.abs(d - lake.d) < lake.rd && shore(x, d) < 1;
 }
 function smooth(x) {
   const t = clamp(x, 0, 1);
@@ -31,8 +51,8 @@ function slope(x, d) {
 }
 const waterline = slope(lake.x, lake.d);
 export const caves = [
-  { name: "Blue Ice Cave", x: -152, d: 256 },
-  { name: "Eagle Cave", x: 151, d: 1328 },
+  { name: "Blue Ice Cave", x: -142, d: upper + 256 },
+  { name: "Eagle Cave", x: 165, d: upper + 1328 },
 ];
 export const caveRadius = 9,
   caveLength = 46,
@@ -48,8 +68,8 @@ export function caveWall(x, d, padding = 0) {
   });
 }
 export const cornices = [
-  { name: "Eagle Drop", x: 152, d: 256 },
-  { name: "Glacier Drop", x: -154, d: 1840 },
+  { name: "Eagle Drop", x: 142, d: upper + 256 },
+  { name: "Glacier Drop", x: -166, d: upper + 1840 },
 ];
 function drift(x, d) {
   for (const lip of cornices) {
@@ -61,14 +81,41 @@ function drift(x, d) {
   return 0;
 }
 export function height(x, d) {
+  const natural = terrain(x, d);
+  // Both takeoffs are part of the snow mesh. Level out at the rim and
+  // drop steeply onto the open snow underneath the flight line.
+  if (d < 20) {
+    for (const cliff of cliffs) {
+      const width = smooth((17 - Math.abs(x - cliff.x)) / 10);
+      if (width)
+        return (
+          natural +
+          (ledgeHeight - 0.29 * cliff.d - natural) *
+            width *
+            (1 - smooth((d - cliff.d) / 8))
+        );
+    }
+  }
+  if (d < park.d - 40 || d > parkEnd + 40 || Math.abs(x - park.x) >= 20)
+    return natural;
+  const blend =
+    smooth((20 - Math.abs(x - park.x)) / 9) *
+    smooth((d - park.d + 40) / 40) *
+    smooth((parkEnd + 40 - d) / 40);
+  return natural + (parkBase(x - park.x, d) + ramp(x, d) - natural) * blend;
+}
+function terrain(x, d) {
   const base = slope(x, d) + drift(x, d);
   // Rounded snow banks break up the valley between runs. Taper them to
   // zero at the piste, around the cable and in the station plazas.
   if (Math.abs(x) < 15) return base;
-  const verge = smooth((Math.abs(trailOffset(x, d, false)) - 10) / 16);
+  const verge = smooth((Math.abs(pisteOffset(x, d)) - 10) / 16);
   const room =
     smooth((Math.abs(x - 36) - 7) / 12) *
-    smooth((Math.abs(d - 18 - 1176 * Math.round((d - 18) / 1176)) - 36) / 32);
+    smooth(
+      (Math.abs(d - 18 - stationGap * Math.round((d - 18) / stationGap)) - 36) /
+        32,
+    );
   const bank =
     verge *
     smooth((Math.abs(x) - 15) / 12) *
@@ -94,8 +141,7 @@ export function line(d, lane = 0) {
   );
 }
 // Signed cross-trail coordinate shared with the groomer and the snow model.
-export function trailOffset(x, d, park) {
-  if (park) return x;
+function pisteOffset(x, d) {
   const centre = line(d);
   const span = 88 + 11 * Math.cos(d / 50);
   const offset =
@@ -103,11 +149,16 @@ export function trailOffset(x, d, park) {
   const outer = x - line(d, x < 0 ? -2 : 2);
   return Math.abs(offset) < Math.abs(outer) ? offset : outer;
 }
+export function trailOffset(x, d) {
+  const trail = pisteOffset(x, d);
+  return inPark(x, d, Math.abs(trail)) ? x - park.x : trail;
+}
 
 // Loose snow depth in metres. The piste boundary feathers into wind drifts.
-export function powderDepth(x, d, park, snow) {
-  if (ice(x, d, park)) return 0;
-  const edge = Math.abs(trailOffset(x, d, park)) - (park ? 13 : 10);
+export function powderDepth(x, d, snow) {
+  if (ice(x, d) || (d <= 12 && cliffs.some((p) => Math.abs(x - p.x) <= 7)))
+    return 0;
+  const edge = Math.abs(trailOffset(x, d)) - (inPark(x, d, 18) ? 13 : 10);
   const t = clamp((edge + 0.9) / 4.2, 0, 1);
   const drifts =
     0.26 +
@@ -122,7 +173,7 @@ export function powderDepth(x, d, park, snow) {
 }
 
 export const gates = Array.from({ length: 24 }, (_, i) => {
-  const d = 50 + 100 * i;
+  const d = 50 + 200 * i;
   return { x: line(d), d };
 });
 export const trees = [];
@@ -167,14 +218,20 @@ for (const [x, d, h] of [
   trees.push({ x, d, h });
 }
 
+const approaches = [...cornices, ...caves];
 function clearing(x, d) {
   return (
     shore(x, d) < 1.21 ||
+    (d < park.d && d > park.d - 95 && x >= park.x - 14 && x < 0) ||
+    (d <= 11 && x >= cliffs[0].x - 7 && x <= cliffs[1].x + 7) ||
+    inPark(x, d, 18) ||
+    (d < 105 && cliffs.some((p) => Math.abs(x - p.x) < 19)) ||
+    approaches.some((p) => Math.abs(x - p.x) < 9 && Math.abs(d - p.d) < 66) ||
     caves.some((c) => Math.abs(x - c.x) < 17 && Math.abs(d - c.d) < 28) ||
-    Math.abs(trailOffset(x, d, false)) < 12.5 ||
+    Math.abs(trailOffset(x, d)) < 12.5 ||
     (x > 16 &&
       x < 69 &&
-      Math.abs(d - 18 - 1176 * Math.round((d - 18) / 1176)) < 33) ||
+      Math.abs(d - 18 - stationGap * Math.round((d - 18) / stationGap)) < 33) ||
     Math.abs(x - 36) < 6
   );
 }
@@ -185,7 +242,7 @@ for (let i = trees.length - 1; i >= 0; i--)
 // Each jittered row stays at least four metres from the next new row.
 function fillForest() {
   const scatter = random(913);
-  const approaches = [...caves, ...cornices, lake];
+  const landmarks = [...approaches, lake];
   const existing = trees.slice().sort((a, b) => a.d - b.d);
   let first = 0;
   for (let row = 2; row < finish; row += 7) {
@@ -196,7 +253,7 @@ function fillForest() {
       const density = 0.36 + 0.17 * Math.cos(x / 23 - d / 31);
       if (scatter() > density || clearing(x, d)) continue;
       if (
-        approaches.some(
+        landmarks.some(
           (p) => Math.abs(x - p.x) < 10 && d > p.d - 65 && d < p.d + 55,
         )
       )
@@ -246,7 +303,6 @@ for (const tree of trees) {
 
 // A straight park line with space on either side to bypass the jumps.
 // The same surface is sampled by the ski contacts and the visible snow mesh.
-export const lips = Array.from({ length: 12 }, (_, i) => 45 + 200 * i);
 export function parkBase(x, d) {
   return (
     -0.29 * d +
@@ -255,14 +311,12 @@ export function parkBase(x, d) {
   );
 }
 export function ramp(x, d) {
-  const i = Math.round((d - 45) / 200);
+  const i = Math.round((d - lips[0]) / 200);
   if (i < 0 || i >= lips.length) return 0;
   const offset = d - lips[i];
   if (offset < -14 || offset > 5) return 0;
-  const side = clamp((8 - Math.abs(x)) / 3, 0, 1);
+  const side = clamp((8 - Math.abs(x - park.x)) / 3, 0, 1);
   const rise = offset <= 0 ? (1 + offset / 14) ** 2 : 1 - offset / 5;
   return side * rise * (i === 0 ? 2.85 : 2.55);
 }
-export function surface(x, d, park) {
-  return park ? parkBase(x, d) + ramp(x, d) : height(x, d);
-}
+export const surface = height;

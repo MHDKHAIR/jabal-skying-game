@@ -1,7 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Group, PlaneGeometry } from "three";
-import { line, powderDepth, trailOffset } from "../src/mountain.js";
+import {
+  park,
+  upper,
+  line,
+  powderDepth,
+  trailOffset,
+} from "../src/mountain.js";
 import { newRun, recover, step } from "../src/run.js";
 import { check, xp } from "../src/progress.js";
 import { tracks } from "../src/tracks.js";
@@ -9,25 +15,27 @@ import { snowTile } from "../src/snow.js";
 import { meshHeight } from "../src/landscape.js";
 
 test("all trails stay packed, with deeper drifts under snowfall", () => {
-  for (let d = 0; d <= 2400; d += 19)
+  for (let d = 0; d < upper; d += 19)
     for (const lane of [-1, 0, 1]) {
       const x = line(d, lane);
-      assert.ok(Math.abs(trailOffset(x, d, false)) < 1e-8);
+      assert.ok(Math.abs(trailOffset(x, d)) < 1e-8);
       for (const side of [-1, 1]) {
-        assert.equal(powderDepth(x + side * 8, d, false, 1), 0);
-        const a = powderDepth(x + side * 16, d, false, 0);
+        assert.equal(powderDepth(x + side * 8, d, 1), 0);
+        const a = powderDepth(x + side * 16, d, 0);
         assert.ok(a > 0.1 && a < 0.42);
-        assert.ok(
-          Math.abs(powderDepth(x + side * 16, d, false, 1) - a - 0.16) < 1e-9,
-        );
-        assert.equal(powderDepth(side * 11, d, true, 1), 0);
+        assert.ok(Math.abs(powderDepth(x + side * 16, d, 1) - a - 0.16) < 1e-9);
+        assert.equal(powderDepth(park.x + side * 11, park.d + d * 0.9, 1), 0);
       }
     }
 });
 
 test("in loose snow skis sink less at speed, meet more drag and turn more slowly", () => {
   function sample(x, speed) {
-    const r = Object.assign(newRun(true), { x, speed, invincible: 1 });
+    const r = Object.assign(newRun(true), {
+      x: park.x + x,
+      speed,
+      invincible: 1,
+    });
     for (let i = 0; i < 9; i++) step(r, { right: true }, 1, 1 / 90);
     return r;
   }
@@ -45,7 +53,7 @@ test("in loose snow skis sink less at speed, meet more drag and turn more slowly
 });
 
 test("airborne distance is excluded from powder achievements", () => {
-  const r = Object.assign(newRun(true), { x: 16, offPiste: 149.99 });
+  const r = Object.assign(newRun(true), { x: park.x + 16, offPiste: 149.99 });
   step(r, { jump: true }, 1, 1 / 90);
   assert.ok(r.air);
   for (let i = 0; i < 45; i++) step(r, {}, 1, 1 / 90);

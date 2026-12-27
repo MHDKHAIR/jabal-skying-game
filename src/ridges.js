@@ -3,7 +3,7 @@ import { surface } from "./mountain.js";
 
 // Continuous in world coordinates, including where adjacent terrain chunks meet.
 // A broad glacial valley, buttresses and fractured strata at progressively smaller scales.
-export function ridgePoint(side, d, t, park) {
+export function ridgePoint(side, d, t) {
   const a = d + side * 323;
   const toe = 216 + 6 * Math.sin(a * 0.031) + 4 * Math.sin(a * 0.09);
   const x = toe + 8 + 92 * t;
@@ -19,7 +19,7 @@ export function ridgePoint(side, d, t, park) {
     2.8 * Math.cos(a * 0.67 - t * 21) +
     1.8 * Math.sin(1.67 * a + t * 59);
   const y =
-    surface(side * toe, d, park) -
+    surface(side * toe, d) -
     9 +
     peak * Math.sin(Math.PI * 0.72 * t) ** 1.38 +
     strata * Math.min(1, 10 * t);
@@ -74,14 +74,14 @@ export function stone({ rockColor, rockNormal }, detail, storm) {
   };
   return mat;
 }
-export function cliffs(chunk, start, park, material) {
+export function cliffs(chunk, start, material) {
   for (const side of [-1, 1]) {
     const grid = new T.PlaneGeometry(1, 1, 32, 48);
     const { position, uv } = grid.attributes;
     for (let i = 0; i < position.count; i++) {
       const t = side === 1 ? uv.getX(i) : 1 - uv.getX(i);
       const d = start + 128 * uv.getY(i);
-      const p = ridgePoint(side, d, t, park);
+      const p = ridgePoint(side, d, t);
       position.setXYZ(i, ...p);
       uv.setXY(i, d / 24 + t * 0.7, (p[1] + 0.14 * d + 56 * t) / 24);
     }

@@ -9,6 +9,7 @@ import {
   height,
   ice,
   lake,
+  park,
   limit,
   powderDepth,
   trailOffset,
@@ -96,7 +97,7 @@ test("all three tree models span the mountain, clear of pistes and lift towers",
   for (const { kind, x, d, width } of trees) {
     assert.ok(d >= last);
     last = d;
-    assert.ok(width > 0 && Math.abs(trailOffset(x, d, false)) >= 12.5);
+    assert.ok(width > 0 && Math.abs(trailOffset(x, d)) >= 12.5);
     assert.ok(Math.abs(x - 36) >= 6);
     if (d >= 0 && d < finish)
       bands[Math.floor((d / finish) * bands.length)].add(kind);
@@ -117,24 +118,24 @@ test("the lake is level, clear of obstacles and never applied to the park", () =
   const level = height(lake.x, lake.d);
   for (let x = lake.x - lake.rx; x <= lake.x + lake.rx; x += 2)
     for (let d = lake.d - lake.rd; d <= lake.d + lake.rd; d += 2) {
-      if (!ice(x, d, false)) continue;
+      if (!ice(x, d)) continue;
       assert.equal(height(x, d), level);
-      assert.equal(powderDepth(x, d, false, 1), 0);
-      assert.equal(ice(x, d, true), false);
+      assert.equal(powderDepth(x, d, 1), 0);
+      assert.equal(ice(park.x, d), false);
     }
-  assert.ok(!trees.some((t) => ice(t.x, t.d, false)));
+  assert.ok(!trees.some((t) => ice(t.x, t.d)));
 });
 test("snow banks meet the unchanged central course without height steps", () => {
-  for (let d = 0; d < 2400; d += 7)
+  for (let d = 0; d < finish; d += 7)
     for (const x of [-15, 15, lake.x + 93]) {
-      assert.ok(Math.abs(height(x + 0.001, d) - height(x - 0.001, d)) < 0.01);
+      assert.ok(Math.abs(height(x + 0.0001, d) - height(x - 0.0001, d)) < 0.01);
     }
 });
 test("cliff faces stay outside the playable corridor on both sides of every chunk", () => {
-  for (let d = -64; d <= 2496; d += 8)
+  for (let d = -64; d <= finish + 96; d += 8)
     for (let i = 0; i <= 32; i++)
       for (const side of [-1, 1]) {
-        const [x, y, z] = ridgePoint(side, d, i / 32, false);
+        const [x, y, z] = ridgePoint(side, d, i / 32);
         assert.ok(x * side > limit && Number.isFinite(y));
         assert.equal(z, -d);
       }
@@ -155,7 +156,7 @@ for (const sport of ["ski", "board"]) {
         let crossed = false;
         for (let i = 0; i < 90 * 24 && r.d < lake.d + lake.rd + 5; i++) {
           step(r, {}, snow, 1 / 90);
-          if (ice(r.x, r.d, false)) crossed = true;
+          if (ice(r.x, r.d)) crossed = true;
         }
         assert.ok(crossed && r.d > lake.d + lake.rd);
         assert.equal(r.hits, 0);

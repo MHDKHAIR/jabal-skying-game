@@ -1,29 +1,38 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { newRun, step, recover } from "../src/run.js";
-import { rings } from "../src/flight.js";
+import { launch, rings } from "../src/flight.js";
 import { finish, surface } from "../src/mountain.js";
 import { check, load } from "../src/progress.js";
-import { setTravel, board, travelTo } from "../src/resort.js";
+import { destinations, setTravel, board, travelTo } from "../src/resort.js";
 import { skiers, createSkier } from "../src/skier.js";
 import { skeleton, makeMotion } from "../src/motion.js";
 import { fallPose } from "../src/fall.js";
 
 const dt = 1 / 90;
-const create = (sport, park = false) => newRun(park, skiers[0], sport);
+function create(sport, park = false) {
+  if (sport !== "wing") return newRun(park, skiers[0], sport);
+  const r = newRun(false, skiers[0]);
+  travelTo(
+    r,
+    destinations.findIndex((p) => p.name === "West Cliff"),
+  );
+  assert.ok(launch(r));
+  return r;
+}
 for (const snow of [0, 1]) {
   const label = snow ? "snowy" : "clear";
   test(
     label + " wingsuit course can be flown entirely through the centres",
     () => {
       const r = create("wing");
-      for (let i = 0; i < 120 * 90 && !r.done; i++) {
+      for (let i = 0; i < 190 * 90 && !r.flightResult; i++) {
         const ring = rings[r.ringIndex];
         // Anticipate the time needed to level out after banking.
         const dx = ring
           ? ring.x - r.x - (r.turn * 0.37 + r.lean * 0.17) * r.speed
           : 0;
-        const y = surface(r.x, r.d, false) + r.jump;
+        const y = surface(r.x, r.d) + r.jump;
         step(
           r,
           {
@@ -35,14 +44,16 @@ for (const snow of [0, 1]) {
           dt,
         );
       }
-      assert.ok(r.done && !r.rescued);
+      assert.ok(r.flightResult.complete && !r.rescued);
       assert.equal(r.d, finish);
-      assert.equal(r.canopy, 1);
+      assert.equal(r.canopy, 0);
+      assert.equal(r.bags, 1);
+      assert.equal(r.sport, "ski");
       assert.equal(r.jump, 0);
       assert.equal(r.speed, 0);
       assert.equal(r.rings, 12);
       assert.equal(r.precision, 12);
-      assert.equal(r.score, 3000);
+      assert.equal(r.flightScore, 3000);
       const p = load();
       check(r, p);
       assert.deepEqual(p.earned, [18, 19, 20]);
@@ -50,11 +61,11 @@ for (const snow of [0, 1]) {
   );
   test(label + " snowboard park supports a backflip off every kicker", () => {
     const r = create("board", true);
-    for (let i = 0; i < 240 * 90 && !r.done; i++) {
+    for (let i = 0; i < 240 * 90 && !r.parkResult; i++) {
       if (!r.air) r.pending = "back";
       step(r, {}, snow, dt);
     }
-    assert.ok(r.done);
+    assert.equal(r.parkResult.score, r.score);
     assert.equal(r.launches, 12);
     assert.equal(r.flips, 12);
     assert.equal(r.landed, 12);
@@ -68,6 +79,10 @@ for (const snow of [0, 1]) {
 test("diving gains speed and loses altitude compared to pulling up", () => {
   const dive = create("wing"),
     lift = create("wing");
+  for (let i = 0; i < 120; i++) {
+    step(dive, {}, 0, dt);
+    step(lift, {}, 0, dt);
+  }
   for (let i = 0; i < 90; i++) {
     step(dive, { push: true }, 0, dt);
     step(lift, { brake: true }, 0, dt);
@@ -80,10 +95,12 @@ test("the reserve prevents a low flight from finishing the course or earning dow
   assert.equal(setTravel(r, "boots"), false);
   assert.equal(travelTo(r, 1), false);
   assert.equal(board(r, 1), false);
+  const resets = r.resets;
   recover(r);
-  assert.equal(r.resets, 0);
-  for (let i = 0; i < 90 * 20 && !r.done; i++) step(r, { push: true }, 0, dt);
-  assert.ok(r.done && r.rescued && r.d < finish);
+  assert.equal(r.resets, resets);
+  for (let i = 0; i < 90 * 20 && !r.flightResult; i++)
+    step(r, { push: true }, 0, dt);
+  assert.ok(r.flightResult && r.rescued && r.d < finish);
   assert.equal(r.jump, 0);
   assert.equal(r.distance, 0);
   assert.deepEqual(check(r, load()), []);
@@ -97,11 +114,11 @@ test("a ring scores only once when passing its edge, and zero beyond it", () => 
     const r = create("wing"),
       ring = rings[0];
     r.d = ring.d - 0.1;
-    r.x = x;
-    r.jump = ring.y + 0.029 - surface(r.x, r.d, false);
+    r.x = ring.x + x;
+    r.jump = ring.y + 0.029 - surface(r.x, r.d);
     for (let i = 0; i < 5; i++) step(r, {}, 0, dt);
     assert.equal(r.ringIndex, 1);
-    assert.equal(r.score, score);
+    assert.equal(r.flightScore, score);
   }
 });
 function bindings(pose) {

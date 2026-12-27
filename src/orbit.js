@@ -23,7 +23,7 @@ export function orbitCamera() {
     active = true;
     radius = clamp(radius * Math.exp(delta * 0.0012), 1.65, 14);
   }
-  function apply(camera, focus, park, riding = false) {
+  function apply(camera, focus, riding = false) {
     if (!active) {
       offset.subVectors(camera.position, focus);
       yaw = Math.atan2(offset.x, offset.z);
@@ -56,18 +56,17 @@ export function orbitCamera() {
       const x = target.x,
         d = -target.z;
       if (
-        !park &&
         chalets.some(
           (h) =>
             Math.abs(x - h.x) < 4.28 &&
             Math.abs(d - h.d) < 4.53 &&
-            target.y < surface(h.x, h.d, false) + 7.8,
+            target.y < surface(h.x, h.d) + 7.8,
         )
       ) {
         reach = Math.max(0.55, distance - desired / 32);
         break;
       }
-      rise = Math.max(rise, (surface(x, d, park) + 0.31 - focus.y) / distance);
+      rise = Math.max(rise, (surface(x, d) + 0.31 - focus.y) / distance);
     }
     offset.y = rise;
     camera.position.copy(focus).addScaledVector(offset, reach);

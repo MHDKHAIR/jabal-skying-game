@@ -57,7 +57,6 @@ export function previewPose(pose, t) {
     impact: 0,
     stun: 0,
     air: null,
-    park: false,
     d: 0,
   };
 }
@@ -581,7 +580,7 @@ function snowboardPose(style, r, m, support) {
 
 function wingsuitPose(style, r) {
   // Fold into the glide gradually as the flyer leaves the ledge.
-  const stand = r.cliff ? 1 - unit(r.time / 0.78) : 0;
+  const stand = r.cliff ? 1 - unit(r.elapsedFlight / 0.78) : 0;
   const open = Math.max(r.canopy, stand),
     flutter = 0.012 * Math.sin(7 * r.time);
   const hips = vec(0, 0.98, 0);

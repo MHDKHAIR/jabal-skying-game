@@ -1,5 +1,7 @@
 import {
   clamp,
+  park,
+  inPark,
   finish,
   ice,
   line,
@@ -14,6 +16,7 @@ import { pivotSteps, stations } from "./resort.js";
 import { updateIdle } from "./idle.js";
 
 const dt = 1 / 90;
+const valley = stations.at(-1).d - 2;
 const levels = [
   { speed: 5.7, width: 6.4, wave: 11 },
   { speed: 10.8, width: 5, wave: 14 },
@@ -60,6 +63,8 @@ function corridor(lane, d) {
   // Keep the central trail clear of chalet corners around the stations.
   if (!lane && stations.some((s) => Math.abs(d - s.d) < 50))
     return { x: Math.min(x, 9), width: 7 };
+  if (inPark(x, d, 23))
+    return { x: park.x + Math.sign(x - park.x) * 21, width: 6 };
   return { x, width: 8 };
 }
 
@@ -97,7 +102,7 @@ function createRider(id, count, rand) {
     waited: false,
     seat: 0,
   });
-  if (id === 5 || id === 10 || id === 15) {
+  if (!lane && id > 0 && id / 5 <= stations.length) {
     const station = stations[id / 5 - 1];
     Object.assign(a, {
       x: 31,
@@ -125,7 +130,7 @@ function choose(a, run, others) {
     ? path.x + Math.sign(Math.cos(a.phase)) * path.width
     : desired;
   let speed = a.pace * (1 - 0.26 * run.snow - 0.07 * run.wind);
-  if (ice(a.x, a.d, false)) speed *= 0.71;
+  if (ice(a.x, a.d)) speed *= 0.71;
   if (a.partner !== null) {
     const friend = others[a.partner];
     const gap = friend.d - a.d;
@@ -204,12 +209,12 @@ function stationStep(a) {
     return;
   }
   if (a.state === "queue") {
-    if (a.timer < 1 && a.d < 2300)
+    if (a.timer < 1 && a.d < valley - 68)
       a.turn = ease(a.turn, -Math.PI / 2, 2.7 * dt);
     if (a.timer > 0) return;
-    if (a.d > 2300) {
+    if (a.d > valley - 68) {
       a.state = "lift";
-      a.timer = 60;
+      a.timer = 120;
       return;
     }
     a.state = "walkOut";
@@ -283,7 +288,7 @@ function ride(a, run, tick, others, rand) {
   }
   if (a.state !== "ride") return stationStep(a);
   if (!a.lead || (tick + a.id) % 9 === 0) choose(a, run, others);
-  const slick = ice(a.x, a.d, false);
+  const slick = ice(a.x, a.d);
   const braking = a.speed > a.target + 0.5;
   const aim = Math.atan2(a.goal - a.x, a.lead);
   const steer = clamp(angle(a.turn, aim) * 3.1, -1, 1);
@@ -315,10 +320,10 @@ function ride(a, run, tick, others, rand) {
     path.x - path.width,
     path.x + path.width,
   );
-  if (!a.lane && a.d >= 2368 && !a.air) {
+  if (!a.lane && a.d >= valley && !a.air) {
     Object.assign(a, {
       state: "walkIn",
-      d: 2368,
+      d: valley,
       travel: "boots",
       stance: 0,
       speed: 0,
@@ -331,7 +336,7 @@ function ride(a, run, tick, others, rand) {
   if (a.d >= finish) {
     Object.assign(a, {
       state: "lift",
-      timer: 58,
+      timer: 118,
       travel: "boots",
       speed: 0,
       stance: 0,
@@ -340,7 +345,7 @@ function ride(a, run, tick, others, rand) {
     });
     return;
   }
-  if (!a.air && a.d > 80 && a.d < 2300) {
+  if (!a.air && a.d > 80 && a.d < valley - 68) {
     const crest = cornices.some(
       (c) => oldD < c.d && a.d >= c.d && Math.abs(a.x - c.x) < 7,
     );
@@ -382,9 +387,7 @@ function ride(a, run, tick, others, rand) {
 // clearance. Fast travel, lifts and replay never sweep across a trail.
 export function riderImpact(r, before, a, oldX, oldD) {
   if (
-    r.done ||
     r.invincible ||
-    r.park ||
     r.sport === "wing" ||
     r.ride ||
     r.stun ||
@@ -541,7 +544,7 @@ export function traffic(count) {
               turn: a.turn,
               boots: a.travel === "boots",
               time: run.time,
-              break: !!(a.air || a.fall || ice(a.x, a.d, false)),
+              break: !!(a.air || a.fall || ice(a.x, a.d)),
             };
             a.trail = [...a.trail.slice(-89), mark];
           }

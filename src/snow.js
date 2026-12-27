@@ -6,6 +6,10 @@ import {
   caveLength,
   caveRadius,
   lake,
+  park,
+  parkEnd,
+  shadeLength,
+  stationGap,
   lips,
   trees,
   random,
@@ -56,14 +60,14 @@ export function snowTile(size = 256) {
 
 // Project each species' silhouette along the sunlight vector. This mask is static,
 // but the shader varies the amount of direct light blocked as clouds roll in.
-function shadeMap(park, treeMaps) {
+function shadeMap(treeMaps) {
   const canvas = document.createElement("canvas");
   canvas.width = 1024;
   canvas.height = 4096;
   const c = canvas.getContext("2d");
   c.fillStyle = "white";
   c.fillRect(0, 0, canvas.width, canvas.height);
-  c.scale(2, 1.6);
+  c.scale(2, canvas.height / shadeLength);
   c.translate(256, 64);
   const stamps = {};
   for (const [kind, texture] of Object.entries(treeMaps)) {
@@ -81,7 +85,6 @@ function shadeMap(park, treeMaps) {
   base.addColorStop(0, "rgba(0,0,0,.8)");
   base.addColorStop(1, "rgba(0,0,0,0)");
   for (const { x, d, h, kind, width } of trees) {
-    if (park && Math.abs(x) < 18) continue;
     c.save();
     c.translate(x, d);
     c.rotate(1.938);
@@ -96,7 +99,7 @@ function shadeMap(park, treeMaps) {
     c.restore();
   }
   // Static cast shadows and contact darkening around the resort.
-  if (!park) {
+  {
     c.fillStyle = "#989898";
     for (const { x, d } of chalets) {
       c.beginPath();
@@ -137,11 +140,12 @@ function shadeMap(park, treeMaps) {
       c.save();
       c.translate(36, d);
       c.rotate(0.36);
-      c.fillRect(0, -0.4, (d - 18) % 1176 === 0 ? 10 : 21, 0.8);
+      c.fillRect(0, -0.4, (d - 18) % stationGap === 0 ? 10 : 21, 0.8);
       c.restore();
     }
   }
-  if (park) {
+  {
+    c.translate(park.x, 0);
     for (const lip of lips) {
       for (const side of [-1, 1]) {
         c.fillStyle = "#6598c5";
@@ -170,7 +174,6 @@ function shadeMap(park, treeMaps) {
 }
 
 export function snowSurface(
-  park,
   treeMaps,
   { snowColor, snowNormal, snowArm, photo },
   detailLevel,
@@ -183,7 +186,7 @@ export function snowSurface(
   tile.anisotropy = 4;
   tile.needsUpdate = true;
   const mat = new T.MeshStandardMaterial({
-    map: shadeMap(park, treeMaps),
+    map: shadeMap(treeMaps),
     roughness: 0.83,
   });
   const basin = new T.Vector4(lake.x, lake.d, lake.rx, lake.rd);
@@ -199,24 +202,26 @@ export function snowSurface(
     });
     shader.uniforms.storm = mat.userData.storm;
     shader.uniforms.relief = { value: tile };
-    shader.uniforms.park = { value: park };
     shader.fragmentShader =
       alpsShader +
-      "uniform vec4 basin; uniform sampler2D snowColor,snowNormal,snowArm; uniform float quality; uniform sampler2D relief;\nuniform float storm;\nuniform bool park;\n" +
+      "uniform vec4 basin; uniform sampler2D snowColor,snowNormal,snowArm; uniform float quality; uniform sampler2D relief;\nuniform float storm;\n\n" +
       shader.fragmentShader
         .replace(
           "#include <map_fragment>",
           `
-        vec2 p=vMapUv*vec2(512.,2560.)-vec2(256.,64.);
+        vec2 p=vMapUv*vec2(512.,${shadeLength}.)-vec2(256.,64.);
         vec3 mask=texture2D(map,vMapUv).rgb;
         float shade=1.-max(max(mask.r,mask.g),mask.b);
         vec3 paint=mask/max(.02,1.-shade);
         // Keep the piste stripes tangent to the curving centre of each trail.
         float span=88.+11.*cos(p.y/50.);
         float u=p.x-12.*sin(p.y/68.)+7.*sin(p.y/39.);
-        u=park?p.x:u-span*clamp(floor(u/span+.5),-1.,1.);
+        u=u-span*clamp(floor(u/span+.5),-1.,1.);
         float outerLane=p.x-sign(p.x)*(154.+9.*sin(p.y/73.)+5.*sin(p.y/39.));
-        if(!park && abs(p.x)>110. && abs(outerLane)<abs(u))u=outerLane;
+        if(abs(outerLane)<abs(u))u=outerLane;
+        float lane=p.x-(${park.x}.);
+        bool park=p.y>=${park.d}. && p.y<=${parkEnd}. && abs(lane)<=18. && abs(lane)<abs(u);
+        if(park)u=lane;
         vec3 drift=texture2D(relief,p*vec2(.042,.073)).xyz-.5;
         vec3 detail=texture2D(relief,p*vec2(.19,.29)).xyz-.5;
         vec3 grain=texture2D(relief,p*.82).xyz-.5;
@@ -248,7 +253,7 @@ export function snowSurface(
         float occlusion=mix(1.,arm.x,.47);
         diffuseColor.rgb=base*paint*paint*(1.+reliefLight)*coat*occlusion;
         float shore=length((p-basin.xy)/basin.zw);
-        float ice=park?0.:1.-smoothstep(.92,1.04,shore+.043*drift.z+.038*detail.z);
+        float ice=1.-smoothstep(.92,1.04,shore+.043*drift.z+.038*detail.z);
         if(ice>0.){
           // Frost feathers in from the shore. Thin stress lines follow the drift field.
           float vein=abs(drift.z+.177*detail.z+.05*grain.z);

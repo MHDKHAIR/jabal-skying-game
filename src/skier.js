@@ -236,7 +236,7 @@ function risePose(style, r, state) {
     new T.Vector3(0, 1, 0),
     r.turn,
   );
-  const origin = new T.Vector3(r.x, surface(r.x, r.d, r.park) + 0.017, -r.d);
+  const origin = new T.Vector3(r.x, surface(r.x, r.d) + 0.017, -r.d);
   const hips = f.points.hips
     .clone()
     .sub(origin)

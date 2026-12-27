@@ -7,7 +7,6 @@ import {
   height,
   random,
 } from "./mountain.js";
-import { ledgeHeight } from "./flight.js";
 
 // Sweep a closed horseshoe section downhill. The snow remains the floor,
 // so tracks, bindings and the side walls follow the same terrain.
@@ -156,38 +155,4 @@ export function buildLandmarks(scene, materials) {
       }
     }
   }
-
-  const cliff = new T.Group();
-  const outline = new T.Shape();
-  outline.moveTo(-2, 1);
-  for (const [x, d] of [
-    [2, 1],
-    [4, -1],
-    [9, -3],
-    [11, -8],
-    [16, -12],
-    [14, -23],
-    [-14, -23],
-    [-12, -10],
-    [-8, -4],
-    [-4, -3],
-  ])
-    outline.lineTo(x, d);
-  for (const [depth, material] of [
-    [52, rock],
-    [0.36, snow],
-  ]) {
-    const geo = new T.ExtrudeGeometry(outline, { depth, bevelEnabled: false });
-    const uv = geo.attributes.uv;
-    for (let i = 0; i < uv.count; i++)
-      uv.setXY(i, uv.getX(i) / 6, uv.getY(i) / 6);
-    geo.rotateX(-Math.PI / 2);
-    const mesh = new T.Mesh(geo, material);
-    mesh.position.y = ledgeHeight - depth - (material === rock ? 0.36 : 0);
-    cliff.add(mesh);
-  }
-  scene.add(cliff);
-  return (r) => {
-    cliff.visible = !!r.cliff && r.d < 400;
-  };
 }

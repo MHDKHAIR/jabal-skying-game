@@ -15,7 +15,7 @@ export function beginFall(r, hit, obstacle) {
   const style = r.style,
     scale = style.scale;
   const slope = rotation(r.pitch, -r.turn, r.bank);
-  const origin = vec(r.x, surface(r.x, r.d, r.park) + r.jump + 0.017, -r.d);
+  const origin = vec(r.x, surface(r.x, r.d) + r.jump + 0.017, -r.d);
   const pivot = vec(0, 0.77 * scale, 0);
   const initial = makeMotion()(
     { ...r, jump: r.air ? Math.max(0.4, r.jump) : 0 },
@@ -195,7 +195,7 @@ export function advanceFall(r, dt) {
   const f = r.fall,
     p = {},
     velocities = {};
-  const floor = (x, z) => surface(x, -z, r.park);
+  const floor = (x, z) => surface(x, -z);
   const hit = f.obstacle;
   for (const { key } of f.nodes) {
     p[key] = f.points[key].clone().addScaledVector(f.velocities[key], dt);

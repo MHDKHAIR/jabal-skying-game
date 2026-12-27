@@ -62,8 +62,8 @@ test("wind lifts powder ahead in sunshine, follows terrain and avoids caves and 
       const x = grains.getX(i),
         y = grains.getY(i),
         d = -grains.getZ(i);
-      assert.ok(y > surface(x, d, false));
-      assert.ok(!ice(x, d, false));
+      assert.ok(y > surface(x, d));
+      assert.ok(!ice(x, d));
       for (const c of caves)
         assert.ok(
           Math.abs(x - c.x) >= caveRadius ||
@@ -73,7 +73,7 @@ test("wind lifts powder ahead in sunshine, follows terrain and avoids caves and 
         Math.abs(x - r.x) < 6 &&
         d > r.d &&
         d < r.d + 18 &&
-        y - surface(x, d, false) > 0.3
+        y - surface(x, d) > 0.3
       )
         ahead++;
     }

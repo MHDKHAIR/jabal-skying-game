@@ -32,7 +32,12 @@ export function qualityKey(key) {
   return Object.hasOwn(presets, key) ? key : "auto";
 }
 
-export const activityLevels = { private: 0, quiet: 20, normal: 60, busy: 100 };
+export const activityLevels = {
+  private: 0,
+  quiet: 150,
+  normal: 225,
+  busy: 300,
+};
 export function activityKey(key) {
   return Object.hasOwn(activityLevels, key) ? key : "normal";
 }
