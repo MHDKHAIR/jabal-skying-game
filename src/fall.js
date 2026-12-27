@@ -1,6 +1,7 @@
 import { Euler, Matrix4, Quaternion, Vector3 } from "three";
 import { clamp, surface } from "./mountain.js";
 import { makeMotion, skeleton } from "./motion.js";
+import { rideYaw } from "./freestyle.js";
 
 const vec = (...args) => new Vector3(...args);
 const rotation = (x, y, z) =>
@@ -25,9 +26,9 @@ export function beginFall(r, hit, obstacle) {
   const joints = skeleton(style, r, initial);
   if (r.air) {
     origin.add(pivot.clone().applyQuaternion(slope));
-    slope.multiply(rotation(r.air.pitch, r.air.yaw, r.air.roll));
+    slope.multiply(rotation(r.air.pitch, r.air.yaw + rideYaw(r), r.air.roll));
     origin.sub(pivot.applyQuaternion(slope));
-  }
+  } else if (r.switchRide) slope.multiply(rotation(0, Math.PI, 0));
   const world = (v) =>
     v.clone().multiplyScalar(scale).applyQuaternion(slope).add(origin);
   const torso = (v) => world(v.applyQuaternion(joints.spine).add(joints.hips));

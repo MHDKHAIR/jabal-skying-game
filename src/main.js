@@ -214,6 +214,7 @@ function controls() {
     ["Brake", "S or ↓"],
     ["Tuck for speed", "Shift"],
     ["Jump", "Space"],
+    ["Ride switch / turn 180° in the air", "T"],
     ["Queue park backflip", "F before ramp"],
     ["Front / back flip", "W / S or ↑ / ↓"],
     ["Spin 360°", "A / D or ← / →"],
@@ -423,6 +424,7 @@ async function start() {
       <button data-action="travel" data-travel="ski"><kbd>1</kbd><span></span></button>
       <button data-action="travel" data-travel="tour"><kbd>2</kbd>Walk on skis</button>
       <button data-action="travel" data-travel="boots"><kbd>3</kbd>Boots</button>
+      <button data-action="switch" title="Turn 180° (T)"><kbd>T</kbd><span>Switch</span></button>
       <button data-action="swap" hidden><kbd>G</kbd><span></span></button>
     </div>
     <button class="carry" data-action="carry" hidden>${icon("Backpack")}<span></span></button>
@@ -574,6 +576,8 @@ function travelHud() {
     !!run.canopy,
     !!run.dropped,
     !!run.air,
+    run.switchRide,
+    run.air?.switchTime != null,
     !!run.stun,
     run.ride?.to,
     station,
@@ -592,6 +596,14 @@ function travelHud() {
   hud.classList.toggle("recovering", !!run.stun || !!run.dropped);
   hud.classList.toggle("down", !!run.stun);
   const snowboard = run.sport === "board";
+  const stance = $('[data-action="switch"]');
+  stance.hidden = wing || walking;
+  stance.disabled = run.air?.switchTime != null;
+  stance.querySelector("span").textContent = stance.disabled
+    ? "180°"
+    : run.switchRide
+      ? "Forward"
+      : "Switch";
   $(".hud").classList.toggle("board", snowboard);
   hud.classList.toggle("ski", run.sport === "ski");
   $('[data-travel="ski"] span').textContent = sports[run.sport];
@@ -750,7 +762,7 @@ function renderRun(dt) {
   if (air)
     hint = touch
       ? "Tap a trick · Finish upright"
-      : "W / S  Flip    ·    A / D  Spin    ·    Q / E  Roll    ·    Z / X  Grab";
+      : "W / S  Flip    ·    A / D  Spin    ·    T  180°    ·    Q / E  Roll    ·    Z / X  Grab";
   else if (run.ride || run.rising) hint = "";
   else if (run.dropped)
     hint =
@@ -847,7 +859,7 @@ function frame(t) {
       if (advanceTraffic) run.traffic = advanceTraffic(run, previousTick);
       run.wildlife = advanceWildlife(run);
       recording.record(run, keys);
-      keys.launch = keys.jump = false;
+      keys.launch = keys.jump = keys.switchStance = false;
       keys.trick = null;
       acc -= 1 / 90;
     }
@@ -923,6 +935,9 @@ document.addEventListener("click", async (e) => {
       return;
     case "swap":
       return changeGear();
+    case "switch":
+      if (mode === "run") keys.switchStance = true;
+      return;
     case "launch":
       return requestLaunch();
     case "travel":
@@ -1101,6 +1116,10 @@ window.addEventListener("keydown", (e) => {
   if (e.code === "KeyL") return requestLaunch();
   if (e.code === "KeyG") return changeGear();
   if (e.code === "KeyB") return toggleCarry();
+  if (e.code === "KeyT") {
+    keys.switchStance = true;
+    return;
+  }
   if (/^Digit[123]$/.test(e.code))
     return switchMode(modes[Number(e.code[5]) - 1]);
   if (run.ride && e.code !== "Escape") return;

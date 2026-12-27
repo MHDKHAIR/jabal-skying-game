@@ -42,6 +42,7 @@ export function newRun(
     parkSport: null,
     style,
     travel: "ski",
+    switchRide: false,
     stance: 1,
     carry: true,
     walked: 0,
@@ -130,6 +131,7 @@ export function recover(run) {
     depth: 0,
     sink: 0,
     speed: run.travel === "ski" ? 4 : 0,
+    switchRide: false,
     walkSpeed: 0,
     skid: 0,
     gait: 0,
@@ -187,11 +189,14 @@ export function crash(r, reason, hit, obstacle) {
   r.air = null;
   r.jump = r.vy = 0;
 }
-function takeoff(r, ground, slope, boost) {
-  r.air = flight();
+function takeoff(r, ground, slope, boost, pivotHop = false) {
+  r.air = flight(r.switchRide);
   r.depth = r.sink = 0;
-  r.air.queued = r.pending;
-  r.pending = null;
+  r.air.pivotHop = pivotHop;
+  if (!pivotHop) {
+    r.air.queued = r.pending;
+    r.pending = null;
+  }
   r.airtime = 0;
   r.air.y = ground;
   r.pitch = Math.atan(slope);
@@ -211,6 +216,7 @@ function touchDown(r, snow) {
     return;
   }
   r.impact = Math.min(1, hit / 9);
+  r.switchRide = result.switchRide;
   r.sink = Math.min(0.16, r.depth * 0.43 * r.impact);
   r.landing = { ...result, time: r.time };
   r.bestAir = Math.max(r.bestAir, r.airtime);
@@ -296,6 +302,9 @@ function glide(r, k, snow, dt) {
   if (k.jump) {
     const pop = (5.8 + 0.027 * r.speed) * (1 - 0.14 * loose);
     takeoff(r, surface(r.x, r.d), ski.slope, pop);
+  } else if (k.switchStance) {
+    // Unweight both edges for a short hop. Save any queued ramp trick.
+    takeoff(r, surface(r.x, r.d), ski.slope, 3.45, true);
   }
 }
 
@@ -361,6 +370,7 @@ function advanceRun(r, k, snow, dt) {
   const ground = surface(r.x, r.d);
   if (!r.air) glide(r, k, snow, dt);
   if (r.air) {
+    if (k.switchStance && r.air.switchTime === null) r.air.switchTime = 0;
     r.speed *= Math.exp(-0.0012 * r.speed * dt);
     r.lean *= Math.exp(-6 * dt);
     r.balance *= Math.exp(-6 * dt);

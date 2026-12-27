@@ -53,7 +53,7 @@ export function interpolate(previous, r, t) {
     frame.fall = interpolateFall(previous.fall, r.fall, t);
   if (previous.air && r.air) {
     frame.air = { ...r.air };
-    for (const key of ["roll", "yaw", "pitch"])
+    for (const key of ["roll", "yaw", "pitch", "stanceYaw"])
       frame.air[key] = angle(previous.air[key], r.air[key], t);
   }
   return frame;
@@ -130,6 +130,8 @@ export function suspension() {
     const rotation = new Quaternion().setFromEuler(
       new Euler(bodyPitch, -r.turn, bodyBank, "YXZ"),
     );
+    const facing = r.switchRide ? Math.PI : 0;
+    if (facing) rotation.multiply(new Quaternion(0, 1, 0, 0));
     const inverse = rotation.clone().invert();
 
     function plant(foot, orient, scale, edge, brakeYaw) {
@@ -142,7 +144,7 @@ export function suspension() {
         .applyQuaternion(rotation);
       const x = r.x + offset.x,
         d = r.d - offset.z;
-      const yaw = r.turn - brakeYaw;
+      const yaw = r.turn - facing - brakeYaw;
       const sx = Math.sin(yaw),
         sd = Math.cos(yaw);
       const sample = (f, b) => height(x + sx * f + sd * b, d + sd * f - sx * b);

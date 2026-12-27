@@ -84,6 +84,7 @@ export function setTravel(r, travel) {
   if (r.travel === travel) return true;
   if (travel !== "ski") r.downhillStart = null;
   r.travel = travel;
+  r.switchRide = false;
   r.skid = 0;
   Object.assign(r, {
     stillTime: 0,

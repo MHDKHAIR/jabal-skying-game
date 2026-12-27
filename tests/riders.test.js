@@ -8,6 +8,7 @@ import {
   travelTo,
   board,
   walkable,
+  stations,
 } from "../src/resort.js";
 import { nearestGear, collectGear, pickupReach } from "../src/recovery.js";
 import { riderProfile, riderImpact, traffic } from "../src/traffic.js";
@@ -156,6 +157,35 @@ for (const sport of ["ski", "board"]) {
     },
   );
 }
+
+test("skiers and snowboarders leaving stations stagger their breaks and resume downhill", () => {
+  const distances = [];
+  for (const [i, id] of [5, 10, 15].entries()) {
+    const r = newPlayerRun(),
+      move = traffic(30);
+    r.d = stations[i].d;
+    let rider = move(r).riders.find((a) => a.id === id);
+    const start = rider.d;
+    function advanceRider() {
+      // Follow outside the range that triggers falls and avoidance.
+      r.d = rider.d + 120;
+      const time = r.time;
+      r.time += dt;
+      rider = move(r, { time }).riders.find((a) => a.id === id);
+    }
+    while (rider.state !== "rest" && r.time < 150) advanceRider();
+    assert.equal(rider.state, "rest");
+    const stoppedAt = rider.d;
+    distances.push(stoppedAt - start);
+    // Allow the longest scheduled break (9 s) and one second to accelerate.
+    for (let i = 0; i < 10 * 90; i++) advanceRider();
+    assert.equal(rider.state, "ride");
+    assert.ok(rider.d > stoppedAt + 0.5);
+    assert.equal(rider.seat, 0);
+  }
+  // The first stops should vary by more than just braking distance.
+  assert.ok(Math.max(...distances) - Math.min(...distances) > 50);
+});
 
 test("relative sweeps ignore overhead jumps, lift travel, wingsuits and resets", () => {
   for (const props of [

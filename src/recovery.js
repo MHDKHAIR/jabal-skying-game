@@ -1,7 +1,7 @@
 import { clamp, finish, limit, surface, trees } from "./mountain.js";
 import { walkable } from "./resort.js";
 
-export const riseSeconds = 1.35;
+export const riseSeconds = 1.4;
 export const pickupReach = 1.55;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.d - b.d);
 export function nearestGear(r) {
@@ -84,11 +84,12 @@ function restingGear(r, spot) {
 export function standUp(r) {
   const spot = site(r, r.fall.points.hips);
   r.dropped = restingGear(r, spot);
-  r.rising = { fall: r.fall, start: r.time };
+  r.rising = { fall: r.fall, start: r.time, turn: r.turn };
   Object.assign(r, {
     x: spot.x,
     d: spot.d,
     travel: "boots",
+    switchRide: false,
     stance: 0,
     carry: false,
     fall: null,

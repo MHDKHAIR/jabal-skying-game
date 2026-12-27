@@ -71,6 +71,20 @@ test("tucks and landings lower the hips while braking spreads the skis", () => {
   }
 });
 
+test("switch riders open their shoulders and look downhill with the equipment reversed", () => {
+  const forward = (rotation) => new Vector3(0, 0, -1).applyQuaternion(rotation);
+  for (const sport of ["ski", "board"]) {
+    const run = { ...previewPose("carve", 0), sport, switchRide: true };
+    const body = pose(run);
+    // In switch the local +Z axis points downhill.
+    assert.ok(forward(body.boardRotation ?? body.sides[0].orient).z < -0.99);
+    const gaze = forward(body.head).applyQuaternion(body.spine);
+    assert.ok(gaze.z > 0.9);
+    assert.ok(Math.abs(gaze.y) < 0.1);
+    assert.ok(forward(body.spine).z > forward(body.pelvis).z + 0.25);
+  }
+});
+
 test("either glove reaches its ski with or without a simultaneous trick", () => {
   for (const skier of skiers)
     for (const grab of [-1, 1])

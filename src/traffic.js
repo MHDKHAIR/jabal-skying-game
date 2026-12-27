@@ -138,10 +138,9 @@ function choose(a, run, others) {
       speed =
         (a.pace + friend.pace) * 0.5 * (1 - 0.26 * run.snow) +
         clamp(gap * 0.1, -4, 4);
-      if (gap < -32 && !a.waited) {
-        a.stopAt = a.d;
-        a.waited = true;
-      }
+      // Wait only once until the companion has caught up.
+      if (gap >= -12) a.waited = false;
+      if (gap < -32 && !a.waited) a.stopAt = a.d;
     }
   }
   let nearest = Infinity;
@@ -179,25 +178,31 @@ function choose(a, run, others) {
   a.lead = lead;
 }
 
-function stationStep(a) {
+function resumeRide(a, rand) {
+  a.waited = a.state === "rest";
+  a.state = "ride";
+  // Replan on the first moving tick, before a cached stop can trigger again.
+  a.lead = 0;
+  a.stopAt = a.d + 220 + rand() * 500;
+}
+
+function stationStep(a, rand) {
   a.timer -= dt;
   if (a.state === "lift") {
     if (a.timer <= 0) {
-      if (a.lane)
+      if (a.lane) {
         Object.assign(a, {
           d: 0,
           x: line(0, a.lane),
           speed: 3,
           turn: 0,
-          state: "ride",
           travel: "ski",
           stance: 1,
-          stopAt: 300,
           nextJump: 150,
           lap: a.lap + 1,
-          lead: 0,
         });
-      else
+        resumeRide(a, rand);
+      } else
         Object.assign(a, {
           d: 16,
           x: 32,
@@ -242,16 +247,16 @@ function stationStep(a) {
   if (inbound) {
     a.state = "queue";
     a.timer = 3;
-  } else
+  } else {
     Object.assign(a, {
       turn: 0,
       travel: "ski",
       stance: 1,
-      state: "ride",
       speed: 3,
-      stopAt: a.d + 265,
       nextJump: a.d + 190,
     });
+    resumeRide(a, rand);
+  }
 }
 
 function ride(a, run, tick, others, rand) {
@@ -278,15 +283,10 @@ function ride(a, run, tick, others, rand) {
     a.timer -= dt;
     if (a.sport === "board")
       a.seat = ease(a.seat, Number(a.timer > 1), dt * 1.5);
-    if (a.timer <= 0)
-      Object.assign(a, {
-        state: "ride",
-        stopAt: a.d + 220 + rand() * 500,
-        waited: false,
-      });
+    if (a.timer <= 0) resumeRide(a, rand);
     return;
   }
-  if (a.state !== "ride") return stationStep(a);
+  if (a.state !== "ride") return stationStep(a, rand);
   if (!a.lead || (tick + a.id) % 9 === 0) choose(a, run, others);
   const slick = ice(a.x, a.d);
   const braking = a.speed > a.target + 0.5;

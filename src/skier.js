@@ -4,8 +4,7 @@ import * as T from "three";
 import { part, cut, black, trim, steel, white } from "./tailor.js";
 import { helmet, jacket, ski, boot, pole } from "./kit.js";
 import { makeMotion, skeleton } from "./motion.js";
-import { riseSeconds } from "./recovery.js";
-import { surface } from "./mountain.js";
+import { risePose } from "./rise.js";
 
 export const skiers = [
   {
@@ -222,44 +221,6 @@ function limbs(parent, style, s) {
   };
 }
 
-// Resolve the final world-space ragdoll in the new boot stance, then
-// plant hands and feet in a low crouch before extending the knees.
-function risePose(style, r, state) {
-  const t = (r.time - r.rising.start) / riseSeconds;
-  const crouch = 1 - T.MathUtils.smoothstep(t, 0.42, 1);
-  const pose = skeleton(style, { ...r, crouch }, state);
-  if (t >= 0.48) return pose;
-  const blend = 1 - T.MathUtils.smoothstep(t, 0, 0.48);
-  const f = r.rising.fall,
-    down = fallPose(f, style.scale);
-  const yaw = new T.Quaternion().setFromAxisAngle(
-    new T.Vector3(0, 1, 0),
-    r.turn,
-  );
-  const origin = new T.Vector3(r.x, surface(r.x, r.d) + 0.017, -r.d);
-  const hips = f.points.hips
-    .clone()
-    .sub(origin)
-    .multiplyScalar(1 / style.scale);
-  pose.hips.lerp(hips.clone().applyQuaternion(yaw), blend);
-  pose.spine.slerp(down.spine.premultiply(yaw), blend);
-  for (const [i, side] of pose.sides.entries()) {
-    const from = down.sides[i];
-    for (const key of [
-      "foot",
-      "ankle",
-      "knee",
-      "hip",
-      "shoulder",
-      "elbow",
-      "wrist",
-    ])
-      side[key].lerp(from[key].add(hips).applyQuaternion(yaw), blend);
-    side.orient.slerp(from.orient.premultiply(yaw), blend);
-  }
-  return pose;
-}
-
 export function createSkier(style) {
   const root = new T.Group();
   root.name = style.name;
@@ -281,7 +242,7 @@ export function createSkier(style) {
     const joints = r.fall
       ? fallPose(r.fall, style.scale)
       : r.rising
-        ? risePose(style, r, state)
+        ? risePose(style, r, state, support)
         : skeleton(style, r, state, support);
     coat.position.copy(joints.hips);
     coat.quaternion.copy(joints.spine);

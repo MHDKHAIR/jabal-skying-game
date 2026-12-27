@@ -14,6 +14,15 @@ A browser game prototype for skiing, snowboarding and wingsuit flying set on a f
 
 The current playable build is **v0.9.9-dev.5**. Select **Play** to start on skis. Weather, traffic, achievements and the replay buffer continue across gear changes, flights and lift trips.
 
+#### Updates · 28 December 2026
+
+- **AI riders** now spread out their breaks along the trail and resume riding when their rest ends. Companions wait once until their partner catches up.
+- **Fall recovery** now starts from the position where the rider landed. The rider braces with a hand, plants one boot and steps up with the other. The camera follows the turn toward the nearest piece of gear.
+- **Switch skiing and snowboarding** let you ride backward while looking downhill over one shoulder. Press **T** or tap **Switch** to turn around. Steering stays the same.
+- **Backward landings** work after a half spin or a flip combined with a 180°. Press **T** early in the flip. Landing sideways, upside down or too hard can still cause a crash.
+
+#### Try the mountain
+
 1. Press **M** or tap the map. Choose **High Pass**, board the gondola to **Summit** and enjoy the ride or skip to arrival.
 2. Choose **West Cliff** on the map. Stand still and press **L** or tap **Wingsuit**. Fly straight toward the first orange ring. **East Cliff** offers a second launch point.
 3. Press **Space** or tap **Open parachute**. Use the same control to release the first canopy, then deploy again to land. Each opening uses one of two bags. The last canopy stays open until touchdown.
@@ -171,6 +180,7 @@ For a first trick, choose **Map → Freestyle Park** and press **1** to ride. St
 | Brake                  | S or down             |
 | Tuck                   | Shift                 |
 | Jump                   | Space                 |
+| Ride switch or turn forward again | T |
 | Stand up after a crash or reset to the trail when equipped | R |
 | Pick up a nearby ski or snowboard | E |
 | Pause or resume        | Escape                |
@@ -181,12 +191,15 @@ For a first trick, choose **Map → Freestyle Park** and press **1** to ride. St
 | ----------------------------------------------------- | --------------------- |
 | Queue or cancel a backflip within 55 m of a park ramp | F                     |
 | Frontflip or backflip in flight                       | W / S or up / down    |
+| Turn 180° during a jump or flip                       | T                     |
 | Left or right 360° spin                               | A / D or left / right |
 | Left or right side flip                               | Q / E                 |
 | Left or right ski grab                                | Hold Z / X for 0.2 s  |
 | Tuck to rotate faster                                 | Hold Shift            |
 
 Tap a direction once per rotation. A second tap queues another trick. On a longer jump try a double flip or a spin with a grab. A grab scores once per ski per jump. Touch controls change to tricks during flight. You can also tap Backflip while approaching a park ramp.
+
+Press **T** or tap **Switch** on snow for a short hop into a backward stance. The rider looks downhill over one shoulder and steering stays the same. Press **T** again or tap **Forward** to turn back. To land a backflip riding switch, jump with **Space**, tap **S** and press **T** early in the flip. Allow about half a second for the 180°. A half turn during a jump scores 125 base points. The short stance change on snow earns no points.
 
 Landing quality depends on orientation relative to the snow and impact speed. Multipliers range from 0.5× for unstable to 2× for perfect. A crash forfeits that jump's points. The personal best time is for downhill only. Park runs compete on total points.
 

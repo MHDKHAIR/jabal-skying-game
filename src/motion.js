@@ -1,11 +1,23 @@
 import { Vector3, Euler, Quaternion } from "three";
 import { clamp } from "./mountain.js";
 import { idleMotion, warmAfter } from "./idle.js";
+import { rideYaw } from "./freestyle.js";
 
 const vec = (...a) => new Vector3(...a);
 const unit = (v) => clamp(v, 0, 1);
 const mix = (from, to, t) => from + (to - from) * t;
 const q = (...a) => new Quaternion().setFromEuler(new Euler(...a, "YXZ"));
+
+// Counter the jacket's tilt so the rider can look down the trail over
+// one shoulder without tipping the helmet sideways in a crouch.
+function lookDownhill(head, spine, reverse, yaw) {
+  if (!reverse) return;
+  const gaze = spine
+    .clone()
+    .invert()
+    .multiply(q(-0.05, yaw, 0));
+  head.slerp(gaze, reverse);
+}
 
 // Solve two rigid segments in the plane defined by the joint and its bend guide.
 // Limit the target instead of lengthening the arm to reach it.
@@ -146,7 +158,6 @@ function footCycle(stride, s) {
 }
 
 function walkingPose(style, r, support) {
-  const crouch = r.crouch ?? 0;
   const boots = r.travel === "boots",
     poles = r.sport !== "board" && !r.dropped;
   const stride = r.stride,
@@ -160,14 +171,13 @@ function walkingPose(style, r, support) {
   const low = boots ? 0.056 : 0;
   const stance = r.stance ?? 0;
   const twist = r.sport === "board" ? stance : 0;
-  const idle = idleMotion(r, style, (1 - weight) * (1 - crouch) * (1 - stance));
+  const idle = idleMotion(r, style, (1 - weight) * (1 - stance));
   const rush = unit((Math.abs(r.walkSpeed ?? r.speed) - 1.6) / 1.1);
   const yaw = swing * 0.095 + idle.shift * 0.04;
   const hips = vec(
     0.046 * transfer + idle.shift * 0.039,
     0.977 -
       low -
-      0.48 * crouch -
       0.08 * stance -
       gait *
         (0.036 +
@@ -176,14 +186,12 @@ function walkingPose(style, r, support) {
           rush * 0.028) +
       0.006 * idle.breath -
       idle.flex,
-    0.02 + 0.16 * crouch + 0.012 * idle.shift,
+    0.02 + 0.012 * idle.shift,
   );
   const feet = [-1, 1].map((s) => {
     const phase = footCycle(stride, s);
     const lift = phase.lift * weight;
-    const z =
-      (phase.travel * (boots ? 1.3 : 1.58) * gait) / style.scale +
-      s * 0.21 * crouch;
+    const z = (phase.travel * (boots ? 1.3 : 1.58) * gait) / style.scale;
     const x = s * ((boots ? 0.113 : 0.155) + 0.024 * lift + 0.02 * pivot);
     const roll = phase.roll * weight * (boots ? 0.36 : 0.055);
     const floor =
@@ -222,7 +230,6 @@ function walkingPose(style, r, support) {
       0.105 * gait -
       0.085 * rush -
       0.14 * Math.max(0, slope) -
-      0.95 * crouch -
       0.014 * idle.breath -
       0.105 * idle.shrug,
     -0.12 * swing - 1.03 * twist + 0.065 * idle.shift + 0.036 * idle.shiver,
@@ -246,12 +253,11 @@ function walkingPose(style, r, support) {
     const hand = vec(
       s * (0.29 + 0.033 * gait) + idle.shift * 0.03,
       hips.y +
-        (poles ? 0.061 : -0.074) -
-        0.34 * crouch +
+        (poles ? 0.061 : -0.074) +
         0.088 * arc ** 2 -
         0.071 * arc +
         0.016 * idle.breath,
-      (poles ? -0.19 : -0.113) + (0.25 + 0.065 * rush) * arc - 0.36 * crouch,
+      (poles ? -0.19 : -0.113) + (0.25 + 0.065 * rush) * arc,
     );
     warmHands(hand, hips, spine, s, idle, poles);
     const arm = bend(
@@ -284,7 +290,12 @@ export function skeleton(style, r, m, support) {
     return walkingPose(style, r, support);
   if (r.sport === "board") return snowboardPose(style, r, m, support);
   if (r.sport === "wing") return wingsuitPose(style, r);
-  const { lean, tuck, speed, balance = 0 } = r;
+  const facing = Math.cos(rideYaw(r));
+  const reverse = (1 - facing) / 2;
+  const { speed } = r;
+  const lean = r.lean * facing;
+  const balance = (r.balance ?? 0) * facing;
+  const tuck = r.tuck * (1 - 0.65 * reverse);
   const { flight, brake, shock, compact, drive, stroke, grab, fall } = m;
   const edge = lean * (1 - flight) * unit(speed / 9);
   const carve = Math.abs(edge);
@@ -316,6 +327,11 @@ export function skeleton(style, r, m, support) {
       0.065 * shock,
     0.048 + 0.202 * low - 0.053 * drive,
   );
+  // Open the hips a little, turn the shoulders farther, then spot the
+  // descent over the shoulder. Keep both bindings facing uphill.
+  const twist = -1.47 * reverse;
+  const armYaw = q(0, twist, 0);
+  const pelvis = q(0, 0.24 * edge - 0.48 * reverse, 0);
   const spine = q(
     -0.095 -
       0.12 * Math.sin(settling * Math.PI) -
@@ -325,7 +341,11 @@ export function skeleton(style, r, m, support) {
       0.03 * pump -
       0.017 * idle.breath -
       0.1 * idle.shrug,
-    0.22 * edge + 0.33 * grab + 0.069 * idle.shift + 0.038 * idle.shiver,
+    twist +
+      0.22 * edge +
+      0.33 * grab +
+      0.069 * idle.shift +
+      0.038 * idle.shiver,
     -0.245 * edge - 0.19 * balance - 0.16 * grab - 0.043 * idle.shift,
   );
   const head = q(
@@ -333,6 +353,7 @@ export function skeleton(style, r, m, support) {
     -0.45 * edge + idle.glance,
     0.17 * edge,
   );
+  lookDownhill(head, spine, reverse, twist - 1.32 + 0.14 * edge + 0.2 * grab);
   const local = (x, y, z) => vec(x, y, z).applyQuaternion(spine).add(hips);
   const sides = [-1, 1].map((s) => {
     const inside = unit(edge * s);
@@ -350,7 +371,7 @@ export function skeleton(style, r, m, support) {
     support?.plant(foot, orient, style.scale, edge, 0.235 * s * brake);
     const ankle = vec(0, 0.154, -0.02).applyQuaternion(orient).add(foot);
     const hip = vec(s * 0.102 * style.build, 0, 0)
-      .applyAxisAngle(vec(0, 1, 0), 0.24 * edge)
+      .applyQuaternion(pelvis)
       .add(hips);
     // The leg is solved from the fixed binding to the moving pelvis.
     const leg = bend(
@@ -388,11 +409,18 @@ export function skeleton(style, r, m, support) {
         0.245 * flight -
         0.309 * reach,
     );
+    hand.sub(hips).applyQuaternion(armYaw).add(hips);
+    hand.x -= reverse * (0.28 + 0.15 * s) * (1 - flight);
+    hand.z += reverse * s * 0.1;
     warmHands(hand, hips, spine, s, idle, true);
     // Reach to the inside edge ahead of the toepiece on the grabbed ski.
     const grip = vec(0, 0.046, -0.303).applyQuaternion(orient).add(foot);
     hand.lerp(grip, hold);
-    const elbowGuide = vec(s * (0.6 + 0.5 * hold), -0.25 - 0.84 * tuck, 1);
+    const elbowGuide = vec(
+      s * (0.6 + 0.5 * hold),
+      -0.25 - 0.84 * tuck,
+      1,
+    ).applyQuaternion(armYaw);
     const arm = bend(shoulder, hand, elbowGuide, 0.327, 0.326);
     const wrist = arm.end;
     // Keep poles a fixed length. Lower the basket into the snow on a pole plant.
@@ -409,6 +437,11 @@ export function skeleton(style, r, m, support) {
     const spread =
       0.25 + 0.2 * carve + 0.19 * flight - 0.12 * tuck + 0.47 * idle.rub;
     const tip = poleTip(wrist, s, spread, vertical);
+    if (reverse)
+      tip
+        .sub(wrist)
+        .applyQuaternion(q(0, -Math.PI * reverse, 0))
+        .add(wrist);
     return {
       s,
       foot,
@@ -423,7 +456,7 @@ export function skeleton(style, r, m, support) {
       grip,
     };
   });
-  return { hips, spine, head, sides };
+  return { hips, pelvis, spine, head, sides };
 }
 
 // Both feet share one deck transform. In deck space +X is the toe edge,
@@ -434,10 +467,12 @@ function snowboardPose(style, r, m, support) {
     skid = r.skid ?? 0,
     stance = r.stance ?? 1;
   const glide = unit(r.speed / 10);
-  const edge = r.lean * glide * (1 - m.flight);
+  const facing = Math.cos(rideYaw(r));
+  const reverse = (1 - facing) / 2;
+  const edge = r.lean * glide * (1 - m.flight) * facing;
   const toe = Math.max(edge, 0),
     heel = Math.max(-edge, 0);
-  const balance = r.balance ?? 0;
+  const balance = (r.balance ?? 0) * facing;
   const reach = Math.abs(m.grab);
   const idle = idleMotion(
     r,
@@ -469,17 +504,22 @@ function snowboardPose(style, r, m, support) {
       0.009 * pulse +
       0.007 * idle.breath -
       idle.flex,
-    -pressure + 0.048 * idle.shift + 0.012 * pulse + 0.058 * m.grab,
+    -pressure * facing + 0.048 * idle.shift + 0.012 * pulse + 0.058 * m.grab,
   )
     .applyQuaternion(deckYaw)
     .add(board);
   const pelvis = q(
     -0.075 - 0.14 * load,
-    -1.39 - skid + 0.08 * edge + 0.045 * idle.shift,
+    -1.39 - 0.36 * reverse - skid + 0.08 * edge + 0.045 * idle.shift,
     0.055 * edge,
   );
   const open =
-    -1.13 * stance - skid * 0.68 + 0.16 * glide + 0.11 * heel - 0.07 * toe;
+    -1.13 * stance -
+    0.88 * reverse -
+    skid * 0.68 +
+    0.16 * glide * facing +
+    0.11 * heel -
+    0.07 * toe;
   const spine = q(
     -0.158 -
       0.49 * load -
@@ -501,14 +541,19 @@ function snowboardPose(style, r, m, support) {
   );
   // A stopped rider can look across the hill. Leave enough neck travel
   // for a glance even when the board is sideways under heavy braking.
-  const gaze = clamp(-open - 0.15 - 0.28 * edge, -1, 0.94 + 0.32 * glide);
+  const gaze = clamp(
+    -Math.PI * reverse - open - 0.15 * facing - 0.28 * edge,
+    -1.26,
+    0.94 + 0.32 * glide,
+  );
   const head = q(
     0.121 + 0.38 * load + 0.11 * r.tuck - idle.chin,
     clamp(gaze * (1 - 0.88 * idle.rub) + idle.glance, -1.16, 1.26),
     0.13 * edge + 0.06 * glide,
   );
+  lookDownhill(head, spine, reverse, open - 0.85 - 0.16 * edge + 0.33 * skid);
   const sides = [-1, 1].map((s) => {
-    const lead = s < 0;
+    const lead = s * facing < 0;
     const foot = vec(0, 0.026, s * 0.273)
       .applyQuaternion(boardRotation)
       .add(board);
@@ -522,7 +567,7 @@ function snowboardPose(style, r, m, support) {
     const guide = vec(
       1,
       0,
-      s * (lead ? 0.35 : 0.21) - 0.14 * glide + 0.12 * edge,
+      s * (lead ? 0.35 : 0.21) - 0.14 * glide * facing + 0.12 * edge,
     ).applyQuaternion(boardRotation);
     const leg = bend(ankle, hip, guide, 0.43, 0.452);
     const shoulder = vec(

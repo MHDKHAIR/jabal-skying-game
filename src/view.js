@@ -5,6 +5,7 @@ import { createSkier, skiers } from "./skier.js";
 import { ski } from "./kit.js";
 import { snowboard } from "./sports.js";
 import { riseSeconds } from "./recovery.js";
+import { rideYaw } from "./freestyle.js";
 export { skiers };
 export { recorder } from "./replay.js";
 export { replayPlayer } from "./player.js";
@@ -469,7 +470,9 @@ export function createView(canvas, initialQuality) {
         .set(0, 0.77 * player.root.scale.x, 0)
         .applyQuaternion(root.quaternion);
       root.position.add(pivot);
-      spin.setFromEuler(euler.set(air.pitch, air.yaw, air.roll, "YXZ"));
+      spin.setFromEuler(
+        euler.set(air.pitch, air.yaw + rideYaw(r), air.roll, "YXZ"),
+      );
       root.quaternion.multiply(spin);
       root.position.sub(
         pivot
@@ -479,7 +482,7 @@ export function createView(canvas, initialQuality) {
     } else if (r.fall) {
       root.quaternion.identity();
       root.position.copy(r.fall.points.hips);
-    }
+    } else if (r.switchRide) root.rotateY(Math.PI);
     if (recorded) playbackFx.update(r, 0, motion.brake, cameraControl.active);
     else fx.update(r, dt, motion.brake, cameraControl.active);
     const { back, cameraY } = body;
@@ -552,7 +555,12 @@ export function createView(canvas, initialQuality) {
       const prior = camera.quaternion.clone();
       const distance =
         Math.max(5.1, 2.8 / camera.aspect) + pair * (1.6 + separation * 0.66);
-      const heading = turn * 0.49 + pair * 0.55;
+      let heading = (r.rising?.turn ?? turn) * 0.49 + pair * 0.55;
+      if (r.rising) {
+        // Arc around the rider when the nearest pickup is behind them.
+        const angle = turn - heading;
+        heading += (1 - t) * Math.atan2(Math.sin(angle), Math.cos(angle));
+      }
       camera.position.lerp(
         new T.Vector3(
           focus.x - distance * Math.sin(heading),

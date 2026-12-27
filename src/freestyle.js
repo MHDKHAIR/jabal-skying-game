@@ -9,8 +9,17 @@ const moves = {
   leftSpin: ["Left 360", "yaw", 1, 0.78, 250],
   rightSpin: ["Right 360", "yaw", -1, 0.78, 250],
 };
-export function flight() {
+// Facing is independent of velocity. Keep the half turn separate so it
+// can overlap a flip without replacing the trick or changing the camera.
+export function rideYaw(r) {
+  return r.air?.stanceYaw ?? (r.switchRide ? Math.PI : 0);
+}
+
+export function flight(switchRide = false) {
   return {
+    stanceYaw: switchRide ? Math.PI : 0,
+    switchFrom: switchRide ? Math.PI : 0,
+    switchTime: null,
     pitch: 0,
     roll: 0,
     yaw: 0,
@@ -26,6 +35,12 @@ export function flight() {
   };
 }
 export function rotate(air, key, tuck, grab, dt) {
+  if (air.switchTime !== null) {
+    air.switchTime += dt;
+    const t = clamp(air.switchTime / 0.54, 0, 1);
+    air.stanceYaw =
+      air.switchFrom + (Math.PI - 2 * air.switchFrom) * t * t * (3 - 2 * t);
+  }
   if (Object.hasOwn(moves, key)) air.queued = key;
   if (!air.active && air.queued) {
     air.active = air.queued;
@@ -67,14 +82,22 @@ export function rotate(air, key, tuck, grab, dt) {
 export function displayTrick(air) {
   const parts = [...air.tricks];
   if (air.active) parts.push(moves[air.active][0]);
+  if (air.switchTime !== null) parts.push("180°");
   if (air.grab && air.held < 0.2) parts.push("Grab");
   return parts.join(" + ");
 }
 export function grade(air, impact, slopeError) {
-  const offset = Math.min(air.rotation, 360 - air.rotation);
+  const spin = air.active?.endsWith("Spin");
+  const yaw = air.stanceYaw + air.yaw;
+  // Both ends of the equipment can lead, but an inverted flip still fails.
+  const yawError = Math.abs(Math.asin(Math.sin(yaw))) * (180 / Math.PI);
+  const offset = Math.max(
+    yawError,
+    spin ? 0 : Math.min(air.rotation, 360 - air.rotation),
+  );
   const error = offset + (Math.abs(slopeError) * 180) / Math.PI;
   // Yaw is more forgiving than contacting the ground on a tip or shoulder.
-  const limit = air.active?.endsWith("Spin") ? 49 : 37;
+  const limit = !air.active || spin ? 49 : 37;
   if (error > limit || impact > 14.5)
     return {
       grade: "Crash",
@@ -98,7 +121,13 @@ export function grade(air, impact, slopeError) {
     tricks.push(moves[air.active][0]);
     base += moves[air.active][4];
   }
+  const switchRide = Math.cos(yaw) < 0;
+  if (switchRide !== !!air.switchFrom && !air.pivotHop) {
+    tricks.push("180°");
+    base += 125;
+  }
   return {
+    switchRide,
     grade,
     score: Math.round(base * factor),
     name: tricks.join(" + "),

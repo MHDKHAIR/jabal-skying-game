@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Vector3 } from "three";
-import { newRun, step, recover } from "../src/run.js";
+import { newRun, newPlayerRun, step, recover, crash } from "../src/run.js";
+import { risePose } from "../src/rise.js";
+import { riseSeconds } from "../src/recovery.js";
+import { suspension } from "../src/suspension.js";
 import { fallPose } from "../src/fall.js";
 import { skiers, createSkier } from "../src/skier.js";
 import { obstacle } from "../src/collision.js";
@@ -120,6 +123,59 @@ test("the moving limbs stay linked, knees bend forward and detached skis clear t
       assert.ok(r.fall.points.nose0.distanceTo(r.fall.points.nose1) > 0.6);
       assert.equal(r.landing.score, 0);
       assert.deepEqual(check(r, { earned: [] }), []);
+    }
+  }
+});
+
+test("standing up braces a hand, plants a boot and keeps the limbs connected", () => {
+  for (const sport of ["ski", "board"]) {
+    for (const style of skiers) {
+      const r = Object.assign(newPlayerRun(false, style, sport), {
+        d: 36,
+        speed: 13,
+      });
+      crash(r, "Hard landing", 12);
+      recover(r);
+      for (let n = 0; n < 240 && !r.rising; n++) step(r, {}, 0, dt);
+      assert.ok(r.rising);
+      const support = suspension();
+      let prior, plant;
+      while (r.rising) {
+        const t = (r.time - r.rising.start) / riseSeconds;
+        const body = support(r, dt, surface);
+        const pose = risePose(style, r, {}, body);
+        const [left, right] = pose.sides;
+        assert.ok(left.knee.distanceTo(right.knee) > 0.12);
+        assert.ok(left.ankle.distanceTo(right.ankle) > 0.12);
+        for (const [i, j] of pose.sides.entries()) {
+          for (const [a, b, length] of [
+            ["shoulder", "elbow", 0.327],
+            ["elbow", "wrist", 0.326],
+            ["hip", "knee", 0.452],
+            ["knee", "ankle", 0.43],
+          ]) {
+            assert.ok(Math.abs(j[a].distanceTo(j[b]) - length) < 1e-6);
+            if (prior) assert.ok(j[b].distanceTo(prior.sides[i][b]) < 0.15);
+          }
+        }
+        if (t > 0.42 && t < 0.49) {
+          assert.ok(
+            pose.sides.some(
+              ({ wrist: p }) =>
+                Math.abs(p.y - body.walkFloor(p.x, p.z, style.scale) - 0.075) <
+                0.01,
+            ),
+          );
+          plant = pose.sides.findIndex((j) => Math.abs(j.foot.z) < 0.01);
+          assert.ok(plant >= 0);
+          assert.ok(pose.sides[1 - plant].foot.z > 0.3);
+        }
+        if (t > 0.5) assert.ok(Math.abs(pose.sides[plant].foot.z) < 1e-6);
+        prior = pose;
+        step(r, {}, 0, dt);
+      }
+      assert.ok(prior.hips.y > 0.85);
+      assert.equal(r.travel, "boots");
     }
   }
 });

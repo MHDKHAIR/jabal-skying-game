@@ -54,6 +54,7 @@ export function launch(r) {
   Object.assign(r, {
     returnSport: r.travel === "boots" ? "ski" : r.sport,
     sport: "wing",
+    switchRide: false,
     travel: "ski",
     stance: 1,
     cliff,

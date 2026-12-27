@@ -952,6 +952,9 @@ body:has(#trick:not([hidden])) #toast {
   }
 }
 @media (max-width: 760px) and (orientation: portrait) {
+  #trick {
+    top: max(15%, calc(var(--edge) + 105px));
+  }
   #hint {
     bottom: auto;
     top: 15%;
@@ -1423,13 +1426,24 @@ dialog.skier {
 .boarding button:hover {
   background: #c0331d;
 }
-.busy .locomotion,
+.busy:not(.flying) .locomotion,
+.flying .locomotion button:not([data-action="switch"]),
 .riding .locomotion,
 .riding .ground,
 .riding .meter,
 .riding .score,
 .riding [data-action="map"] {
   display: none;
+}
+.locomotion [data-action="switch"]:disabled {
+  opacity: 0.75;
+}
+.hud.flying .locomotion {
+  top: calc(var(--edge) + 54px);
+  bottom: auto;
+  right: var(--side);
+  left: auto;
+  transform: none;
 }
 .stances {
   grid-template-columns: repeat(4, 1fr);

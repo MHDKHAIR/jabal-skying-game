@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { newRun, step, recover } from "../src/run.js";
-import { grade, flight } from "../src/freestyle.js";
+import { grade, flight, rotate } from "../src/freestyle.js";
+import { setTravel } from "../src/resort.js";
 import { park, lips, surface } from "../src/mountain.js";
 import { check } from "../src/progress.js";
 const dt = 1 / 90;
@@ -27,6 +28,58 @@ for (const [trick, points] of Object.entries({
     assert.equal(r.flips + r.spins, 1);
   });
 }
+for (const sport of ["ski", "board"]) {
+  test(
+    sport + " can flip to switch, steer downhill, flip again and switch back",
+    () => {
+      const r = newRun(false, undefined, sport);
+      function land(input, turnAt) {
+        step(r, input, 0, dt);
+        assert.ok(r.air);
+        for (let tick = 1; tick < 200 && r.air; tick++)
+          step(r, { switchStance: tick === turnAt }, 0, dt);
+        assert.ok(!r.air && !r.fall);
+      }
+      land({ jump: true, trick: "back" }, 18);
+      assert.equal(r.landing.name, "Backflip + 180°");
+      assert.equal(r.switchRide, true);
+      assert.equal(r.spins, 0); // Full circle requires a 360.
+      const d = r.d;
+      for (let i = 0; i < 18; i++) step(r, { right: true }, 0, dt);
+      assert.ok(r.d > d && r.x > 0 && r.turn > 0);
+      land({ jump: true, trick: "front" });
+      assert.equal(r.switchRide, true);
+      assert.equal(r.flips, 2);
+      const score = r.score;
+      land({ switchStance: true });
+      assert.equal(r.switchRide, false);
+      land({ switchStance: true });
+      assert.equal(r.switchRide, true);
+      assert.equal(r.score, score);
+      assert.ok(setTravel(r, "boots"));
+      assert.equal(r.switchRide, false);
+    },
+  );
+}
+
+test("a half spin can land either way, a sideways or inverted rider still falls", () => {
+  for (const initial of [false, true]) {
+    for (const spin of ["leftSpin", "rightSpin"]) {
+      const a = flight(initial);
+      rotate(a, spin, 0, 0, 0.195);
+      assert.equal(grade(a, 5, 0).grade, "Crash");
+      rotate(a, null, 0, 0, 0.195);
+      const result = grade(a, 5, 0);
+      assert.equal(result.switchRide, !initial);
+      assert.equal(result.name, "180°");
+      assert.equal(grade(a, 16, 0).grade, "Crash");
+    }
+    const flip = flight(initial);
+    rotate(flip, "front", 0, 0, 0.44);
+    assert.equal(grade(flip, 5, 0).grade, "Crash");
+  }
+});
+
 test("World-space vertical acceleration is independent of terrain and steering", () => {
   const r = newRun();
   step(r, { jump: true }, 0, dt);
