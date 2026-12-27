@@ -2142,6 +2142,29 @@ dialog .graphics button:first-child {
 .pause small + .forecast {
   margin-top: 8px;
 }
+.sound-mix {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) 4ch;
+  align-items: center;
+  gap: 0 10px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.sound-mix button {
+  grid-row: span 2;
+}
+.sound-mix input {
+  margin: 0;
+  width: 100%;
+  height: 32px;
+  accent-color: #ff8659;
+  cursor: pointer;
+}
+.sound-mix output {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: #c0daf0;
+}
 .recovering .locomotion,
 .recovering [data-action="map"],
 .down .ground,

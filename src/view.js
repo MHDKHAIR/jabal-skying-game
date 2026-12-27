@@ -631,6 +631,11 @@ export function createView(canvas, initialQuality) {
   }
   return {
     orbit,
+    // World-space camera right, including the live orbit and flight bank.
+    get cameraRight() {
+      const m = camera.matrixWorld.elements;
+      return { x: m[0], d: -m[8] };
+    },
     review,
     beginReplay,
     endReplay,

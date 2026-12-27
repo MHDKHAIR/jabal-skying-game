@@ -3,6 +3,7 @@ import {
   clamp,
   cornices,
   finish,
+  firstTree,
   height,
   limit,
   line,
@@ -24,18 +25,6 @@ const bearing = (a, b) => Math.atan2(b.x - a.x, b.d - a.d);
 const angle = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 const landmarks = [...stations, ...caves, ...cornices];
 
-// Trunks are sorted downhill. A wildlife path must never advance the player's
-// collision cursor, even while the player is walking back up the mountain.
-function firstTree(d) {
-  let lo = 0,
-    hi = trees.length;
-  while (lo < hi) {
-    const mid = (lo + hi) >> 1;
-    if (trees[mid].d < d) lo = mid + 1;
-    else hi = mid;
-  }
-  return lo;
-}
 function trunkClear(x, d, radius) {
   for (let i = firstTree(d - radius); trees[i]?.d <= d + radius; i++) {
     const t = trees[i];
@@ -280,7 +269,7 @@ function soar(a, r, visit) {
 
 function pose(a) {
   const { x, d, y, turn, phase, speed, bank, alert, state } = a;
-  return { x, d, y, turn, phase, speed, bank, alert, state };
+  return { kind: a.home.kind, x, d, y, turn, phase, speed, bank, alert, state };
 }
 
 // Share immutable poses between six 90 Hz ticks. Old replay frames retain
@@ -389,6 +378,7 @@ export function wildlifePose(frame, id, time) {
   const t = clamp((time - frame.time) / dt, 0, 1);
   const mix = (x, y) => x + (y - x) * t;
   return {
+    kind: b.kind,
     x: mix(a.x, b.x),
     d: mix(a.d, b.d),
     y: mix(a.y, b.y),

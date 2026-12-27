@@ -8,7 +8,47 @@ A browser game prototype for skiing, snowboarding and wingsuit flying set on a f
 | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
 | **0.9.1** | World-anchored skyline, panoramic clouds, snow and rock materials, cliffs, banks, Crystal Lake and graphics presets                                                   | Ready to play             |
 | **0.9.5** | Character transitions and balance, deeper powder and longer-lasting tracks, caves and natural jumps, equipment switching, cliff launches and manual parachute control | Ready to play             |
-| **0.9.9** | Weather transitions, moving clouds, wind in the trees, wildlife, other riders, sound and performance tuning                                                           | In development            |
+| **0.9.9** | Weather, wildlife, AI riders, environmental sound, a larger shared mountain, seamless sport changes and performance tuning                                            | In development            |
+
+### Upcoming builds
+
+The current playable build is **v0.9.9-dev.4**. The controls and map described under “Try” and “Play” apply to that build.
+
+| Build | Planned work |
+| --- | --- |
+| **v0.9.9-dev.5** | Double the playable area, bring all sports onto one mountain, increase traffic to 150–300 AI riders and connect riding, flight and landing. |
+| **v0.9.9-dev.6** | Measure and optimize performance on the expanded mountain with the new sound, traffic and sport transitions active. |
+
+#### dev.5 · One continuous mountain
+
+Choose **Play** once. Ride the gondola to the new summit, jump from a cliff in a wingsuit, open a parachute and land on the snow. Keep skiing, ride into the freestyle park or head back up on the lift. The whole trip stays in one session.
+
+- **Terrain.** Extend the resort uphill by 2.4 km at its current width for a 4.8 km descent and twice the playable area. Keep the existing five trails, caves, lake and village accessible from the new upper slopes. Extend the gondola and add the new summit and cliff launches to the mountain map.
+- **Activities.** Remove the separate sport and mode choices from the start menu. Switch between skis, snowboard, boots and wingsuit on the mountain. Make downhill gates, park jumps and aerial rings optional challenges along the route. Finishing a challenge shows the result and lets the player keep moving. Track each challenge separately so a flight shortcut cannot set a downhill record.
+- **Traffic.** Spread 150–300 AI skiers and snowboarders across both halves of the resort. Proposed settings are Quiet (150), Normal (225) and Busy (300). Keep launch points and park landing zones clear.
+- **Takeoff.** Allow a standing launch from a summit cliff. On snow, offer a separate wingsuit action while skiing or snowboarding **above 80 km/h**. The player chooses when to launch and keeps their direction and momentum. Preserve the ordinary jump control. Give the rider time to climb clear of the snow before low-altitude automatic deployment can trigger.
+- **Flight and landing.** Carry two parachute bags. Each deployment, including an automatic one, uses one bag. Show the remaining count in flight. The player can release the first canopy, return to wingsuit flight and deploy the second. A normal landing restores skis or snowboard at the touchdown point. Use skis by default after a launch from boots.
+
+Proposed resupply rule for playtesting — the last canopy stays open through landing. Landing and switching gear do not refill bags. A summit lift arrival or a fresh session restores both bags. With no bags left, show where to resupply before the next flight.
+
+Check the full trip on keyboard and touch. Test ground launches just below, at and above 80 km/h. Replay a cliff launch, both deployments and a landing, then verify the live position, gear, bag count and scores are unchanged by replay.
+
+Design reference — [Ubisoft’s overview of Steep](https://www.ubisoft.com/en-us/games/steep) describes free route choice across several sports and optional challenges. The speed threshold and two-bag flight rules are specific to JABAL.
+
+#### dev.6 · Performance on the expanded mountain
+
+Use dev.5 as the baseline. Repeat the same summit-to-valley route on desktop and mobile at 150, 225 and 300 riders across the graphics presets. Include a crowded lift station, windy snowfall in the forest, a wingsuit flight, a parachute landing and replay scrubbing.
+
+Compare load time, median and 95th-percentile frame times, and peak memory before and after tuning. Use the measurements to prioritize terrain and tree rendering, distant rider simulation, audio and replay storage. Verify that graphics settings preserve the selected population, nearby collisions and flight behavior.
+
+### Try v0.9.9-dev.4
+
+Open **Pause → Sound** to adjust **Ambience** (weather, wildlife, passing riders and lifts) and **Effects** (your equipment, footsteps, landings and parachute). Resume to hear the mix. The speaker button in Pause or on the main menu mutes both channels without changing either level. Your browser saves the settings. The map, menus and instant replay stay silent.
+
+- Choose **Explore mountain → Larch Forest** and **Snowy & Windy**. Listen to the trees as gusts pass. Stand still for the visiting eagle, then approach a clearing to hear startled animals.
+- Ride from a groomed trail into deep powder, then try carving across **Crystal Lake**. Compare the soft rush of snow with the sharper scrape on ice. Jump to hear the edges lift clear of the ground.
+- Set **Mountain activity** to **Busy** and turn the camera as riders pass. At a station, listen for the motor, board a gondola and hear the rollers as you pass each tower.
+- In **Wingsuit**, deploy the parachute to hear it open and the fabric flutter as you slow down.
 
 ### Try v0.9.9-dev.3
 
@@ -30,8 +70,6 @@ The main mountain has **100 animals** across five species, including 24 red deer
 - From the same trailhead, look left for a mountain hare and right for a red fox. Walk diagonally downhill toward either clearing. Follow the prints to a dark entrance under snow-covered rocks. Each fox and hare has its own den. Back away about 25 m and wait for it to come out.
 - Look for deer near the first downhill turn and ibex along the outer slopes. Approaching quickly startles animals from farther away. Snowfall covers their prints faster. Wildlife leaves the player's movement, score, achievements and track limits unchanged.
 - Press **V** to review an encounter or save a photo. Scrubbing the replay rewinds the animals and their tracks. Returning to the run resumes the live encounter.
-
-Environmental sound and further performance tuning are planned for later builds.
 
 ### Try v0.9.9-dev.1
 
@@ -189,7 +227,8 @@ Version 0.9.5 has one bounded alpine resort with about 700 metres of vertical dr
 - Wildlife updates every sixth physics tick (15 Hz). Replay frames share immutable poses and up to 1,024 recent animal track events. Graphics settings limit the number of nearby ground animals and prints drawn. The population is the same on every preset.
 - The snow shader combines scanned color, normal and roughness maps and a procedural relief texture with curved grooming grooves and a baked shadow mask. Tree crowns use curved, crossed image planes. Branches between the skier and camera fade out. Tracks follow the visible terrain triangles, retaining up to 2,048 recent player track segments. They are visual and do not permanently deform the surface.
 - The snow model approximates flotation and resistance using local drift depth, edge load and speed. It is tuned for accessible play. Powder depth is simulated, independent of actual conditions at Zermatt.
-- The menu art, distant alpine panorama and tree cutouts are generated assets. See the [pine and larch texture prompts](docs/tree-textures.md). The panorama is projected on a fixed 6.2 km radius sphere, with a separate cloud layer sampled by world direction. The skier, terrain, markings, particles and wind audio are procedural. Fonts come from Fontsource and icons from Lucide.
+- Web Audio synthesizes the sounds locally from filtered noise and oscillators. The mix follows the live simulation and uses the camera orientation for stereo placement. The closest audible wildlife and the strongest passing rider on each side share a fixed sound budget.
+- The menu art, distant alpine panorama and tree cutouts are generated assets. See the [pine and larch texture prompts](docs/tree-textures.md). The panorama is projected on a fixed 6.2 km radius sphere, with a separate cloud layer sampled by world direction. The skier, terrain, markings and particles are procedural. Fonts come from Fontsource and icons from Lucide.
 - Run `npm test` for rig, physics and progression checks. Run `npm run tokens -- --files` to reproduce the [phase counts](TOKENS.md).
 
 ## Texture credits

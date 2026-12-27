@@ -94,6 +94,8 @@ export function load() {
     flightBest: 0,
     weather: "sunny",
     sound: true,
+    ambience: 85,
+    effects: 90,
     earned: [],
     best: 0,
     record: 0,
@@ -102,6 +104,10 @@ export function load() {
   try {
     const { snow, weather, ...saved } =
       JSON.parse(localStorage.getItem("jabal-v1")) ?? {};
+    for (const key of ["ambience", "effects"]) {
+      if (!Number.isFinite(saved[key]) || saved[key] < 0 || saved[key] > 100)
+        delete saved[key];
+    }
     return { ...initial, ...saved, weather: weatherChoice(weather, snow) };
   } catch {
     return initial;

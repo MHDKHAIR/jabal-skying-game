@@ -33,7 +33,7 @@ import {
   gates,
   lips,
 } from "./mountain.js";
-import { initSound, wind, thump } from "./audio.js";
+import { initSound, silence, gearSound, updateSound } from "./audio.js";
 
 const $ = (s) => document.querySelector(s);
 const screen = $("#screen"),
@@ -82,6 +82,19 @@ function sound() {
     profile.sound ? "Mute sound" : "Enable sound",
   );
 }
+function soundOptions() {
+  return `<div class="sound-mix">
+    ${sound()}
+    ${["ambience", "effects"]
+      .map(
+        (key) => `
+      <label for="${key}">${key === "ambience" ? "Ambience" : "Effects"}</label>
+      <input type="range" id="${key}" min="0" max="100" value="${profile[key]}" ${profile.sound ? "" : "disabled"}>
+      <output for="${key}">${profile[key]}%</output>`,
+      )
+      .join("")}
+  </div>`;
+}
 function qualityOptions() {
   return `<div class="weather graphics" role="group" aria-label="Graphics quality">${Object.entries(
     presets,
@@ -124,7 +137,7 @@ function weather() {
     ${mode === "pause" && profile.weather === "auto" ? `<small>Auto · ${current.label} · Changes every ${stageSeconds}s</small>` : ""}`;
 }
 function menu() {
-  if (mode !== "menu") wind(false);
+  silence();
   clearTimeout(noticeTimer);
   $("#toast").textContent = "";
   mode = "menu";
@@ -347,7 +360,7 @@ function openReplay() {
   const source = mode;
   stopOrbitDrag();
   keys = {};
-  wind(false);
+  silence();
   clearTimeout(noticeTimer);
   $("#toast").textContent = "";
   modal.close();
@@ -379,18 +392,18 @@ function pause() {
   stopOrbitDrag();
   mode = "pause";
   keys = {};
-  wind(false);
+  silence();
   dialog(
     "Paused",
     `<p>${sports[run.sport]} · ${run.park ? "Freestyle park" : "Zermatt"} · ${num(run.d)} m of ${num(finish)} m · ${num(run.score)} pts</p>
     ${weather()}
     ${run.park ? "" : activityOptions()}
     <h3 class="quality-label">Graphics</h3>${qualityOptions()}
+    <h3 class="quality-label">Sound</h3>${soundOptions()}
     <nav>${button("resume", "Play", "Resume", "primary")}
     ${button("replay", "Clapperboard", "Instant replay")}
     ${button("restart", "RotateCcw", run.explore ? "Return to summit" : "Restart run")}
     ${run.sport === "wing" || run.dropped ? "" : button("recover", "Mountain", run.ride ? "Finish ride" : run.fall ? "Stand up" : "Recover to trail")}
-    ${button("sound", profile.sound ? "Volume2" : "VolumeX", profile.sound ? "Mute sound" : "Enable sound")}
     ${button("menu", "House", "Main menu")}</nav>`,
     "pause",
     false,
@@ -404,7 +417,7 @@ function resume() {
 function results() {
   stopOrbitDrag();
   mode = "finish";
-  wind(false);
+  silence();
   if (run.sport === "wing") {
     const early = run.d < finish;
     if (!early) profile.flightBest = Math.max(profile.flightBest, run.score);
@@ -541,7 +554,7 @@ function openMap() {
       return notify("Map available on the mountain while grounded");
     keys = {};
     stopOrbitDrag();
-    wind(false);
+    silence();
     mode = "map";
   }
   dialog(
@@ -552,6 +565,7 @@ function openMap() {
 }
 function changeGear() {
   if (mode !== "run" || !swapGear(run)) return;
+  gearSound();
   keys = {};
   travelHud();
   notify(
@@ -559,7 +573,9 @@ function changeGear() {
   );
 }
 function switchMode(travel) {
-  if (mode !== "run" || !setTravel(run, travel)) return;
+  if (mode !== "run" || run.travel === travel || !setTravel(run, travel))
+    return;
+  gearSound();
   keys = {};
   travelHud();
 }
@@ -571,6 +587,7 @@ function toggleCarry() {
 }
 function pickup() {
   if (mode !== "run" || !collectGear(run)) return;
+  gearSound();
   keys = {};
   if (!run.dropped)
     notify(
@@ -684,14 +701,7 @@ function travelHud() {
 }
 function renderRun(dt) {
   view.draw(game.interpolate(previousTick, run, acc * 90), dt, keys);
-  wind(
-    profile.sound,
-    run.speed + run.wind * (7 + 2 * Math.sin(run.time * 1.45)),
-    run.sport === "wing" || run.jump || run.travel !== "ski"
-      ? 0
-      : (Math.abs(run.lean) + Number(!!keys.brake)) * (1 - run.depth) +
-          run.depth * 0.22,
-  );
+  updateSound(run, view.cameraRight, keys.brake, profile);
   $("#speed").textContent = num(run.speed * 3.6);
   $("#alt").textContent =
     num(altitude + surface(run.x, run.d, run.park) + run.jump) + " m altitude";
@@ -873,10 +883,8 @@ function frame(t) {
   if (mode === "replay") playback.draw(dt);
   if (panel === "skier") view.preview(candidate, t / 1000, locker);
   if (mode === "run") {
-    const beat = Math.floor(run.stride / Math.PI + 0.5);
     acc += dt;
     const passed = run.passed,
-      previousLanding = run.landing,
       before = forecast(profile.weather, run.time);
     while (!run.done && acc >= 1 / 90) {
       previousTick = game.snapshot(run);
@@ -889,15 +897,6 @@ function frame(t) {
       keys.trick = null;
       acc -= 1 / 90;
     }
-    if (
-      profile.sound &&
-      run.travel !== "ski" &&
-      run.gait > 0.25 &&
-      Math.floor(run.stride / Math.PI + 0.5) !== beat
-    )
-      thump(run.travel === "boots" ? 0.36 : 0.18, false);
-    if (profile.sound && run.landing && previousLanding !== run.landing)
-      thump(run.stun ? 1 : run.impact, !!run.stun);
     if (run.bestTrick > profile.record) {
       profile.record = run.bestTrick;
       save(profile);
@@ -924,6 +923,12 @@ function dismiss() {
 modal.addEventListener("cancel", (e) => {
   e.preventDefault();
   dismiss();
+});
+modal.addEventListener("input", ({ target }) => {
+  if (!target.matches(".sound-mix input")) return;
+  profile[target.id] = target.valueAsNumber;
+  target.nextElementSibling.value = target.value + "%";
+  save(profile);
 });
 document.addEventListener("change", (e) => {
   if (e.target.matches('select[name="activity"]')) {
@@ -1070,7 +1075,13 @@ document.addEventListener("click", async (e) => {
     case "sound":
       profile.sound = !profile.sound;
       if (profile.sound) initSound();
-      wind(profile.sound && mode === "menu");
+      else silence();
+      if (mode === "pause") {
+        $(".sound-mix").outerHTML = soundOptions();
+        $(".sound-mix button").focus({ preventScroll: true });
+        save(profile);
+        return;
+      }
       break;
     case "full":
       try {
@@ -1088,7 +1099,7 @@ document.addEventListener("click", async (e) => {
         <p><b>Performance</b> shortens the view distance and simplifies snow and rock detail.</p>
         <p><b>Auto</b> adjusts resolution as you ride.</p>
         <p><b>High</b> keeps full detail, sharper shadows and a longer view distance. It works best with a dedicated GPU.</p>
-        <small>JABAL · v0.9.9-dev.3</small>`,
+        <small>JABAL · v0.9.9-dev.4</small>`,
         "display",
       );
     case "quality":

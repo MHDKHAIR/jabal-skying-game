@@ -217,6 +217,17 @@ fillForest();
 
 // The collision loop stops at the first trunk beyond the skier.
 trees.sort((a, b) => a.d - b.d);
+// Wildlife and sound queries must leave the player's collision cursor alone.
+export function firstTree(d) {
+  let lo = 0,
+    hi = trees.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (trees[mid].d < d) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+}
 const species = random(255);
 const crownWidth = { fir: 0.39, pine: 0.66, larch: 0.45 };
 for (const tree of trees) {

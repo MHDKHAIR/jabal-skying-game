@@ -1,53 +1,195 @@
-// Filtered, looping noise for wind and edge friction.
-let ctx, gain, filter;
-export function initSound() {
-  if (!window.AudioContext) return;
-  if (!ctx) {
-    ctx = new AudioContext();
-    const buffer = ctx.createBuffer(1, ctx.sampleRate * 3, ctx.sampleRate);
-    const data = buffer.getChannelData(0);
-    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
-    const src = ctx.createBufferSource();
-    src.loop = true;
-    src.buffer = buffer;
-    filter = ctx.createBiquadFilter();
-    gain = ctx.createGain();
-    gain.gain.value = 0;
-    src.connect(filter).connect(gain).connect(ctx.destination);
-    src.start();
-  }
-  ctx.resume();
-}
-export function wind(enabled, speed = 0, edge = 0) {
-  if (!ctx) return;
-  filter.frequency.setTargetAtTime(
-    240 + speed * 27 + edge * 1150,
-    ctx.currentTime,
-    0.13,
+import { soundEvents, soundscape } from "./soundscape.js";
+
+let ctx, noise, scene;
+
+// The sound generator is independent of gameplay and wildlife randomness.
+function whiteNoise(context) {
+  const buffer = context.createBuffer(
+    1,
+    context.sampleRate * 4,
+    context.sampleRate,
   );
-  gain.gain.setTargetAtTime(
-    enabled ? 0.042 + speed * 0.006 + edge * 0.036 : 0,
-    ctx.currentTime,
-    0.17,
-  );
+  const samples = buffer.getChannelData(0);
+  for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
+  return buffer;
 }
 
-// Short low-frequency transient on ski contact. No network audio or samples.
-export function thump(force, crash) {
-  if (!ctx) return;
-  const tone = ctx.createOscillator(),
-    level = ctx.createGain(),
-    now = ctx.currentTime;
-  const length = crash ? 0.36 : 0.16;
-  tone.frequency.setValueAtTime(crash ? 118 : 160, now);
-  tone.frequency.exponentialRampToValueAtTime(45, now + length);
-  level.gain.setValueAtTime(0.001, now);
-  level.gain.exponentialRampToValueAtTime(
-    Math.max(0.01, force * 0.17),
-    now + 0.012,
-  );
-  level.gain.exponentialRampToValueAtTime(0.001, now + length);
-  tone.connect(level).connect(ctx.destination);
-  tone.start(now);
-  tone.stop(now + length);
+export function initSound() {
+  if (!window.AudioContext) return;
+  try {
+    ctx ??= new AudioContext();
+    if (ctx.state !== "running") ctx.resume().catch(() => {});
+  } catch {
+    // A browser can deny an audio device while still supporting the game.
+    ctx = null;
+  }
+}
+
+export function silence() {
+  scene?.stop();
+  scene = null;
+}
+
+export function updateSound(run, right, brake, profile) {
+  if (ctx?.state !== "running" || !profile.sound) return;
+  noise ??= whiteNoise(ctx);
+  scene ??= mountainAudio(ctx, noise, profile);
+  scene.update(run, right, brake);
+}
+
+export function gearSound() {
+  scene?.play("gear");
+}
+
+// Every source, including a delayed impact or call, goes through the
+// same fade when leaving the live run. Reuse the context and noise on resume.
+export function mountainAudio(ctx, noise, profile) {
+  const master = ctx.createGain();
+  master.gain.value = 0.8;
+  master.connect(ctx.destination);
+  function bus(percent) {
+    const node = ctx.createGain();
+    node.gain.value = (percent / 100) ** 2;
+    node.connect(master);
+    return node;
+  }
+  const ambience = bus(profile.ambience);
+  const effects = bus(profile.effects);
+  const loops = [];
+  function source(type, frequency, resonance = 0.7) {
+    if (type === "sine" || type === "triangle") {
+      const wave = ctx.createOscillator();
+      wave.type = type;
+      wave.frequency.value = frequency;
+      return { input: wave, output: wave, pitch: wave.frequency };
+    }
+    const input = ctx.createBufferSource();
+    input.buffer = noise;
+    input.loop = true;
+    const filter = ctx.createBiquadFilter();
+    filter.type = type;
+    filter.Q.value = resonance;
+    filter.frequency.value = frequency;
+    input.connect(filter);
+    return { input, output: filter, pitch: filter.frequency };
+  }
+  function voice(target, type, frequency, pan, resonance) {
+    const { input, output, pitch } = source(type, frequency, resonance);
+    const gain = ctx.createGain();
+    gain.gain.value = 0;
+    const stereo = ctx.createStereoPanner();
+    stereo.pan.value = pan;
+    output.connect(gain).connect(stereo).connect(target);
+    return { input, level: gain.gain, pan: stereo.pan, pitch };
+  }
+  function start(input, time) {
+    if (input.buffer) input.start(time, Math.random() * noise.duration);
+    else input.start(time);
+  }
+  function layer(target, type, pan = 0, resonance) {
+    const v = voice(target, type, 300, pan, resonance);
+    loops.push(v.input);
+    start(v.input, ctx.currentTime);
+    return ([level, pitch, position], now) => {
+      v.level.setTargetAtTime(level, now, 0.042);
+      v.pitch.setTargetAtTime(pitch, now, 0.055);
+      if (position !== undefined) v.pan.setTargetAtTime(position, now, 0.035);
+    };
+  }
+  // Decorrelate the two sides of the wind without placing the whole
+  // weather system on one side of the listener.
+  const windLeft = layer(ambience, "lowpass", -0.72);
+  const windRight = layer(ambience, "lowpass", 0.72);
+  const layers = {
+    breeze([level, pitch], now) {
+      windLeft([level * 0.8, pitch], now);
+      windRight([level * 0.8, pitch], now);
+    },
+    trees: layer(ambience, "bandpass"),
+    snowfall: layer(ambience, "bandpass"),
+    motor: layer(ambience, "triangle"),
+    edge: layer(effects, "bandpass", 0, 1.6),
+    powder: layer(effects, "lowpass"),
+    fabric: layer(effects, "bandpass"),
+    left: layer(ambience, "bandpass"),
+    right: layer(ambience, "bandpass"),
+  };
+  const wildlife = new Set(["eagle", "fox", "ibex", "hare", "deer"]);
+  function play(name, volume = 1, pan = 0) {
+    const target = wildlife.has(name) || name === "pulley" ? ambience : effects;
+    if (!target.gain.value || !volume) return;
+    const now = ctx.currentTime;
+    function hit(type, from, to, peak, length, delay = 0, attack = 0.006) {
+      const t = now + delay;
+      const v = voice(target, type, from, pan);
+      v.pitch.setValueAtTime(from, t);
+      v.pitch.exponentialRampToValueAtTime(to, t + length);
+      v.level.setValueAtTime(0, t);
+      v.level.linearRampToValueAtTime(volume * peak, t + attack);
+      v.level.exponentialRampToValueAtTime(0.00001, t + length);
+      start(v.input, t);
+      v.input.stop(t + length);
+    }
+    switch (name) {
+      case "open":
+        hit("lowpass", 3200, 400, 0.39, 0.7, 0, 0.09);
+        hit("sine", 118, 46, 0.18, 0.43, 0.1);
+        break;
+      case "crash":
+      case "land":
+        hit("sine", 146, 45, 0.23, 0.31);
+        hit("lowpass", 2700, 330, 0.38, name === "crash" ? 0.64 : 0.26);
+        if (name === "crash") hit("bandpass", 3600, 820, 0.2, 0.18, 0.055);
+        break;
+      case "gear":
+      case "pulley":
+        hit("triangle", 370, 95, 0.105, 0.09);
+        hit("bandpass", 3200, 780, 0.21, 0.13, 0.055);
+        hit("sine", 167, 70, 0.1, 0.18, 0.06);
+        break;
+      case "ice":
+      case "step":
+        hit("sine", 123, 58, 0.08, 0.14);
+        hit("bandpass", name === "ice" ? 4100 : 1350, 680, 0.22, 0.21);
+        hit("lowpass", 2400, 510, 0.12, 0.17, 0.047);
+        break;
+      case "eagle":
+        hit("sine", 1850, 2570, 0.06, 0.16, 0, 0.08);
+        hit("triangle", 2460, 1280, 0.063, 0.62, 0.09, 0.045);
+        hit("sine", 1940, 1460, 0.038, 0.24, 0.49);
+        break;
+      case "hare":
+        for (let i = 0; i < 3; i++)
+          hit("lowpass", 1250, 390, 0.26, 0.17, i * 0.14);
+        break;
+      case "fox":
+      case "ibex":
+      case "deer": {
+        const pitch = { fox: 690, ibex: 370, deer: 210 }[name];
+        hit("triangle", pitch, pitch * 0.48, 0.13, 0.36, 0, 0.042);
+        hit("bandpass", 1700, 540, 0.23, 0.42, 0, 0.04);
+        break;
+      }
+    }
+  }
+  const events = soundEvents();
+  let last = -Infinity;
+  return {
+    play,
+    update(run, right, brake) {
+      events(run, right, play);
+      const now = ctx.currentTime;
+      if (now - last < 1 / 32) return;
+      last = now;
+      const mix = soundscape(run, right, brake);
+      for (const key in layers) layers[key](mix[key], now);
+    },
+    stop() {
+      const end = ctx.currentTime + 0.035;
+      master.gain.setValueAtTime(master.gain.value, ctx.currentTime);
+      master.gain.linearRampToValueAtTime(0, end);
+      loops[0].onended = () => master.disconnect();
+      for (const loop of loops) loop.stop(end);
+    },
+  };
 }
