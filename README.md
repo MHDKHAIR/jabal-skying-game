@@ -10,6 +10,18 @@ A browser game prototype for skiing, snowboarding and wingsuit flying set on a f
 | **0.9.5** | Character transitions and balance, deeper powder and longer-lasting tracks, caves and natural jumps, equipment switching, cliff launches and manual parachute control | Ready to play             |
 | **0.9.9** | Weather transitions, moving clouds, wind in the trees, wildlife, other riders, sound and performance tuning                                                           | In development            |
 
+### Try v0.9.9-dev.3
+
+Select the people icon on the main menu or **Mountain activity** in Pause. Choose **Private** (0), **Quiet** (20), **Normal** (60) or **Busy** (100). The setting is saved locally. Changing it during a run repopulates the main mountain. The freestyle park stays clear of traffic.
+
+Normal includes 34 skiers and 26 snowboarders. Look for beginners making wide turns, companions waiting for each other and faster riders jumping or overtaking. Riders slow down in snow, leave their own tracks and can startle nearby animals.
+
+Choose **Snowboard** and open **Character** to compare **Stand**, **Carve**, **Tuck** and **Boots**. Watch the rider shift weight between the bindings and flex their knees through turns. On foot, the arms swing opposite the legs and the boots lift as you turn in place.
+
+Stand still for **30 seconds** in **Explore mountain** or leave the character preview on **Stand**. The rider rubs their gloves, raises them toward their face and shrugs against the cold. Walking or turning restarts the wait. You can also watch a rider warming up near the Summit lift.
+
+**A collision with another rider knocks both of you down.** Use **Stand up** or press **R**. Follow the arrow to your gear in boots. Tap **Pick up** or press **E** for each ski or for the snowboard. Choose your sport or press **1** once you have everything. You may keep walking instead. Try **V** to replay the impact and recovery.
+
 ### Try v0.9.9-dev.2
 
 The main mountain has **100 animals** across five species, including 24 red deer, 16 Alpine ibex, 18 red foxes, 36 mountain hares and 6 golden eagles. The freestyle park stays clear of wildlife.
@@ -19,7 +31,7 @@ The main mountain has **100 animals** across five species, including 24 red deer
 - Look for deer near the first downhill turn and ibex along the outer slopes. Approaching quickly startles animals from farther away. Snowfall covers their prints faster. Wildlife leaves the player's movement, score, achievements and track limits unchanged.
 - Press **V** to review an encounter or save a photo. Scrubbing the replay rewinds the animals and their tracks. Returning to the run resumes the live encounter.
 
-AI riders, environmental sound and further performance tuning are planned for later builds.
+Environmental sound and further performance tuning are planned for later builds.
 
 ### Try v0.9.9-dev.1
 
@@ -56,8 +68,6 @@ npm run dev
 ```
 
 Open the URL Vite prints. For a production build, run `npm run build` and serve `dist/` at the origin root, or run `npm run preview` to check the build locally.
-
-Run `npm run offline` to package a single `JABAL.html` with textures, fonts and JavaScript embedded. Open the file in a WebGL 2 browser. Local file storage policies vary between browsers.
 
 ## Play
 
@@ -117,7 +127,7 @@ Select **Explore mountain** and choose a lift station, trailhead or landmark. Yo
 | Walk faster                             | Shift                 |
 | Open or close the mountain map          | M                     |
 
-On touchscreens, use the mode buttons and direction arrows. Change equipment while grounded. In boots, two straps hold the skis horizontally across the lower back. **Hide skis** removes them from view and **Carry skis** brings them back. The gear stays available anywhere. You can turn all the way around to walk uphill and leave bootprints. Walking 40 m earns **First hike**.
+On touchscreens, use the mode buttons and direction arrows. Change equipment while grounded. In boots, two straps hold the skis horizontally across the lower back. **Hide skis** removes them from view and **Carry skis** brings them back. Equipment dropped in a crash must be collected first. You can turn all the way around to walk uphill and leave bootprints. Walking 40 m earns **First hike**.
 
 The gondola connects Summit, Alpine Village and Valley. Approach within 16 m of a station and choose a red destination button. Each leg takes 30 seconds and can be skipped. The first trip earns **Above the pines**. Boarding switches to exploration, where the skier stops at the bottom and can continue walking. Walking and lifts do not add ski distance or gate points.
 
@@ -134,7 +144,8 @@ For a first trick, choose **Freestyle park**. Stay straight and press **F** or t
 | Brake                  | S or down             |
 | Tuck                   | Shift                 |
 | Jump                   | Space                 |
-| Reset to nearest trail | R                     |
+| Stand up after a crash or reset to the trail when equipped | R |
+| Pick up a nearby ski or snowboard | E |
 | Pause or resume        | Escape                |
 
 ### Freestyle controls
@@ -154,9 +165,11 @@ Landing quality depends on orientation relative to the snow and impact speed. Mu
 
 ### Crashes and recovery
 
-Brush a tree, chalet or lift tower at a shallow angle and the skier deflects and loses speed. The skis stay attached and the **Clean line** achievement remains available. A direct collision, hard landing or incomplete trick can cause a full fall. On skis, both bindings release and each ski continues down the slope independently. The red bar shows how much recovery time remains.
+Brush a tree, chalet or lift tower at a shallow angle and the skier deflects and loses speed. The skis stay attached and the **Clean line** achievement remains available. A direct collision, hard landing or incomplete trick can cause a full fall. On skis, both bindings release and each ski continues down the slope independently. The board stays attached during the tumble and comes off when you start to stand.
 
-Recovery takes about 1.2 to 2.3 seconds depending on impact speed. The rider returns to the nearest trail with gear attached. Press **R** or choose **Recover to trail** in Pause to skip the wait. A crash or manual reset forfeits **Clean line**. Sliding during a fall earns no gate credit, ski distance or points.
+The red bar counts down the tumble. Press **R** or tap **Stand up** at any point to stand once the slide ends. Without input you stay down. The rider gets up near the landing spot and faces the nearest loose item. Turn with **A / D** until the orange arrow points up. Walk with **W** and press **E** within 1.55 m of each item. Each ski goes onto your pack individually. Until you collect everything you stay in boots, with riding, swapping gear, fast travel and lifts unavailable. Other riders cannot knock you down again while you retrieve equipment.
+
+A crash or manual reset forfeits **Clean line**. Sliding during a fall earns no gate credit, ski distance or points. Run time continues during recovery.
 
 To try a crash replay, press **Space** on the downhill course, wait about three quarters of a second and then tap **W** for a late frontflip. After the fall, press **V**, then **I**. Select **0.25×** and press **Space** to see the bindings release in slow motion.
 
@@ -169,7 +182,8 @@ Version 0.9.5 has one bounded alpine resort with about 700 metres of vertical dr
 - Vanilla JavaScript and Three.js render the scene. The scene loads on demand after opening the character picker or starting a run.
 - The custom articulated skier uses two-bone inverse kinematics to position knees and elbows. Pole strokes, edging, braking, grab reach and landing compression respond to the simulation. The character viewer runs the same pose solver. Each outfit combines shaped fabric panels, a curved reflective visor, ski boots and bindings into 20 meshes, with a separate strap mesh when carrying skis. The visor shader approximates a mountain reflection.
 - A fixed-step simulation advances the skier at 90 Hz. The custom contact model samples both skis and weights them during turns. Airborne motion follows gravity in world space with horizontal drag. Rotations use assisted timing with a tuck modifier. Terrain and tree positions are deterministic.
-- A position-based ragdoll uses linked joints, knee limits, snow contact, friction and the original obstacle to model the tumble. Each released ski has separate tip and tail contact points. The solver approximates limbs and obstacles and can show occasional clipping. Recovery automatically resets the skier and equipment. The replay stores the body and skis at each simulation step.
+- A position-based ragdoll uses linked joints, knee limits, snow contact, friction and the original obstacle to model the tumble. Each released ski has separate tip and tail contact points. The solver approximates limbs and obstacles and can show occasional clipping. The get-up animation blends the last recorded pose through a crouch into a boot stance. Pickup locations are adjusted to keep equipment within walking reach.
+- AI riders steer relative to trail centres and nearby traffic. Player contact uses a swept test at 90 Hz. Replay stores nearby rider poses at 30 Hz and on impact. Nearby characters use the articulated player rig. More distant models, tracks and spray share instanced geometry. Lift return trips are simulated off-screen.
 - The camera and skier share an interpolated position between simulation steps. Each ski follows the snow mesh independently. As the knees flex over uneven ground, damped springs smooth the upper body's motion. Landing impacts briefly deepen the crouch. These changes affect the animation and leave scoring and ski physics unchanged.
 - A circular buffer keeps 1,801 samples at 90 Hz including both endpoints. Replay interpolates recorded motion and suspension, reconstructs joint positions on the snow and cuts across fast travel and recovery. Replaying a jump never calls the scoring logic.
 - Wildlife updates every sixth physics tick (15 Hz). Replay frames share immutable poses and up to 1,024 recent animal track events. Graphics settings limit the number of nearby ground animals and prints drawn. The population is the same on every preset.
@@ -180,7 +194,7 @@ Version 0.9.5 has one bounded alpine resort with about 700 metres of vertical dr
 
 ## Texture credits
 
-The following assets are bundled locally under [Poly Haven’s CC0 license](https://polyhaven.com/license). The offline build embeds the same textures.
+The following assets are bundled locally under [Poly Haven’s CC0 license](https://polyhaven.com/license).
 
 | Asset                                                                                                 | Files in public/                                   |
 | ----------------------------------------------------------------------------------------------------- | -------------------------------------------------- |

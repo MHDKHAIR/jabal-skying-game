@@ -17,6 +17,8 @@ import { flight, rotate, grade } from "./freestyle.js";
 import { beginFall, advanceFall } from "./fall.js";
 import { obstacle, deflect } from "./collision.js";
 import { advanceLift, walk, setTravel } from "./resort.js";
+import { standUp } from "./recovery.js";
+import { updateIdle } from "./idle.js";
 const gravity = 9.81;
 export function newRun(
   park = false,
@@ -50,6 +52,10 @@ export function newRun(
     airtime: 0,
     bestAir: 0,
     time: 0,
+    stillTime: 0,
+    warmPhase: 0,
+    warmBlend: 0,
+    pivotStep: 0,
     snow: 0,
     wind: 0,
     windTravel: 0,
@@ -92,12 +98,25 @@ export function newRun(
   if (sport === "wing") launch(run, cliff);
   return run;
 }
+// Playable runs require a deliberate get-up. Unattended simulations and
+// computer riders can still use the automatic recovery policy.
+export function newPlayerRun(...args) {
+  return { ...newRun(...args), manualRecovery: true };
+}
 export function recover(run) {
-  if (run.ride || run.sport === "wing") return;
+  if (run.ride || run.sport === "wing" || run.dropped) return;
+  if (run.manualRecovery && run.fall) {
+    run.requested = true;
+    return;
+  }
   const centres = run.park ? [0] : lanes.map((n) => line(run.d, n));
   run.x = centres.sort((a, b) => Math.abs(a - run.x) - Math.abs(b - run.x))[0];
   run.resets++;
   Object.assign(run, {
+    stillTime: 0,
+    warmPhase: 0,
+    warmBlend: 0,
+    pivotStep: 0,
     balance: 0,
     depth: 0,
     sink: 0,
@@ -142,7 +161,7 @@ export function contact(r) {
     pitch: Math.atan(slope),
   };
 }
-function crash(r, reason, hit, obstacle) {
+export function crash(r, reason, hit, obstacle) {
   r.fall = beginFall(r, hit, obstacle);
   r.impact = r.fall.intensity;
   r.pending = null;
@@ -271,10 +290,33 @@ function glide(r, k, snow, dt) {
 // independent of what the mountain is doing underneath the skier.
 export function step(r, k, snow, dt) {
   if (r.done) return;
+  const turn = r.turn,
+    busy = r.stun || r.ride || r.air,
+    resets = r.resets;
+  advanceRun(r, k, snow, dt);
+  const turning = Math.abs(r.turn - turn) > 1e-5;
+  updateIdle(r, dt, busy || r.speed > 0.01 || turning || resets !== r.resets);
+}
+
+function advanceRun(r, k, snow, dt) {
   if (!r.waiting || k.jump) r.time += dt;
   if (r.sport === "wing") return fly(r, k, snow, dt);
   if (r.ride) return advanceLift(r, dt);
   if (r.stun > 0) {
+    if (r.rising) {
+      r.stun = Math.max(0, r.stun - dt);
+      if (!r.stun) {
+        r.rising = null;
+        r.landing = null;
+        r.invincible = 1.5;
+      }
+      return;
+    }
+    if (r.manualRecovery && r.fall && r.stun <= dt) {
+      r.stun = Number.EPSILON;
+      if (r.requested) standUp(r);
+      return;
+    }
     r.stun -= dt;
     if (r.stun <= 0) recover(r);
     else if (r.fall) r.fall = advanceFall(r, dt);

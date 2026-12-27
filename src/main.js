@@ -1,4 +1,5 @@
-import { presets, qualityKey } from "./quality.js";
+import { presets, qualityKey, activityLevels, activityKey } from "./quality.js";
+import { collectGear, nearestGear, pickupReach } from "./recovery.js";
 import {
   forecast,
   forecasts,
@@ -40,6 +41,7 @@ const screen = $("#screen"),
   modal = $("dialog");
 const profile = load();
 profile.quality = qualityKey(profile.quality);
+profile.activity = activityKey(profile.activity);
 const features = [...caves, ...cornices];
 const sports = { ski: "Ski", board: "Snowboard", wing: "Wingsuit" };
 if (!Object.hasOwn(sports, profile.sport)) profile.sport = "ski";
@@ -48,6 +50,7 @@ const two = (n) => String(n).padStart(2, "0");
 const clock = (t) => two(Math.floor(t / 60)) + ":" + two(Math.floor(t % 60));
 let previousTick,
   advanceWildlife,
+  advanceTraffic,
   recording,
   playback,
   view,
@@ -89,6 +92,22 @@ function qualityOptions() {
     )
     .join("")}</div>`;
 }
+function activityOptions() {
+  return `<label class="weather forecast">${icon("Users")}Mountain activity
+    <select aria-label="Mountain activity" name="activity">
+    ${Object.entries(activityLevels)
+      .map(
+        ([key, count]) =>
+          `<option value="${key}" ${key === profile.activity ? "selected" : ""}>${key[0].toUpperCase() + key.slice(1)} · ${count}</option>`,
+      )
+      .join("")}
+    </select></label>`;
+}
+function resetTraffic() {
+  const count = activityLevels[profile.activity];
+  advanceTraffic = !run.park && count ? game.traffic(count) : null;
+  run.traffic = advanceTraffic?.(run);
+}
 function weather() {
   const current = forecast(profile.weather, mode === "pause" ? run.time : 0);
   const choices = { auto: { label: "Auto" }, ...forecasts };
@@ -120,7 +139,7 @@ function menu() {
         <div><div class="stats"><b>LVL ${two(1 + Math.floor(score / 500))}</b> <span>${score % 500} / 500 XP</span></div>
         <div class="bar"><i style="width:${(score % 500) / 5}%"></i></div></div>
       </div>
-      <div class="tools">${circle("display", "MonitorCog", "Graphics settings")}${sound()}${document.fullscreenEnabled ? circle("full", document.fullscreenElement ? "Minimize" : "Maximize", "Toggle fullscreen") : ""}</div>
+      <div class="tools">${circle("activity", "Users", "Mountain activity")}${circle("display", "MonitorCog", "Graphics settings")}${sound()}${document.fullscreenEnabled ? circle("full", document.fullscreenElement ? "Minimize" : "Maximize", "Toggle fullscreen") : ""}</div>
     </header>
     <main>
       <div class="brand"><h1>JABAL</h1><div class="subtitle"><i></i>ALPINE SPORTS</div></div>
@@ -206,7 +225,8 @@ function controls() {
         ["Side flip", "Q / E"],
         [riding ? "Grab the board" : "Grab a ski", "Hold Z / X"],
         ["Rotate faster", "Shift"],
-        ["Recover to trail", "R"],
+        ["Stand up after a fall / recover to trail", "R"],
+        ["Pick up nearby ski or board", "E"],
       ];
   list.push(
     ["Instant replay / return", "V"],
@@ -260,7 +280,7 @@ async function character() {
   candidate = profile.skier;
   const sport = profile.sport;
   Object.assign(locker, {
-    angle: sport === "board" ? -0.65 : 0.36,
+    angle: sport === "board" ? 0.87 : 0.36,
     pose: "stand",
     zoom: false,
     sport,
@@ -299,6 +319,7 @@ async function character() {
 }
 function choose(n) {
   candidate = (candidate + n + game.skiers.length) % game.skiers.length;
+  locker.start = performance.now() / 1000;
   document
     .querySelectorAll(".lineup button")
     .forEach((btn, i) => btn.setAttribute("aria-pressed", i === candidate));
@@ -363,11 +384,12 @@ function pause() {
     "Paused",
     `<p>${sports[run.sport]} · ${run.park ? "Freestyle park" : "Zermatt"} · ${num(run.d)} m of ${num(finish)} m · ${num(run.score)} pts</p>
     ${weather()}
+    ${run.park ? "" : activityOptions()}
     <h3 class="quality-label">Graphics</h3>${qualityOptions()}
     <nav>${button("resume", "Play", "Resume", "primary")}
     ${button("replay", "Clapperboard", "Instant replay")}
     ${button("restart", "RotateCcw", run.explore ? "Return to summit" : "Restart run")}
-    ${run.sport === "wing" ? "" : button("recover", "Mountain", run.ride ? "Finish ride" : "Recover to trail")}
+    ${run.sport === "wing" || run.dropped ? "" : button("recover", "Mountain", run.ride ? "Finish ride" : run.fall ? "Stand up" : "Recover to trail")}
     ${button("sound", profile.sound ? "Volume2" : "VolumeX", profile.sound ? "Mute sound" : "Enable sound")}
     ${button("menu", "House", "Main menu")}</nav>`,
     "pause",
@@ -460,6 +482,7 @@ async function start(park = false, destination = null, cliff = false) {
   recording = game.recorder();
   updateWeather(run, forecast(profile.weather));
   advanceWildlife = park ? null : game.wildlife();
+  resetTraffic();
   if (advanceWildlife) run.wildlife = advanceWildlife(run);
   recording.record(run, keys);
   close();
@@ -477,6 +500,11 @@ async function start(park = false, destination = null, cliff = false) {
     </div>
     <button class="carry" data-action="carry" hidden>${icon("Backpack")}<span></span></button>
     <div class="boarding"></div>
+    <div class="recovery" hidden>
+      <div class="gear-guide" hidden><span>↑</span><b></b></div>
+      <button data-action="stand" hidden>Stand up</button>
+      <button data-action="pickup" hidden>Pick up</button>
+    </div>
     ${wing ? '<div class="flight-guide"></div><button class="carry deploy" data-action="deploy"></button>' : ""}
     <button data-action="recenter" class="recenter" aria-label="Reset camera" title="Reset camera (C)" hidden>${icon("RotateCcw")}<span>Reset view</span></button>
     <div class="score"><strong id="points">0</strong> PTS</div>
@@ -507,6 +535,8 @@ const modes = ["ski", "tour", "boots"];
 function openMap() {
   if (mode === "run") {
     if (run.sport === "wing") return;
+    if (run.dropped)
+      return notify("Collect your equipment before using the map");
     if (run.park || run.air || run.stun || run.ride)
       return notify("Map available on the mountain while grounded");
     keys = {};
@@ -534,9 +564,59 @@ function switchMode(travel) {
   travelHud();
 }
 function toggleCarry() {
-  if (mode !== "run" || run.ride || run.travel !== "boots") return;
+  if (mode !== "run" || run.ride || run.dropped || run.travel !== "boots")
+    return;
   run.carry = !run.carry;
   travelHud();
+}
+function pickup() {
+  if (mode !== "run" || !collectGear(run)) return;
+  keys = {};
+  if (!run.dropped)
+    notify(
+      run.sport === "board"
+        ? "Board recovered · Select Snowboard to ride"
+        : "Skis recovered · Select Ski to ride",
+    );
+  travelHud();
+}
+function stand() {
+  if (mode !== "run" || !run.fall) return;
+  keys = {};
+  game.recover(run);
+}
+function recoveryHud(touch) {
+  const panel = $(".recovery");
+  panel.hidden = !run.fall && !run.dropped;
+  if (panel.hidden) return;
+  const up = $('[data-action="stand"]'),
+    take = $('[data-action="pickup"]'),
+    guide = $(".gear-guide");
+  up.hidden = !run.fall;
+  up.disabled = !!run.requested;
+  up.textContent = run.requested
+    ? "Getting ready…"
+    : (touch ? "" : "R · ") + "Stand up";
+  guide.hidden = !run.dropped;
+  take.hidden = !run.dropped;
+  if (!run.dropped) return;
+  const { range, angle } = nearestGear(run);
+  const ready = range <= pickupReach && !run.rising;
+  const label = run.sport === "board" ? "board" : "ski";
+  guide.querySelector("span").style.transform = "rotate(" + angle + "rad)";
+  guide.querySelector("span").hidden = !!run.rising;
+  guide.querySelector("b").textContent = run.rising
+    ? "Standing up…"
+    : (run.sport === "board"
+        ? "Snowboard"
+        : run.dropped.length === 2
+          ? "First ski"
+          : "Last ski") +
+      " · " +
+      range.toFixed(1) +
+      " m";
+  take.hidden = !ready;
+  if (ready) take.textContent = (touch ? "" : "E · ") + "Pick up " + label;
 }
 function travelHud() {
   const hud = $(".hud");
@@ -545,6 +625,7 @@ function travelHud() {
     run.travel,
     run.sport,
     run.carry,
+    !!run.dropped,
     !!run.air,
     !!run.stun,
     run.ride?.to,
@@ -557,6 +638,8 @@ function travelHud() {
   hud.classList.toggle("walking", walking);
   hud.classList.toggle("riding", !!run.ride);
   hud.classList.toggle("busy", !!run.air || !!run.stun);
+  hud.classList.toggle("recovering", !!run.stun || !!run.dropped);
+  hud.classList.toggle("down", !!run.stun);
   const snowboard = run.sport === "board";
   $(".hud").classList.toggle("board", snowboard);
   $(".hud").classList.toggle("ski", !snowboard);
@@ -566,7 +649,7 @@ function travelHud() {
   $('[data-action="swap"] span').textContent = snowboard
     ? "Get skis"
     : "Get board";
-  $(".carry").hidden = !boots || !!run.ride;
+  $(".carry").hidden = !boots || !!run.ride || !!run.dropped;
   $(".carry span").textContent =
     (run.carry ? "Hide " : "Carry ") +
     (run.sport === "board" ? "board" : "skis");
@@ -688,6 +771,7 @@ function renderRun(dt) {
     return;
   }
   const { air, landing } = run;
+  recoveryHud(touch);
   const next = lips[run.lipIndex];
   const distance = next - run.d;
   travelHud();
@@ -709,7 +793,14 @@ function renderRun(dt) {
     hint = touch
       ? "Tap a trick · Finish upright"
       : "W / S  Flip    ·    A / D  Spin    ·    Q / E  Roll    ·    Z / X  Grab";
-  else if (run.ride) hint = "";
+  else if (run.ride || run.rising) hint = "";
+  else if (run.dropped)
+    hint =
+      nearestGear(run).range <= pickupReach
+        ? ""
+        : touch
+          ? "Turn until the arrow points up, then walk"
+          : "A / D  Turn toward your gear    ·    W  Walk";
   else if (run.travel !== "ski")
     hint = touch ? "" : "W / S  Walk    ·    A / D  Turn    ·    Shift  Faster";
   else if (feature)
@@ -791,6 +882,7 @@ function frame(t) {
       previousTick = game.snapshot(run);
       updateWeather(run, forecast(profile.weather, run.time), 1 / 90);
       game.step(run, keys, run.snow, 1 / 90);
+      if (advanceTraffic) run.traffic = advanceTraffic(run, previousTick);
       if (advanceWildlife) run.wildlife = advanceWildlife(run);
       recording.record(run, keys);
       keys.jump = false;
@@ -834,6 +926,12 @@ modal.addEventListener("cancel", (e) => {
   dismiss();
 });
 document.addEventListener("change", (e) => {
+  if (e.target.matches('select[name="activity"]')) {
+    profile.activity = activityKey(e.target.value);
+    save(profile);
+    if (mode === "pause") resetTraffic();
+    return;
+  }
   if (!e.target.matches('select[name="weather"]')) return;
   profile.weather = weatherChoice(e.target.value);
   save(profile);
@@ -849,6 +947,17 @@ document.addEventListener("click", async (e) => {
   if (!action) return;
   if (profile.sound) initSound();
   switch (action) {
+    case "stand":
+      return stand();
+    case "pickup":
+      return pickup();
+    case "activity":
+      return dialog(
+        "Mountain activity",
+        activityOptions() +
+          "<p>Choose how many skiers and snowboarders share the main mountain. Private keeps the slopes to yourself. Wildlife is independent.</p>",
+        "activity",
+      );
     case "replay":
       return openReplay();
     case "recenter":
@@ -926,7 +1035,11 @@ document.addEventListener("click", async (e) => {
         Number(e.target.closest("button").dataset.index) - candidate,
       );
     case "pose":
+      if (locker.pose === e.target.closest("button").dataset.pose) return;
+      if (locker.pose === "boots")
+        locker.angle = locker.sport === "board" ? 0.87 : 0.36;
       locker.pose = e.target.closest("button").dataset.pose;
+      locker.start = performance.now() / 1000;
       if (locker.pose === "boots") locker.angle = Math.PI + 0.24;
       document
         .querySelectorAll(".stances button")
@@ -975,7 +1088,7 @@ document.addEventListener("click", async (e) => {
         <p><b>Performance</b> shortens the view distance and simplifies snow and rock detail.</p>
         <p><b>Auto</b> adjusts resolution as you ride.</p>
         <p><b>High</b> keeps full detail, sharper shadows and a longer view distance. It works best with a dedicated GPU.</p>
-        <small>JABAL · v0.9.9-dev.1</small>`,
+        <small>JABAL · v0.9.9-dev.3</small>`,
         "display",
       );
     case "quality":
@@ -1030,6 +1143,7 @@ window.addEventListener("keydown", (e) => {
     return mode === "map" ? resume() : openMap();
   if (mode !== "run") return;
   if (e.code === "KeyC") return recenter();
+  if (e.code === "KeyE" && run.dropped) return pickup();
   if (e.code === "KeyG") return changeGear();
   if (e.code === "KeyB") return toggleCarry();
   if (/^Digit[123]$/.test(e.code))
@@ -1060,6 +1174,8 @@ window.addEventListener("keydown", (e) => {
   }
   if (run.sport === "wing" && ["KeyR", "KeyF"].includes(e.code)) return;
   if (e.code === "KeyR") {
+    if (run.fall) return stand();
+    if (run.dropped) return;
     if (!run.stun) run.hits++;
     game.recover(run);
   }

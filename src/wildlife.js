@@ -356,7 +356,22 @@ export function wildlife() {
               p.state === "flee" &&
               distance(p, a) < 18,
           );
-        ground(a, r, rand, stamp, herdAlarm);
+        let threat = r;
+        let gap =
+          r.ride || r.jump > 12
+            ? Infinity
+            : distance(a, r) - Math.min(18, r.speed * 0.65);
+        for (const rider of r.traffic?.riders ?? []) {
+          if (rider.fall || rider.speed < 1 || Math.abs(rider.d - a.d) > 45)
+            continue;
+          const proximity =
+            distance(a, rider) - Math.min(18, rider.speed * 0.65);
+          if (proximity < gap && proximity < 22) {
+            gap = proximity;
+            threat = { ...rider, snow: r.snow, wind: r.wind };
+          }
+        }
+        ground(a, threat, rand, stamp, herdAlarm);
       } else continue;
       current[a.id] = pose(a);
     }

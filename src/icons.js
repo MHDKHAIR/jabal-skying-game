@@ -1,4 +1,5 @@
 import {
+  Users,
   createElement,
   Map,
   MonitorCog,
@@ -38,6 +39,7 @@ import {
   TriangleAlert,
 } from "lucide";
 const icons = {
+  Users,
   Map,
   MonitorCog,
   Footprints,

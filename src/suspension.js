@@ -12,6 +12,9 @@ const lerp = (a, b, t) => a + (b - a) * t;
 const angle = (a, b, t) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * t;
 const continuous = [
   "time",
+  "warmPhase",
+  "warmBlend",
+  "pivotStep",
   "snow",
   "wind",
   "windTravel",
@@ -153,6 +156,26 @@ export function suspension() {
         .setFromEuler(new Euler(slope, -yaw, roll - 0.46 * edge, "YXZ"))
         .premultiply(inverse);
     }
-    return { pitch: bodyPitch, bank: bodyBank, y, cameraY, back, plant };
+    function walkFloor(x, z, scale) {
+      const sn = Math.sin(r.turn),
+        cs = Math.cos(r.turn);
+      return (
+        (height(
+          r.x + (x * cs - z * sn) * scale,
+          r.d - (z * cs + x * sn) * scale,
+        ) -
+          y) /
+        scale
+      );
+    }
+    return {
+      pitch: bodyPitch,
+      bank: bodyBank,
+      y,
+      cameraY,
+      back,
+      plant,
+      walkFloor,
+    };
   };
 }

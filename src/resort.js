@@ -54,11 +54,12 @@ export function cable(d) {
   return top(i) * (1 - t) + top(i + 1) * t - 4 * t * (1 - t) * 1.25;
 }
 export function nearby(r) {
-  if (r.park || r.air || r.stun || r.ride) return -1;
+  if (r.park || r.air || r.stun || r.ride || r.dropped) return -1;
   return stations.findIndex((s) => Math.hypot(s.x - r.x, s.d - r.d) <= 16);
 }
 export function setTravel(r, travel) {
   if (
+    r.dropped ||
     r.sport === "wing" ||
     (r.sport === "board" && travel === "tour") ||
     !["ski", "tour", "boots"].includes(travel) ||
@@ -72,6 +73,10 @@ export function setTravel(r, travel) {
   r.travel = travel;
   r.skid = 0;
   Object.assign(r, {
+    stillTime: 0,
+    warmPhase: 0,
+    warmBlend: 0,
+    pivotStep: 0,
     speed: 0,
     walkSpeed: 0,
     lean: 0,
@@ -93,6 +98,7 @@ export function setTravel(r, travel) {
 
 export function swapGear(r) {
   if (
+    r.dropped ||
     r.travel !== "boots" ||
     r.sport === "wing" ||
     r.done ||
@@ -102,17 +108,30 @@ export function swapGear(r) {
   )
     return false;
   r.sport = r.sport === "ski" ? "board" : "ski";
+  r.stillTime = r.warmPhase = r.warmBlend = 0;
   r.mixed = true;
   r.resets++;
   return true;
 }
 export function travelTo(r, index) {
   const point = destinations[index];
-  if (r.sport === "wing" || !point || r.park || r.air || r.stun || r.ride)
+  if (
+    r.sport === "wing" ||
+    !point ||
+    r.park ||
+    r.air ||
+    r.stun ||
+    r.ride ||
+    r.dropped
+  )
     return false;
   r.explore = true;
   setTravel(r, "boots");
   Object.assign(r, {
+    stillTime: 0,
+    warmPhase: 0,
+    warmBlend: 0,
+    pivotStep: 0,
     stance: 0,
     x: point.x,
     d: point.d,
@@ -173,7 +192,7 @@ export function blocked(x, d, park) {
     return true;
   return false;
 }
-function walkable(r, x, d) {
+export function walkable(r, x, d) {
   if (blocked(x, d, r.park)) return false;
   for (let i = r.treeIndex; i < trees.length && trees[i].d < d + 1; i++) {
     const t = trees[i];
@@ -181,6 +200,11 @@ function walkable(r, x, d) {
     if ((x - t.x) ** 2 + (d - t.d) ** 2 < 0.8) return false;
   }
   return true;
+}
+
+export function pivotSteps(r, turning, dt) {
+  r.pivotStep += (Number(turning) - r.pivotStep) * (1 - Math.exp(-12 * dt));
+  if (turning) r.stride += dt * 7.4;
 }
 
 export function walk(r, k, snow, dt) {
@@ -217,6 +241,7 @@ export function walk(r, k, snow, dt) {
   r.speed = dist / dt;
   r.walked += dist;
   r.stride += (dist * Math.sign(r.walkSpeed) * Math.PI) / (tour ? 0.79 : 0.65);
+  pivotSteps(r, !!steer && r.speed < 0.12, dt);
   r.gait += (Math.min(1, r.speed * 1.1) - r.gait) * (1 - Math.exp(-dt * 12));
   // Passing a gate or lip on foot cannot earn a point or block the next one.
   while (gates[r.gateIndex]?.d <= r.d) r.gateIndex++;

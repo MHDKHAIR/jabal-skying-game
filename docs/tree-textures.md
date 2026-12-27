@@ -1,6 +1,6 @@
 # Alpine tree textures
 
-The built-in image generation tool created both PNGs with transparent backgrounds. The game uses each texture for its curved tree model and the shadow on the snow. The offline build embeds both files.
+The built-in image generation tool created both PNGs with transparent backgrounds. The game uses each texture for its curved tree model and the shadow on the snow.
 
 ## Swiss stone pine
 

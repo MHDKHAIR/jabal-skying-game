@@ -1,7 +1,10 @@
 import { airCourse } from "./sports.js";
-export { newRun, step, recover } from "./run.js";
+export { newPlayerRun as newRun, step, recover } from "./run.js";
 import * as T from "three";
 import { createSkier, skiers } from "./skier.js";
+import { ski } from "./kit.js";
+import { snowboard } from "./sports.js";
+import { riseSeconds } from "./recovery.js";
 export { skiers };
 export { recorder } from "./replay.js";
 export { replayPlayer } from "./player.js";
@@ -10,6 +13,8 @@ export { snapshot, interpolate } from "./suspension.js";
 import { previewPose } from "./motion.js";
 import { landscape } from "./landscape.js";
 import { wildlifeView } from "./wildlifeView.js";
+import { trafficView } from "./trafficView.js";
+export { traffic } from "./traffic.js";
 export { wildlife } from "./wildlife.js";
 import { cable, chalets } from "./resort.js";
 import { orbitCamera } from "./orbit.js";
@@ -81,6 +86,42 @@ export function createView(canvas, initialQuality) {
   rim.position.set(1, 2, -4);
   locker.add(rim);
   const riders = [];
+  const looseGear = new T.Group();
+  scene.add(looseGear);
+  const equipment = new Map();
+  function drawGear(r) {
+    looseGear.visible = !!r.dropped;
+    if (!r.dropped) return;
+    for (const mesh of looseGear.children) mesh.visible = false;
+    for (const g of r.dropped) {
+      const key = r.style.name + r.sport + g.id;
+      if (!equipment.has(key))
+        equipment.set(
+          key,
+          r.sport === "board"
+            ? snowboard(looseGear, r.style)
+            : ski(looseGear, r.style, g.id * 2 - 1),
+        );
+      const mesh = equipment.get(key);
+      mesh.visible = true;
+      mesh.scale.setScalar(r.style.scale);
+      const sn = Math.sin(g.turn),
+        cs = Math.cos(g.turn);
+      const y = terrain.height(g.x, g.d);
+      const pitch = Math.atan(terrain.height(g.x + sn, g.d + cs) - y);
+      const bank = Math.atan(terrain.height(g.x + cs, g.d - sn) - y);
+      mesh.rotation.set(pitch, -g.turn, bank, "YXZ");
+      mesh.position.set(g.x, y + 0.034, -g.d);
+      if (r.rising) {
+        const slide = T.MathUtils.smoothstep(r.time - r.rising.start, 0, 0.72);
+        mesh.position.lerp(g.start, 1 - slide);
+        mesh.position.y = Math.max(
+          mesh.position.y,
+          terrain.height(mesh.position.x, -mesh.position.z) + 0.034,
+        );
+      }
+    }
+  }
   const shadow = new T.Mesh(
     new T.PlaneGeometry(3, 2.4),
     new T.ShaderMaterial({
@@ -108,7 +149,7 @@ export function createView(canvas, initialQuality) {
     renderer.setPixelRatio(scale);
     if (light) shadows(light.sun);
   }
-  const textures = import.meta.env.JABAL_TEXTURES ?? {
+  const textures = {
     alps: "/alps.png",
     fir: "/fir.png",
     pine: "/pine.png",
@@ -124,6 +165,7 @@ export function createView(canvas, initialQuality) {
   let setup,
     terrain,
     animals,
+    drawTraffic,
     sky,
     fx,
     playbackFx,
@@ -240,7 +282,7 @@ export function createView(canvas, initialQuality) {
     size(portrait);
     const { zoom, angle, pose } = settings;
     const stage = {
-      ...previewPose(pose, t),
+      ...previewPose(pose, Math.max(0, t - settings.start)),
       sport: settings.sport,
       skid: 0,
       canopy: 0,
@@ -284,6 +326,9 @@ export function createView(canvas, initialQuality) {
         const wildlifeGroup = new T.Group();
         group.add(wildlifeGroup);
         animals = wildlifeView(wildlifeGroup, draw.height);
+        const trafficGroup = new T.Group();
+        group.add(trafficGroup);
+        drawTraffic = trafficView(trafficGroup, draw.height);
       }
       scene.add(group);
       courses.set(park, { group, draw });
@@ -407,7 +452,11 @@ export function createView(canvas, initialQuality) {
       cameraControl.active,
     );
     const wing = r.sport === "wing";
-    if (!r.park) animals(r, quality);
+    if (!r.park) {
+      animals(r, quality);
+      drawTraffic(r, quality);
+    }
+    drawGear(r);
     drawRings(r);
     if (wing) {
       sun.position.y += jump;
@@ -494,17 +543,34 @@ export function createView(canvas, initialQuality) {
     focus.set(x, body.y + 1, -d);
     if (r.ride)
       focus.set(r.ride.to < r.ride.from ? 34 : 38, cable(d) - 2.4, -d);
-    if (r.fall) {
-      const t = T.MathUtils.smoothstep(r.fall.age, 0, 0.34);
-      camera.fov += (1 - t) * r.fall.speed * 0.22;
-      focus.lerp(r.fall.focus, t);
+    if (r.fall || r.rising) {
+      const fall = r.fall ?? r.rising.fall;
+      const t = r.rising
+        ? 1 - T.MathUtils.smoothstep(r.time - r.rising.start, 0, riseSeconds)
+        : T.MathUtils.smoothstep(fall.age, 0, 0.34);
+      if (r.fall) camera.fov += (1 - t) * fall.speed * 0.22;
+      focus.lerp(fall.focus, t);
+      // Briefly frame both bodies during a rider collision. Ease back to
+      // the player before the other rider gets up, including on replay.
+      const other =
+        fall.riderId === undefined
+          ? null
+          : r.traffic?.riders.find((a) => a.id === fall.riderId)?.fall;
+      const pair =
+        other && !r.rising
+          ? t * (1 - T.MathUtils.smoothstep(fall.age, 0.72, 1.15))
+          : 0;
+      const separation = pair ? Math.min(9, focus.distanceTo(other.focus)) : 0;
+      if (pair) focus.lerp(other.focus, pair * 0.45);
       const prior = camera.quaternion.clone();
-      const distance = Math.max(5.1, 2.8 / camera.aspect);
+      const distance =
+        Math.max(5.1, 2.8 / camera.aspect) + pair * (1.6 + separation * 0.66);
+      const heading = turn * 0.49 + pair * 0.55;
       camera.position.lerp(
         new T.Vector3(
-          focus.x - distance * Math.sin(turn * 0.49),
-          focus.y + distance * 0.58,
-          focus.z + distance * Math.cos(turn * 0.49),
+          focus.x - distance * Math.sin(heading),
+          focus.y + distance * (0.58 + pair * 0.28),
+          focus.z + distance * Math.cos(heading),
         ),
         t,
       );

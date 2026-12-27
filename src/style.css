@@ -2138,6 +2138,94 @@ dialog .graphics button:first-child {
 .display small {
   color: #a6c5e1;
 }
+.pause .forecast + .forecast,
+.pause small + .forecast {
+  margin-top: 8px;
+}
+.recovering .locomotion,
+.recovering [data-action="map"],
+.down .ground,
+.recovery [hidden] {
+  display: none;
+}
+.recovery:not([hidden]) {
+  position: absolute;
+  bottom: 19%;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  width: max-content;
+  max-width: 96%;
+  white-space: nowrap;
+  font-weight: 700;
+  font-size: 14px;
+}
+.recovery button,
+.gear-guide {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 46px;
+  padding: 0 18px;
+  border-radius: 30px;
+  background: #0b2139ed;
+  box-shadow: 0 3px 16px #10264225;
+}
+.gear-guide span {
+  color: #ffad72;
+  font-size: 24px;
+  line-height: 1;
+}
+.recovery button {
+  background: #d9381a;
+}
+.recovery button:disabled {
+  background: #343f50;
+}
+.recovering #hint {
+  pointer-events: none;
+}
+@media (pointer: coarse), (max-width: 700px) {
+  .recovery:not([hidden]) {
+    bottom: 26%;
+    font-size: 13px;
+  }
+  .recovery button,
+  .gear-guide {
+    padding: 0 12px;
+  }
+  .hud.recovering #hint:not(:empty) {
+    bottom: auto;
+    top: 17%;
+    pointer-events: none;
+  }
+  .hud.recovering .meter {
+    display: none;
+  }
+}
+@media (max-height: 500px) {
+  .recovery:not([hidden]) {
+    bottom: 24%;
+  }
+  .recovering #hint {
+    display: none;
+  }
+}
+@media (max-width: 420px) {
+  header .level img {
+    display: none;
+  }
+  header .level > div {
+    padding-left: 0;
+    border: 0;
+  }
+  .level .stats {
+    width: 98px;
+  }
+}
 @media (max-width: 368px) {
   header .level img {
     display: none;

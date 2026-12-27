@@ -4,6 +4,8 @@ import * as T from "three";
 import { part, cut, black, trim, steel, white } from "./tailor.js";
 import { helmet, jacket, ski, boot, pole } from "./kit.js";
 import { makeMotion, skeleton } from "./motion.js";
+import { riseSeconds } from "./recovery.js";
+import { surface } from "./mountain.js";
 
 export const skiers = [
   {
@@ -189,8 +191,11 @@ function limbs(parent, style, s) {
     foot.position.copy(state.foot);
     foot.quaternion.copy(state.orient);
     const carry = r.travel === "boots";
-    const bare = r.sport === "wing" || r.sport === "board";
-    board.visible = !bare && (!carry || r.carry);
+    const bare = r.sport === "wing" || r.sport === "board" || !!r.dropped;
+    board.visible =
+      r.sport === "ski" &&
+      (!carry || r.carry) &&
+      !r.dropped?.some((item) => item.id === (s < 0 ? 0 : 1));
     if (carry) {
       if (board.parent !== rack) rack.add(board);
       // Local ski length along world X, topsheet and bindings facing rearward.
@@ -217,6 +222,44 @@ function limbs(parent, style, s) {
   };
 }
 
+// Resolve the final world-space ragdoll in the new boot stance, then
+// plant hands and feet in a low crouch before extending the knees.
+function risePose(style, r, state) {
+  const t = (r.time - r.rising.start) / riseSeconds;
+  const crouch = 1 - T.MathUtils.smoothstep(t, 0.42, 1);
+  const pose = skeleton(style, { ...r, crouch }, state);
+  if (t >= 0.48) return pose;
+  const blend = 1 - T.MathUtils.smoothstep(t, 0, 0.48);
+  const f = r.rising.fall,
+    down = fallPose(f, style.scale);
+  const yaw = new T.Quaternion().setFromAxisAngle(
+    new T.Vector3(0, 1, 0),
+    r.turn,
+  );
+  const origin = new T.Vector3(r.x, surface(r.x, r.d, r.park) + 0.017, -r.d);
+  const hips = f.points.hips
+    .clone()
+    .sub(origin)
+    .multiplyScalar(1 / style.scale);
+  pose.hips.lerp(hips.clone().applyQuaternion(yaw), blend);
+  pose.spine.slerp(down.spine.premultiply(yaw), blend);
+  for (const [i, side] of pose.sides.entries()) {
+    const from = down.sides[i];
+    for (const key of [
+      "foot",
+      "ankle",
+      "knee",
+      "hip",
+      "shoulder",
+      "elbow",
+      "wrist",
+    ])
+      side[key].lerp(from[key].add(hips).applyQuaternion(yaw), blend);
+    side.orient.slerp(from.orient.premultiply(yaw), blend);
+  }
+  return pose;
+}
+
 export function createSkier(style) {
   const root = new T.Group();
   root.name = style.name;
@@ -237,16 +280,21 @@ export function createSkier(style) {
     const state = recorded ?? smooth(r, controls, dt);
     const joints = r.fall
       ? fallPose(r.fall, style.scale)
-      : skeleton(style, r, state, support);
+      : r.rising
+        ? risePose(style, r, state)
+        : skeleton(style, r, state, support);
     coat.position.copy(joints.hips);
     coat.quaternion.copy(joints.spine);
     pelvis.position.copy(joints.hips);
+    if (joints.pelvis) pelvis.quaternion.copy(joints.pelvis);
+    else pelvis.quaternion.identity();
     head.quaternion.copy(joints.head);
     rack.visible = r.travel === "boots" && !!r.carry;
     if (rack.visible) {
       rack.position.copy(joints.hips);
       rack.position.y += 0.082;
       rack.position.z += 0.34;
+      rack.rotation.y = 0.55 * coat.rotation.y;
       if (!straps)
         straps = part(rack, "Carrier straps", ({ box }) => {
           box(black, [0, 0, -0.041], [0.64, 0.13, 0.06], 0.018);

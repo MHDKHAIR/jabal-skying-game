@@ -1,5 +1,6 @@
 import { Vector3, Euler, Quaternion } from "three";
 import { clamp } from "./mountain.js";
+import { idleMotion, warmAfter } from "./idle.js";
 
 const vec = (...a) => new Vector3(...a);
 const unit = (v) => clamp(v, 0, 1);
@@ -39,16 +40,19 @@ export function previewPose(pose, t) {
   const turn = pose === "carve" ? Math.sin(t * 1.72) * 0.87 : 0;
   return {
     time: t,
+    warmPhase: pose === "stand" ? Math.max(0, t - warmAfter) : 0,
+    warmBlend: Number(pose === "stand" && t > warmAfter),
+    skid: 0,
     travel: pose === "boots" ? "boots" : "ski",
     carry: true,
-    stride: t * 4,
-    gait: 0.8,
+    stride: t * 7.15,
+    gait: pose === "boots" ? 1 : 0,
     pitch: 0,
     bank: 0,
     lean: turn,
     turn,
     tuck: pose === "tuck" ? 1 : 0,
-    speed: pose === "stand" ? 0 : 22,
+    speed: pose === "stand" ? 0 : pose === "boots" ? 1.48 : 22,
     jump: 0,
     impact: 0,
     stun: 0,
@@ -93,65 +97,173 @@ export function makeMotion() {
   return update;
 }
 
-// Ground travel uses the direction of the slope under each boot. Keep
-// the torso upright, plant the support foot and lift the opposite heel.
-function walkingPose(style, r) {
-  const boots = r.travel === "boots";
-  const cycle = r.stride,
-    gait = r.gait;
-  const swing = Math.sin(cycle) * gait;
-  const step = Math.cos(cycle) * gait;
+// Bring the gloves together in front of the jacket, then raise them
+// toward the face. With poles, leave room between the two handles.
+function warmHands(hand, hips, spine, s, idle, poles) {
+  if (!idle.rub && !idle.shrug) return;
+  const { rub, lift, friction, shrug, squeeze } = idle;
+  const target = (x, y, z) => vec(x, y, z).applyQuaternion(spine).add(hips);
+  hand.lerp(
+    target(
+      s * (poles ? 0.156 : 0.064),
+      0.33 + (poles ? 0.135 : 0.205) * lift + s * friction * 0.034,
+      -0.385 + 0.036 * lift + s * 0.016 * friction,
+    ),
+    rub,
+  );
+  hand.lerp(
+    target(
+      s * (0.244 - 0.038 * squeeze),
+      0.14 + 0.16 * squeeze + idle.shiver * 0.013,
+      -0.29,
+    ),
+    shrug,
+  );
+}
+
+function poleTip(wrist, s, spread, height) {
+  const length = 1.177;
+  const down = clamp(height, -0.6, length - 0.026);
+  const span = Math.sqrt(length ** 2 - down ** 2);
+  return wrist
+    .clone()
+    .add(vec(s * span * Math.sin(spread), -down, span * Math.cos(spread)));
+}
+
+// The middle of each support phase coincides with the bootprint beat.
+// During support the boot moves back by exactly the distance travelled.
+// A smooth return arc clears the snow and rolls from heel to toe.
+function footCycle(stride, s) {
+  const cycles = stride / (2 * Math.PI) + (s < 0 ? 0.5 : 0);
+  const t = cycles - Math.floor(cycles);
+  const u = unit((t - 0.52) / 0.48);
+  const returning = u * u * (3 - 2 * u);
+  const lift = Math.sin(Math.PI * u) ** 2;
+  return {
+    travel: t - 0.25 - returning,
+    lift,
+    roll: -Math.sin(2 * Math.PI * u) * Math.sin(Math.PI * u),
+  };
+}
+
+function walkingPose(style, r, support) {
+  const crouch = r.crouch ?? 0;
+  const boots = r.travel === "boots",
+    poles = r.sport !== "board" && !r.dropped;
+  const stride = r.stride,
+    gait = r.gait,
+    pivot = r.pivotStep ?? 0;
+  const weight = unit(gait + pivot);
+  const swing = Math.cos(stride) * gait;
+  const transfer = Math.sin(stride) * weight;
   const slope = Math.tan(r.pitch),
     cross = Math.tan(r.bank);
   const low = boots ? 0.056 : 0;
   const stance = r.stance ?? 0;
   const twist = r.sport === "board" ? stance : 0;
+  const idle = idleMotion(r, style, (1 - weight) * (1 - crouch) * (1 - stance));
+  const rush = unit((Math.abs(r.walkSpeed ?? r.speed) - 1.6) / 1.1);
+  const yaw = swing * 0.095 + idle.shift * 0.04;
   const hips = vec(
-    0.032 * step,
-    0.985 -
+    0.046 * transfer + idle.shift * 0.039,
+    0.977 -
       low -
+      0.48 * crouch -
       0.08 * stance -
-      0.03 * Math.abs(swing) -
-      0.058 * Math.abs(slope) * gait,
-    0.016,
+      gait *
+        (0.036 +
+          0.039 * Math.cos(2 * stride) +
+          0.065 * Math.abs(slope) +
+          rush * 0.028) +
+      0.006 * idle.breath -
+      idle.flex,
+    0.02 + 0.16 * crouch + 0.012 * idle.shift,
   );
-  const spine = q(
-    -0.074 - 0.17 * stance - 0.098 * gait - 0.12 * Math.max(0, slope),
-    0.135 * swing - 1.03 * twist,
-    -0.045 * step,
-  );
-  const head = q(
-    0.054 + 0.065 * gait,
-    -0.13 * swing + 0.92 * twist,
-    0.03 * step,
-  );
-  const sides = [-1, 1].map((s) => {
-    const lift = unit(s * step);
-    const z = -s * swing * (boots ? 0.245 : 0.34);
-    const x = s * (boots ? 0.111 : 0.155);
+  const feet = [-1, 1].map((s) => {
+    const phase = footCycle(stride, s);
+    const lift = phase.lift * weight;
+    const z =
+      (phase.travel * (boots ? 1.3 : 1.58) * gait) / style.scale +
+      s * 0.21 * crouch;
+    const x = s * ((boots ? 0.113 : 0.155) + 0.024 * lift + 0.02 * pivot);
+    const roll = phase.roll * weight * (boots ? 0.36 : 0.055);
+    const floor =
+      support?.walkFloor && stance < 0.01
+        ? support.walkFloor(x, z, style.scale)
+        : x * cross - slope * z;
     const foot = vec(
       x,
-      x * cross - slope * z - low + lift * (boots ? 0.135 : 0.057),
+      floor -
+        low +
+        lift * (boots ? 0.135 + 0.035 * rush : 0.05) +
+        Math.abs(roll) * 0.11,
       z,
     );
-    const orient = q(r.pitch - (boots ? 0.36 : 0.045) * lift, 0, r.bank);
+    const orient = q(r.pitch + roll, -s * (boots ? 0.072 : 0.009), r.bank);
     const ankle = vec(0, 0.154, -0.02).applyQuaternion(orient).add(foot);
-    const hip = vec(s * 0.102 * style.build, 0, 0).add(hips);
-    const leg = bend(ankle, hip, vec(0.08 * s, 0, -1), 0.43, 0.452);
-    const shoulder = vec(s * 0.196 * style.build, 0.472, 0)
+    const socket = vec(
+      s * 0.102 * style.build,
+      s * transfer * 0.01,
+      0,
+    ).applyAxisAngle(vec(0, 1, 0), yaw);
+    // Let the pelvis follow the lower foot on steep traverses.
+    const reach2 =
+      0.868 ** 2 -
+      (ankle.x - hips.x - socket.x) ** 2 -
+      (ankle.z - hips.z - socket.z) ** 2;
+    hips.y = Math.min(
+      hips.y,
+      ankle.y - socket.y + Math.sqrt(Math.max(0.1, reach2)),
+    );
+    return { s, foot, orient, ankle, socket };
+  });
+  const spine = q(
+    -0.07 -
+      0.17 * stance -
+      0.105 * gait -
+      0.085 * rush -
+      0.14 * Math.max(0, slope) -
+      0.95 * crouch -
+      0.014 * idle.breath -
+      0.105 * idle.shrug,
+    -0.12 * swing - 1.03 * twist + 0.065 * idle.shift + 0.036 * idle.shiver,
+    -0.052 * transfer - 0.043 * idle.shift,
+  );
+  const head = q(
+    0.057 + 0.072 * gait - idle.chin,
+    0.1 * swing + 0.92 * twist + idle.glance,
+    0.03 * transfer,
+  );
+  const sides = feet.map(({ s, foot, orient, ankle, socket }) => {
+    const leg = bend(ankle, socket.add(hips), vec(0.1 * s, 0, -1), 0.43, 0.452);
+    const shoulder = vec(
+      s * 0.196 * style.build,
+      0.472 + 0.045 * idle.squeeze + 0.009 * idle.breath,
+      0,
+    )
       .applyQuaternion(spine)
       .add(hips);
+    const arc = s * Math.cos(stride - 0.22) * gait;
     const hand = vec(
-      s * 0.335,
-      0.985 - low + 0.056 * lift,
-      -0.21 + 0.215 * s * swing,
+      s * (0.29 + 0.033 * gait) + idle.shift * 0.03,
+      hips.y +
+        (poles ? 0.061 : -0.074) -
+        0.34 * crouch +
+        0.088 * arc ** 2 -
+        0.071 * arc +
+        0.016 * idle.breath,
+      (poles ? -0.19 : -0.113) + (0.25 + 0.065 * rush) * arc - 0.36 * crouch,
     );
-    const arm = bend(shoulder, hand, vec(s * 0.32, -0.18, 1), 0.327, 0.326);
+    warmHands(hand, hips, spine, s, idle, poles);
+    const arm = bend(
+      shoulder,
+      hand,
+      vec(s * 0.48, -0.57, 1).applyQuaternion(spine),
+      0.327,
+      0.326,
+    );
     const wrist = arm.end;
-    const angle = 0.62 - 0.21 * s * swing - r.pitch * 0.73;
-    const tip = wrist
-      .clone()
-      .add(vec(s * 0.19, -1.1616 * Math.cos(angle), 1.1616 * Math.sin(angle)));
+    const poleDrop = wrist.y - 0.024 - Math.max(0, -arc) * 0.11 + 0.39 * slope;
     return {
       s,
       foot,
@@ -162,24 +274,25 @@ function walkingPose(style, r) {
       shoulder,
       elbow: arm.joint,
       wrist,
-      tip,
+      tip: poleTip(wrist, s, 0.34 + 0.32 * idle.rub, poleDrop),
     };
   });
-  return { hips, spine, head, sides };
+  return { hips, spine, head, sides, pelvis: q(0, yaw, 0.06 * transfer) };
 }
 
 export function skeleton(style, r, m, support) {
-  if (r.travel === "boots" || r.travel === "tour") return walkingPose(style, r);
+  if (r.travel === "boots" || r.travel === "tour")
+    return walkingPose(style, r, support);
   if (r.sport === "board") return snowboardPose(style, r, m, support);
   if (r.sport === "wing") return wingsuitPose(style, r);
-  const { lean, tuck, time, speed, balance = 0 } = r;
+  const { lean, tuck, speed, balance = 0 } = r;
   const { flight, brake, shock, compact, drive, stroke, grab, fall } = m;
   const edge = lean * (1 - flight) * unit(speed / 9);
   const carve = Math.abs(edge);
   const settling = 1 - (r.stance ?? 1);
   const reach = Math.cos(stroke) * drive;
   const glide = unit(speed / 14);
-  const idle = Math.sin(time * 2.15 + style.phase);
+  const idle = idleMotion(r, style, (1 - glide) * (1 - flight) * (1 - fall));
   const pump = Math.sin(stroke) * drive;
   const low = unit(
     0.29 * glide +
@@ -194,12 +307,13 @@ export function skeleton(style, r, m, support) {
       0.07 * drive,
   );
   const hips = vec(
-    0.315 * edge + 0.082 * balance + 0.009 * idle,
+    0.315 * edge + 0.082 * balance + 0.046 * idle.shift,
     0.992 -
       0.064 * settling -
       0.333 * low -
       0.044 * flight +
-      0.006 * idle -
+      0.007 * idle.breath -
+      idle.flex -
       0.065 * shock,
     0.048 + 0.202 * low - 0.053 * drive,
   );
@@ -209,13 +323,15 @@ export function skeleton(style, r, m, support) {
       0.74 * low -
       0.15 * tuck +
       0.105 * flight +
-      0.03 * pump,
-    0.22 * edge + 0.33 * grab + 0.018 * idle,
-    -0.245 * edge - 0.19 * balance - 0.16 * grab,
+      0.03 * pump -
+      0.017 * idle.breath -
+      0.1 * idle.shrug,
+    0.22 * edge + 0.33 * grab + 0.069 * idle.shift + 0.038 * idle.shiver,
+    -0.245 * edge - 0.19 * balance - 0.16 * grab - 0.043 * idle.shift,
   );
   const head = q(
-    0.04 + 0.62 * low + 0.13 * tuck - 0.07 * shock - 0.045 * pump,
-    -0.45 * edge - 0.09 * Math.sin(time * 0.91) * (1 - glide),
+    0.04 + 0.62 * low + 0.13 * tuck - 0.07 * shock - 0.045 * pump - idle.chin,
+    -0.45 * edge + idle.glance,
     0.17 * edge,
   );
   const local = (x, y, z) => vec(x, y, z).applyQuaternion(spine).add(hips);
@@ -245,7 +361,11 @@ export function skeleton(style, r, m, support) {
       0.43,
       0.452,
     );
-    const shoulder = local(s * 0.196 * style.build, 0.472, 0);
+    const shoulder = local(
+      s * 0.196 * style.build,
+      0.472 + 0.048 * idle.squeeze + 0.009 * idle.breath,
+      0,
+    );
     const hand = vec(
       s *
         (0.318 +
@@ -261,7 +381,7 @@ export function skeleton(style, r, m, support) {
         0.125 * inside -
         0.074 * shock +
         0.111 * reach +
-        0.013 * idle,
+        0.016 * idle.breath,
       -0.311 -
         0.15 * glide -
         0.245 * tuck -
@@ -269,6 +389,7 @@ export function skeleton(style, r, m, support) {
         0.245 * flight -
         0.309 * reach,
     );
+    warmHands(hand, hips, spine, s, idle, true);
     // Reach to the inside edge ahead of the toepiece on the grabbed ski.
     const grip = vec(0, 0.046, -0.303).applyQuaternion(orient).add(foot);
     hand.lerp(grip, hold);
@@ -276,8 +397,8 @@ export function skeleton(style, r, m, support) {
     const arm = bend(shoulder, hand, elbowGuide, 0.327, 0.326);
     const wrist = arm.end;
     // Keep poles a fixed length. Lower the basket into the snow on a pole plant.
-    const length = 1.177;
-    const vertical = clamp(
+    const vertical = Math.min(
+      wrist.y,
       wrist.y -
         0.032 -
         0.12 * tuck -
@@ -285,16 +406,10 @@ export function skeleton(style, r, m, support) {
         0.055 * glide +
         0.145 * drive -
         0.084 * inside,
-      -0.6,
-      Math.min(wrist.y, length - 0.026),
     );
-    const span = Math.sqrt(length * length - vertical * vertical);
-    const spread = 0.25 + 0.2 * carve + 0.19 * flight - 0.12 * tuck;
-    const tip = wrist
-      .clone()
-      .add(
-        vec(s * span * Math.sin(spread), -vertical, span * Math.cos(spread)),
-      );
+    const spread =
+      0.25 + 0.2 * carve + 0.19 * flight - 0.12 * tuck + 0.47 * idle.rub;
+    const tip = poleTip(wrist, s, spread, vertical);
     return {
       s,
       foot,
@@ -312,40 +427,89 @@ export function skeleton(style, r, m, support) {
   return { hips, spine, head, sides };
 }
 
-// Bind both boots to one rigid deck. Twist the shoulders toward the nose
-// while the hips remain across the board. The knees flex over the edge.
+// Both feet share one deck transform. In deck space +X is the toe edge,
+// -Z is the nose. The leading knee absorbs pressure ahead of the hips
+// while the trailing leg steers. The chest opens toward the line of travel.
 function snowboardPose(style, r, m, support) {
-  const edge = r.lean * unit(r.speed / 8) * (1 - m.flight);
+  const seat = r.seat ?? 0,
+    skid = r.skid ?? 0,
+    stance = r.stance ?? 1;
+  const glide = unit(r.speed / 10);
+  const edge = r.lean * glide * (1 - m.flight);
+  const toe = Math.max(edge, 0),
+    heel = Math.max(-edge, 0);
+  const balance = r.balance ?? 0;
   const reach = Math.abs(m.grab);
-  const crouch = unit(
-    0.32 * unit(r.speed / 8) +
-      0.52 * r.tuck +
-      0.24 * Math.abs(edge) +
-      0.45 * m.shock +
-      0.53 * m.compact +
-      0.22 * reach,
+  const idle = idleMotion(
+    r,
+    style,
+    (1 - glide) * (1 - seat) * (1 - m.flight) * (1 - m.fall),
+  );
+  const pulse = Math.sin(2.7 * r.time + style.phase) * glide * (1 - m.flight);
+  const load = unit(
+    0.29 * glide +
+      0.42 * r.tuck +
+      0.15 * toe +
+      0.29 * heel +
+      0.17 * m.brake * glide +
+      0.49 * m.shock +
+      0.48 * m.compact +
+      0.24 * reach,
   );
   const board = vec(0, 0.01, 0),
-    boardRotation = q(0, -r.skid, -edge * 0.47);
-  support?.plant(board, boardRotation, style.scale, edge, -r.skid);
+    boardRotation = q(0, -skid, -edge * 0.47);
+  support?.plant(board, boardRotation, style.scale, edge, -skid);
   board.y += 0.068 * Math.abs(edge) + 0.07 * m.compact;
-  const stance = r.stance ?? 1;
+  const deckYaw = q(0, -skid, 0);
+  const pressure = 0.04 * glide + 0.038 * toe - 0.058 * m.brake * glide;
   const hips = vec(
-    edge * 0.31 + 0.082 * (r.balance ?? 0),
-    0.918 - 0.313 * crouch,
-    0.025 + 0.05 * m.brake,
+    -0.047 - 0.071 * load + 0.305 * edge + 0.064 * balance - 0.54 * seat,
+    0.956 -
+      0.323 * load -
+      0.72 * seat +
+      0.009 * pulse +
+      0.007 * idle.breath -
+      idle.flex,
+    -pressure + 0.048 * idle.shift + 0.012 * pulse + 0.058 * m.grab,
+  )
+    .applyQuaternion(deckYaw)
+    .add(board);
+  const pelvis = q(
+    -0.075 - 0.14 * load,
+    -1.39 - skid + 0.08 * edge + 0.045 * idle.shift,
+    0.055 * edge,
   );
+  const open =
+    -1.13 * stance - skid * 0.68 + 0.16 * glide + 0.11 * heel - 0.07 * toe;
   const spine = q(
-    -0.16 - 0.53 * crouch,
-    -1.03 * stance - r.skid - 0.13 * edge,
-    -edge * 0.26 - 0.19 * (r.balance ?? 0),
+    -0.158 -
+      0.49 * load -
+      0.143 * r.tuck -
+      0.087 * toe +
+      0.063 * heel -
+      0.09 * idle.shrug -
+      0.016 * idle.breath,
+    open +
+      0.067 * idle.shift +
+      0.032 * idle.shiver +
+      0.026 * pulse -
+      0.25 * m.grab,
+    -0.15 * edge -
+      0.13 * balance +
+      0.049 * idle.shift -
+      0.062 * glide +
+      0.1 * m.grab,
   );
+  // A stopped rider can look across the hill. Leave enough neck travel
+  // for a glance even when the board is sideways under heavy braking.
+  const gaze = clamp(-open - 0.15 - 0.28 * edge, -1, 0.94 + 0.32 * glide);
   const head = q(
-    0.15 + 0.44 * crouch,
-    0.92 * stance + r.skid * 0.6,
-    0.17 * edge,
+    0.121 + 0.38 * load + 0.11 * r.tuck - idle.chin,
+    clamp(gaze * (1 - 0.88 * idle.rub) + idle.glance, -1.16, 1.26),
+    0.13 * edge + 0.06 * glide,
   );
   const sides = [-1, 1].map((s) => {
+    const lead = s < 0;
     const foot = vec(0, 0.026, s * 0.273)
       .applyQuaternion(boardRotation)
       .add(board);
@@ -354,36 +518,50 @@ function snowboardPose(style, r, m, support) {
       .multiply(q(0, -Math.PI / 2 - s * 0.22, 0));
     const ankle = vec(0, 0.154, -0.02).applyQuaternion(orient).add(foot);
     const hip = vec(s * 0.102 * style.build, 0, 0)
-      .applyQuaternion(q(0, -1.43 - r.skid, 0))
+      .applyQuaternion(pelvis)
       .add(hips);
-    const leg = bend(
-      ankle,
-      hip,
-      vec(1, 0, s * 0.29).applyQuaternion(boardRotation),
-      0.43,
-      0.452,
-    );
-    const shoulder = vec(0.196 * s * style.build, 0.472, 0)
-      .applyQuaternion(spine)
-      .add(hips);
-    const wristTarget = vec(
-      s * 0.55,
-      0.31 - crouch * 0.27 + edge * s * 0.21,
-      0.08,
+    const guide = vec(
+      1,
+      0,
+      s * (lead ? 0.35 : 0.21) - 0.14 * glide + 0.12 * edge,
+    ).applyQuaternion(boardRotation);
+    const leg = bend(ankle, hip, guide, 0.43, 0.452);
+    const shoulder = vec(
+      s * 0.196 * style.build,
+      0.472 + 0.042 * idle.squeeze + 0.01 * idle.breath,
+      0,
     )
       .applyQuaternion(spine)
       .add(hips);
+    const spread =
+      0.115 +
+      0.15 * glide +
+      0.092 * Math.abs(edge) +
+      0.19 * m.flight -
+      0.09 * r.tuck;
+    const hand = vec(
+      s * (spread + (lead ? 0.057 : 0) * glide),
+      -0.553 +
+        0.149 * glide +
+        0.115 * Math.abs(edge) +
+        0.12 * m.flight +
+        s * 0.064 * edge +
+        0.027 * s * pulse +
+        0.024 * idle.breath,
+      (lead ? -0.17 : -0.104) -
+        0.085 * glide +
+        0.11 * s * edge -
+        0.072 * r.tuck,
+    )
+      .applyQuaternion(q(0, open, 0))
+      .add(shoulder);
+    warmHands(hand, hips, spine, s, idle, false);
     const grip = vec(0.124, 0.032, s * 0.36)
       .applyQuaternion(boardRotation)
       .add(board);
-    wristTarget.lerp(grip, unit(s * m.grab));
-    const arm = bend(
-      shoulder,
-      wristTarget,
-      vec(-0.25, -1, s * 0.8),
-      0.327,
-      0.326,
-    );
+    hand.lerp(grip, unit(s * m.grab));
+    const elbow = vec(s * 0.46, -0.55, 1).applyQuaternion(spine);
+    const arm = bend(shoulder, hand, elbow, 0.327, 0.326);
     return {
       s,
       hip: leg.end,
@@ -398,7 +576,7 @@ function snowboardPose(style, r, m, support) {
       tip: arm.end.clone().add(vec(0, -1.177, 0)),
     };
   });
-  return { board, boardRotation, hips, spine, head, sides };
+  return { board, boardRotation, hips, pelvis, spine, head, sides };
 }
 
 function wingsuitPose(style, r) {

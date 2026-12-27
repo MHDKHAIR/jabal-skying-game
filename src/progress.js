@@ -88,6 +88,7 @@ export function load() {
     skier: 0,
     sport: "ski",
     quality: "auto",
+    activity: "normal",
     boardBest: 0,
     boardPark: 0,
     flightBest: 0,
