@@ -4,9 +4,9 @@ A browser game prototype for skiing, snowboarding and wingsuit flying set on a f
 
 See the [release roadmap](ROADMAP.md) for upcoming milestones and the [game design](GAME_DESIGN.md) for the planned v1.0 experience.
 
-## v1.0-alpha.1 · Mobile controls and renderer preview
+## v1.0-alpha.2 development · Mobile controls and renderer preview
 
-This branch contains **1.0.0-alpha.1**. Saved profiles from v0.9.9 remain compatible.
+This branch contains **1.0.0-alpha.2.dev.1**. The latest tagged release is **v1.0-alpha.1**. Saved profiles from v0.9.9 remain compatible.
 
 Run `npm run dev` and open the printed URL for WebGL 2. To try WebGPU, append `?renderer=webgpu` to the URL on localhost or HTTPS. Open **Character**, close it and open **Graphics** to see which renderer started. The game uses WebGL 2 if WebGPU is unavailable or fails to initialize. Reload without the query to return to the default.
 
