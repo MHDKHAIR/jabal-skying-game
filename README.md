@@ -2,6 +2,8 @@
 
 A browser game prototype for skiing, snowboarding and wingsuit flying set on a fictional mountain inspired by Zermatt, Switzerland. Ride 4.8 km from summit to valley across five connected trails. The 24 red gates, 12 park ramps and 12 aerial rings are optional. Change sports on the mountain and keep exploring after each challenge.
 
+See the [release roadmap](ROADMAP.md) for upcoming milestones and the [game design](GAME_DESIGN.md) for the planned v1.0 experience.
+
 ## v0.9 release plan
 
 | Version   | Scope                                                                                                                                                                 | Status                    |
