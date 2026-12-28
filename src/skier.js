@@ -221,12 +221,12 @@ function limbs(parent, style, s) {
   };
 }
 
-export function createSkier(style) {
+export function createSkier(style, nodes) {
   const root = new T.Group();
   root.name = style.name;
   root.scale.setScalar(style.scale);
   const coat = jacket(root, style);
-  const head = helmet(coat, style);
+  const head = helmet(coat, style, nodes);
   head.position.set(0, 0.543, -0.012);
   const pelvis = part(root, "Pelvis", ({ oval }) =>
     oval(style.pants, [0, 0, 0.026], [0.193, 0.123, 0.14]),

@@ -1,6 +1,7 @@
 import { airCourse } from "./sports.js";
 export { newPlayerRun as newRun, step, recover } from "./run.js";
 import * as T from "three";
+import { createRenderer } from "./renderer.js";
 import { createSkier, skiers } from "./skier.js";
 import { ski } from "./kit.js";
 import { snowboard } from "./sports.js";
@@ -39,15 +40,12 @@ function lights(scene) {
   return { ambient, sun };
 }
 
-export function createView(canvas, initialQuality) {
+export async function createView(target, initialQuality, requested) {
   const orbit = orbitCamera(),
     review = orbitCamera(),
     focus = new T.Vector3();
-  const renderer = new T.WebGLRenderer({
-    canvas,
-    antialias: true,
-    alpha: true,
-  });
+  const { renderer, nodes } = await createRenderer(target, requested);
+  const canvas = renderer.domElement;
   let quality = presets[qualityKey(initialQuality)];
   const detail = { value: quality.detail };
   let maxScale = Math.min(window.devicePixelRatio, quality.ratio);
@@ -125,12 +123,14 @@ export function createView(canvas, initialQuality) {
   }
   const shadow = new T.Mesh(
     new T.PlaneGeometry(3, 2.4),
-    new T.ShaderMaterial({
-      transparent: true,
-      depthWrite: false,
-      vertexShader: `varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-      fragmentShader: `varying vec2 v;void main(){vec2 p=v-.5;gl_FragColor=vec4(.02,.07,.16,.51*exp(-dot(p,p)*22.));}`,
-    }),
+    nodes
+      ? nodes.shadow()
+      : new T.ShaderMaterial({
+          transparent: true,
+          depthWrite: false,
+          vertexShader: `varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+          fragmentShader: `varying vec2 v;void main(){vec2 p=v-.5;gl_FragColor=vec4(.02,.07,.16,.51*exp(-dot(p,p)*22.));}`,
+        }),
   );
   shadow.rotation.x = -Math.PI * 0.5;
   locker.add(shadow);
@@ -254,7 +254,9 @@ export function createView(canvas, initialQuality) {
             t.wrapT = t.wrapS = T.RepeatWrapping;
             t.anisotropy = Math.min(
               4,
-              renderer.capabilities.getMaxAnisotropy(),
+              nodes
+                ? renderer.getMaxAnisotropy()
+                : renderer.capabilities.getMaxAnisotropy(),
             );
           }
           snowColor.colorSpace = rockColor.colorSpace = T.SRGBColorSpace;
@@ -264,7 +266,7 @@ export function createView(canvas, initialQuality) {
             texture.colorSpace = T.SRGBColorSpace;
           clouds.colorSpace = T.SRGBColorSpace;
           clouds.wrapS = T.RepeatWrapping;
-          sky = alpineSky(scene, map, clouds);
+          sky = alpineSky(scene, map, clouds, nodes);
           materials.photo = map;
           light = lights(scene);
           const sun = light.sun;
@@ -303,7 +305,7 @@ export function createView(canvas, initialQuality) {
   }
   function select(index) {
     player?.root.removeFromParent();
-    player = riders[index] ??= createSkier(skiers[index]);
+    player = riders[index] ??= createSkier(skiers[index], nodes);
     player.root.position.set(0, 0, 0);
     player.root.rotation.set(0, 0, 0);
     player.root.visible = true;
@@ -364,11 +366,11 @@ export function createView(canvas, initialQuality) {
     support = suspension();
     orbit.reset();
     if (!terrain) {
-      terrain = landscape(scene, treeMaps, materials, detail);
+      terrain = landscape(scene, treeMaps, materials, detail, nodes);
       const wildlifeGroup = new T.Group(),
         trafficGroup = new T.Group();
       animals = wildlifeView(wildlifeGroup, terrain.height);
-      drawTraffic = trafficView(trafficGroup, terrain.height);
+      drawTraffic = trafficView(trafficGroup, terrain.height, nodes);
       scene.add(wildlifeGroup, trafficGroup);
     }
     select(index);
@@ -381,7 +383,7 @@ export function createView(canvas, initialQuality) {
   function disposeEffects(group) {
     if (!group) return;
     group.traverse((o) => {
-      o.geometry?.dispose();
+      if (!o.isSprite) o.geometry?.dispose();
       o.material?.map?.dispose();
       o.material?.dispose();
       if (o.isInstancedMesh) o.dispose();
@@ -391,7 +393,7 @@ export function createView(canvas, initialQuality) {
   function createEffects() {
     const group = new T.Group();
     scene.add(group);
-    group.update = effects(group, terrain.height, player.root.scale.x);
+    group.update = effects(group, terrain.height, player.root.scale.x, nodes);
     return group;
   }
 
@@ -668,6 +670,7 @@ export function createView(canvas, initialQuality) {
     renderer.render(scene, camera);
   }
   return {
+    canvas,
     orbit,
     // World-space camera right, including the live orbit and flight bank.
     get cameraRight() {

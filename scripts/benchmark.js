@@ -26,27 +26,60 @@ try {
       hasTouch: true,
     },
   };
+  const compare = process.argv.includes("--renderers");
+  const scenarios = compare
+    ? ["webgl2", "webgpu", "fallback"].map((test) => ({
+        test,
+        quality: "auto",
+        riders: 225,
+      }))
+    : ["performance", "auto", "high"].flatMap((quality) =>
+        [150, 225, 300].map((riders) => ({ test: "webgl2", quality, riders })),
+      );
   for (const [profile, options] of Object.entries(profiles)) {
-    for (const quality of ["performance", "auto", "high"]) {
-      for (const riders of [150, 225, 300]) {
-        const page = await browser.newPage(options);
-        const errors = [];
-        page.on("pageerror", (error) => errors.push(error.message));
-        page.on("console", (msg) => {
-          if (msg.type() === "error") errors.push(msg.text());
+    for (const { test, quality, riders } of scenarios) {
+      const page = await browser.newPage(options);
+      if (test === "fallback") {
+        await page.addInitScript(() => {
+          Object.defineProperty(navigator, "gpu", {
+            value: {
+              requestAdapter: async () => {
+                window.forcedFailure = true;
+                throw new Error("Simulated WebGPU initialization failure");
+              },
+            },
+          });
         });
-        const url = new URL(
-          "scripts/benchmark.html",
-          server.resolvedUrls.local[0],
-        );
-        url.search = new URLSearchParams({ quality, riders });
-        await page.goto(url.href);
-        const result = await page.evaluate(() => window.result);
-        if (!result || errors.length)
-          throw new Error(errors.join("\n") || "No results");
-        console.log(JSON.stringify({ profile, ...result }));
-        await page.close();
       }
+      const errors = [];
+      page.on("pageerror", (error) => errors.push(error.message));
+      page.on("console", (msg) => {
+        if (msg.type() === "error") errors.push(msg.text());
+      });
+      const url = new URL(
+        "scripts/benchmark.html",
+        server.resolvedUrls.local[0],
+      );
+      const renderer = test === "fallback" ? "webgpu" : test;
+      url.search = new URLSearchParams({ quality, riders, renderer });
+      await page.goto(url.href);
+      const result = await page.evaluate(() => window.result);
+      if (!result || errors.length)
+        throw new Error(errors.join("\n") || "No results");
+      if (
+        test === "fallback" &&
+        (!(await page.evaluate(() => window.forcedFailure)) ||
+          result.renderer !== "webgl2")
+      )
+        throw new Error("Forced WebGPU failure did not start WebGL 2");
+      if (test === "webgpu" && result.renderer !== "webgpu")
+        console.warn(
+          "Native WebGPU unavailable on " +
+            profile +
+            ". The following measurements are for WebGL 2.",
+        );
+      console.log(JSON.stringify({ profile, test, ...result }));
+      await page.close();
     }
   }
 } finally {

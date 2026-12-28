@@ -16,13 +16,18 @@ async function benchmark() {
     !Object.values(activityLevels).includes(riders)
   )
     throw new Error("Unknown graphics preset or rider count");
-  const canvas = document.querySelector("canvas");
-  const view = game.createView(canvas, quality);
-  const gl = canvas.getContext("webgl2");
-  const debug = gl.getExtension("WEBGL_debug_renderer_info");
-  const gpu = debug && gl.getParameter(debug.UNMASKED_RENDERER_WEBGL);
+  const requested = params.get("renderer") || "webgl2";
+  const view = await game.createView(
+    document.querySelector("canvas"),
+    quality,
+    requested,
+  );
+  const renderer = view.canvas.dataset.renderer;
+  const gl = renderer === "webgl2" ? view.canvas.getContext("webgl2") : null;
+  const debug = gl?.getExtension("WEBGL_debug_renderer_info");
+  const gpu = debug ? gl.getParameter(debug.UNMASKED_RENDERER_WEBGL) : null;
   let triangles = 0;
-  for (const name of ["drawElements", "drawElementsInstanced"]) {
+  for (const name of gl ? ["drawElements", "drawElementsInstanced"] : []) {
     const draw = gl[name].bind(gl);
     gl[name] = (...args) => {
       if (args[0] === gl.TRIANGLES) triangles += (args[1] / 3) * (args[4] ?? 1);
@@ -66,7 +71,7 @@ async function benchmark() {
       start = end;
       peak = Math.max(peak, performance.memory?.usedJSHeapSize ?? 0);
     }
-    stages[name] = Math.round(triangles / frames);
+    stages[name] = gl ? Math.round(triangles / frames) : null;
     total += triangles;
   }
   // Use fixed ticks and camera positions so slower hardware sees the same route.
@@ -121,6 +126,8 @@ async function benchmark() {
   times.sort((a, b) => a - b);
   const percentile = (p) => round(times[Math.ceil(times.length * p) - 1]);
   return {
+    requested,
+    renderer,
     gpu,
     quality,
     riders,
@@ -129,7 +136,7 @@ async function benchmark() {
     p95Ms: percentile(0.95),
     framesOver33ms: times.filter((ms) => ms > 33.4).length,
     peakHeapMiB: peak ? round(peak / 2 ** 20) : null,
-    triangles: Math.round(total / times.length),
+    triangles: gl ? Math.round(total / times.length) : null,
     stages,
   };
 }

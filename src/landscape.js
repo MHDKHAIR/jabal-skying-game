@@ -123,11 +123,16 @@ export function snowGrid(xs, ds, indices) {
   return grid;
 }
 
-export function landscape(scene, treeMaps, materials, detail) {
+export function landscape(scene, treeMaps, materials, detail, nodes) {
   const town = village(scene);
   const height = surface;
-  const ground = snowSurface(treeMaps, materials, detail);
-  const rocks = stone(materials, detail, ground.userData.storm);
+  const ground = snowSurface(treeMaps, materials, detail, nodes);
+  const rocks = (nodes?.stone ?? stone)(
+    materials,
+    detail,
+    ground.userData.storm,
+    scene.fog,
+  );
   buildLandmarks(scene, materials);
   const rider = { value: new T.Vector3() };
   const windTime = { value: 0 };
@@ -178,12 +183,21 @@ export function landscape(scene, treeMaps, materials, detail) {
       );
   }
   const models = Object.entries(treeMaps).map(([kind, map]) => {
-    const material = new T.MeshBasicMaterial({
+    const options = {
       map,
       alphaTest: kind === "larch" ? 0.32 : 0.44,
       side: T.DoubleSide,
-    });
-    material.onBeforeCompile = treeShader;
+    };
+    const material = nodes
+      ? nodes.tree(
+          options,
+          rider,
+          windTime,
+          windStrength,
+          ground.userData.storm,
+        )
+      : new T.MeshBasicMaterial(options);
+    if (!nodes) material.onBeforeCompile = treeShader;
     return {
       kind,
       geometry: treeGeometry(kind),

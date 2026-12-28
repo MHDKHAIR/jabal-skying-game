@@ -1,11 +1,12 @@
 {
   "name": "jabal-skiing",
   "private": true,
-  "version": "0.9.9",
+  "version": "1.0.0-alpha.1.dev.1",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "benchmark": "node scripts/benchmark.js",
+    "renderers": "node scripts/benchmark.js --renderers",
     "build": "vite build",
     "playtest": "npm run build && node scripts/playtest.js",
     "preview": "vite preview",

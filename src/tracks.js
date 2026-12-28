@@ -3,7 +3,7 @@ import * as T from "three";
 
 // Each strip is bounded in world space. Only bridge two consecutive contacts.
 // Vertices are written into a fixed ring so a long descent cannot grow memory.
-export function tracks(scene, height) {
+export function tracks(scene, height, nodes) {
   const limit = 2048;
   const geometry = new T.BufferGeometry();
   const positions = new T.BufferAttribute(
@@ -20,19 +20,21 @@ export function tracks(scene, height) {
   geometry.setAttribute("position", positions);
   geometry.setAttribute("uv", uv);
   geometry.setDrawRange(0, 0);
-  const mat = new T.ShaderMaterial({
-    transparent: true,
-    depthWrite: false,
-    side: T.DoubleSide,
-    forceSinglePass: true,
-    polygonOffset: true,
-    polygonOffsetFactor: -1,
-    polygonOffsetUnits: -2,
-    vertexShader: `
+  const mat =
+    nodes?.tracks() ??
+    new T.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      side: T.DoubleSide,
+      forceSinglePass: true,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -2,
+      vertexShader: `
     varying vec2 mark;
     void main(){mark=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}
   `,
-    fragmentShader: `
+      fragmentShader: `
     varying vec2 mark;
     void main(){
       float x=mark.x;
@@ -45,8 +47,9 @@ export function tracks(scene, height) {
       #include <colorspace_fragment>
     }
   `,
-  });
+    });
   const mesh = new T.Mesh(geometry, mat);
+  mesh.visible = false;
   mesh.frustumCulled = false;
   scene.add(mesh);
   let previous = null,
@@ -120,12 +123,14 @@ export function tracks(scene, height) {
           p = q;
         }
         positions.needsUpdate = uv.needsUpdate = true;
+        mesh.visible = true;
         geometry.setDrawRange(0, Math.min(cursor, limit) * 12);
       }
     }
     previous = target;
   }
   update.reset = () => {
+    mesh.visible = false;
     geometry.setDrawRange(0, 0);
     cursor = 0;
     previous = null;

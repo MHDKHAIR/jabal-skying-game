@@ -4,6 +4,14 @@ A browser game prototype for skiing, snowboarding and wingsuit flying set on a f
 
 See the [release roadmap](ROADMAP.md) for upcoming milestones and the [game design](GAME_DESIGN.md) for the planned v1.0 experience.
 
+## v1.0-alpha.1 · Renderer preview
+
+This branch contains **1.0.0-alpha.1.dev.1**. The latest tagged release is **v0.9.9**. Both builds use the same local profile format.
+
+Run `npm run dev` and open the printed URL for WebGL 2. To try WebGPU, append `?renderer=webgpu` to the URL on localhost or HTTPS. Open **Character**, close it and open **Graphics** to see which renderer started. The game uses WebGL 2 if WebGPU is unavailable or fails to initialize. Reload without the query to return to the default.
+
+Run `npm run renderers` to compare both paths and simulate WebGPU startup failure. See the [first comparison and limitations](docs/renderers.md).
+
 ## v0.9 releases
 
 | Version   | Scope                                                                                                                                                                 | Status                    |
@@ -226,7 +234,7 @@ The browser stores the selected character, sound, weather, best trick, best comp
 
 ## Scope and implementation
 
-Version 0.9.9 has one alpine resort with about 1,400 metres of vertical drop. All sports share the same terrain. The map uses a wider cross-slope scale for readability. The chalet buildings have exteriors only. Travel and gear changes are simplified. Additional mountains, multiplayer and full-body motion capture remain future work.
+The game has one alpine resort with about 1,400 metres of vertical drop. All sports share the same terrain. The map uses a wider cross-slope scale for readability. The chalet buildings have exteriors only. Travel and gear changes are simplified. Additional mountains, multiplayer and full-body motion capture remain future work.
 
 - Vanilla JavaScript and Three.js render the scene. The scene loads on demand after opening the character picker or starting a run.
 - The custom articulated skier uses two-bone inverse kinematics to position knees and elbows. Pole strokes, edging, braking, grab reach and landing compression respond to the simulation. The character viewer runs the same pose solver. Each outfit combines shaped fabric panels, a curved reflective visor, ski boots and bindings into 20 meshes, with a separate strap mesh when carrying skis. The visor shader approximates a mountain reflection.

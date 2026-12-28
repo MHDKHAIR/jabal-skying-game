@@ -40,8 +40,9 @@ import { initSound, silence, gearSound, updateSound } from "./audio.js";
 
 const $ = (s) => document.querySelector(s);
 const screen = $("#screen"),
-  canvas = $("#world"),
   modal = $("dialog");
+let canvas = $("#world"),
+  loadingView;
 const profile = load();
 profile.quality = qualityKey(profile.quality);
 profile.activity = activityKey(profile.activity);
@@ -251,9 +252,16 @@ async function graphics() {
   if (view) return true;
   try {
     game = await import("./view.js");
-    view = game.createView(canvas, profile.quality);
+    const requested = new URLSearchParams(location.search).get("renderer");
+    view = await (loadingView ??= game.createView(
+      canvas,
+      profile.quality,
+      requested,
+    ));
+    canvas = view.canvas;
     return true;
   } catch (error) {
+    loadingView = null;
     console.error(error);
     dialog(
       "Graphics unavailable",
@@ -308,17 +316,17 @@ function choose(n) {
     .forEach((btn, i) => btn.setAttribute("aria-pressed", i === candidate));
 }
 let drag = null;
-canvas.addEventListener("pointerdown", (e) => {
-  if (panel !== "skier") return;
+modal.addEventListener("pointerdown", (e) => {
+  if (panel !== "skier" || e.target !== canvas) return;
   canvas.setPointerCapture(e.pointerId);
   drag = { id: e.pointerId, x: e.clientX, angle: locker.angle };
 });
-canvas.addEventListener("pointermove", (e) => {
+modal.addEventListener("pointermove", (e) => {
   if (drag?.id === e.pointerId)
     locker.angle = drag.angle + (e.clientX - drag.x) * 0.012;
 });
-canvas.addEventListener("lostpointercapture", () => {
-  drag = null;
+modal.addEventListener("lostpointercapture", (e) => {
+  if (drag?.id === e.pointerId) drag = null;
 });
 modal.addEventListener("keydown", (e) => {
   if (panel !== "skier" || !["ArrowLeft", "ArrowRight"].includes(e.key)) return;
@@ -1058,7 +1066,7 @@ document.addEventListener("click", async (e) => {
         <p><b>Performance</b> shortens the view distance and simplifies snow and rock detail.</p>
         <p><b>Auto</b> adjusts resolution as you ride.</p>
         <p><b>High</b> keeps full detail, sharper shadows and a longer view distance. It works best with a dedicated GPU.</p>
-        <small>JABAL · v${version}</small>`,
+        <small>JABAL · v${version}${view ? (canvas.dataset.renderer === "webgpu" ? " · WebGPU" : " · WebGL 2") : ""}</small>`,
         "display",
       );
     case "quality":

@@ -57,10 +57,9 @@ export function writeSpindrift(run, height, grains, mist) {
   return { count, wisps };
 }
 
-function particles(scene, n, size, aspect = 1) {
-  const geometry = new T.BufferGeometry();
-  const pos = new T.BufferAttribute(new Float32Array(n * 3).fill(-1000), 3);
-  geometry.setAttribute("position", pos);
+function particles(scene, nodes, n, size, aspect = 1) {
+  const Attribute = nodes ? T.InstancedBufferAttribute : T.BufferAttribute;
+  const pos = new Attribute(new Float32Array(n * 3).fill(-1000), 3);
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 32;
   const ctx = canvas.getContext("2d");
@@ -72,29 +71,39 @@ function particles(scene, n, size, aspect = 1) {
   grad.addColorStop(1, "rgba(255,255,255,0)");
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 32, 32);
-  const mat = new T.PointsMaterial({
+  const options = {
     map: new T.CanvasTexture(canvas),
     size,
     transparent: true,
     blending: T.AdditiveBlending,
     depthWrite: false,
-  });
-  const cloud = new T.Points(geometry, mat);
+  };
+  const cloud = nodes
+    ? nodes.particles(options, pos)
+    : new T.Points(
+        new T.BufferGeometry().setAttribute("position", pos),
+        new T.PointsMaterial(options),
+      );
   cloud.frustumCulled = false;
   scene.add(cloud);
-  return { cloud, pos, mat };
+  function setCount(count) {
+    cloud.visible = count > 0;
+    if (nodes) cloud.count = count;
+    else cloud.geometry.setDrawRange(0, count);
+  }
+  return { cloud, pos, mat: cloud.material, setCount };
 }
-export function effects(scene, height, scale) {
+export function effects(scene, height, scale, nodes) {
   const pattern = random(1978);
-  const snow = particles(scene, 2400, 0.081);
-  const grains = particles(scene, grainCount, 0.095, 0.65);
-  const mist = particles(scene, grainCount / 4, 2.3, 0.36);
+  const snow = particles(scene, nodes, 2400, 0.081);
+  const grains = particles(scene, nodes, grainCount, 0.095, 0.65);
+  const mist = particles(scene, nodes, grainCount / 4, 2.3, 0.36);
   mist.mat.blending = T.NormalBlending;
   mist.mat.color.set(0xf1f8ff);
   grains.cloud.name = "Windblown snow";
   mist.cloud.name = "Powder mist";
-  const spray = particles(scene, 480, 0.105);
-  const plume = particles(scene, 160, 0.57);
+  const spray = particles(scene, nodes, 480, 0.105);
+  const plume = particles(scene, nodes, 160, 0.57);
   plume.mat.blending = T.NormalBlending;
   plume.mat.color.set(0xe4f3ff);
   const flakes = Array.from({ length: snow.pos.count }, () => [
@@ -103,7 +112,7 @@ export function effects(scene, height, scale) {
     pattern() * 38,
   ]);
   const dust = [];
-  const trace = tracks(scene, height);
+  const trace = tracks(scene, height, nodes);
   const prints = bootprints(scene, height);
   let emitted = 0;
   function update(run, dt, brake, orbit, history = false) {
@@ -122,8 +131,8 @@ export function effects(scene, height, scale) {
           grains.pos,
           mist.pos,
         );
-        grains.cloud.geometry.setDrawRange(0, count);
-        mist.cloud.geometry.setDrawRange(0, wisps);
+        grains.setCount(count);
+        mist.setCount(wisps);
         grains.pos.needsUpdate = mist.pos.needsUpdate = true;
         const strength = wind * (1 - T.MathUtils.smoothstep(run.jump, 9, 18));
         grains.mat.opacity = 0.64 * strength;
@@ -228,8 +237,8 @@ export function effects(scene, height, scale) {
       if (i % 3 === 0) plume.pos.setXYZ(i / 3, a, b + 0.05, c);
     });
     for (const group of [spray, plume]) group.pos.needsUpdate = true;
-    spray.cloud.geometry.setDrawRange(0, dust.length);
-    plume.cloud.geometry.setDrawRange(0, Math.ceil(dust.length / 3));
+    spray.setCount(dust.length);
+    plume.setCount(Math.ceil(dust.length / 3));
     spray.mat.opacity = 0.34;
     plume.mat.opacity = 0.17 + 0.46 * run.depth;
   }

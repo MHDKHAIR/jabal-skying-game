@@ -4,7 +4,7 @@
 
 JABAL is a single-player mountain sports game for desktop and mobile browsers. The player chooses a line by reading the mountain. A groomed trail offers a predictable descent. A snowfield beyond the markers might lead to a natural jump, a hidden cabin or a flight into the next valley.
 
-This document describes the **v1.0 design**. The [README](README.md) describes the playable v0.9.9 build. Proposed values and open decisions below still need validation.
+This document describes the **v1.0 design**. The [README](README.md) covers the current alpha preview and the v0.9.9 release. Proposed values and open decisions below still need validation.
 
 ## Reference journey
 
@@ -107,7 +107,7 @@ Players can enter buildings, use doors and furniture, interact with NPCs and cha
 
 ### Rendering and device support
 
-Keep the browser game on **Three.js**. Evaluate WebGPU as the preferred renderer on capable devices and retain WebGL 2 as a working fallback. Select the default using measured performance, stability and visual checks. The current [renderer](src/view.js) uses WebGL. The first alpha needs to check custom materials, including [snow](src/snow.js), [trees](src/landscape.js), [sky](src/sky.js) and [tracks](src/tracks.js).
+Keep the browser game on **Three.js**. The [renderer selection](src/renderer.js) defaults to WebGL 2. The first alpha preview adds opt-in WebGPU with [node materials](src/webgpu.js) for the same mountain, character preview and replay. Compare [snow](src/snow.js), [trees](src/landscape.js), [sky](src/sky.js) and [tracks](src/tracks.js) across both renderers. Use [measured performance, stability and visual checks](docs/renderers.md) before changing the default for any device class.
 
 Desktop uses keyboard and mouse. Mobile uses responsive touch controls. Both support the same activities, travel options, discovery and recovery. Adapt resolution, shadows, view distance, effects and distant simulation detail to the device. Preserve nearby terrain contacts, hazard cues and player handling at every quality level. Keep automatic quality adjustment and manual presets.
 

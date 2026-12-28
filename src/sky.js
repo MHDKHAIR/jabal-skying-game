@@ -21,19 +21,21 @@ export const alpsShader = `
 // The alpine horizon sits on a fixed shell around the resort. The camera
 // projects the shell just like terrain, including roll, pitch and optical zoom.
 // Only depth is pinned to the far plane so nearby terrain retains precision.
-export function alpineSky(scene, map, clouds) {
+export function alpineSky(scene, map, clouds, nodes) {
   const storm = { value: 0 };
   const drift = { value: 0 };
-  const material = new T.ShaderMaterial({
-    uniforms: {
-      photo: { value: map },
-      clouds: { value: clouds },
-      storm,
-      drift,
-    },
-    side: T.BackSide,
-    depthWrite: false,
-    vertexShader: `
+  const material =
+    nodes?.sky(map, clouds, storm, drift) ??
+    new T.ShaderMaterial({
+      uniforms: {
+        photo: { value: map },
+        clouds: { value: clouds },
+        storm,
+        drift,
+      },
+      side: T.BackSide,
+      depthWrite: false,
+      vertexShader: `
       varying vec3 landmark;
       varying vec3 direction;
       void main(){
@@ -42,7 +44,7 @@ export function alpineSky(scene, map, clouds) {
         vec4 clip = projectionMatrix*modelViewMatrix*vec4(position,1.);
         gl_Position=clip.xyww;
       }`,
-    fragmentShader: `
+      fragmentShader: `
       ${alpsShader}
       uniform sampler2D clouds;
       uniform float storm;
@@ -68,7 +70,7 @@ export function alpineSky(scene, map, clouds) {
         gl_FragColor=vec4(mix(clear,overcast,storm*veil),1.);
         #include <colorspace_fragment>
       }`,
-  });
+    });
   const sky = new T.Mesh(new T.SphereGeometry(6200, 128, 64), material);
   sky.position.set(0, -290, -1200);
   sky.name = "Alpine horizon";

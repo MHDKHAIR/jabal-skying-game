@@ -177,6 +177,7 @@ export function snowSurface(
   treeMaps,
   { snowColor, snowNormal, snowArm, photo },
   detailLevel,
+  nodes,
 ) {
   const tile = new T.DataTexture(snowTile(), 256, 256);
   tile.wrapS = tile.wrapT = T.RepeatWrapping;
@@ -185,8 +186,16 @@ export function snowSurface(
   tile.generateMipmaps = true;
   tile.anisotropy = 4;
   tile.needsUpdate = true;
+  const map = shadeMap(treeMaps);
+  if (nodes)
+    return nodes.snow(
+      map,
+      tile,
+      { snowColor, snowNormal, snowArm, photo },
+      detailLevel,
+    );
   const mat = new T.MeshStandardMaterial({
-    map: shadeMap(treeMaps),
+    map,
     roughness: 0.83,
   });
   const basin = new T.Vector4(lake.x, lake.d, lake.rx, lake.rd);

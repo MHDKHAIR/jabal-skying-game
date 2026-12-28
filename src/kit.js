@@ -3,7 +3,7 @@ import { part, cut, black, trim, steel, white } from "./tailor.js";
 
 // Curved double lens with a mirrored, view-dependent skyline. A custom surface
 // keeps the bridge clear of the skier's nose and wraps the sides toward the ears.
-function lens(parent, style) {
+function lens(parent, style, nodes) {
   const grid = new T.PlaneGeometry(1, 1, 32, 8);
   const { position, uv } = grid.attributes;
   for (let i = 0; i < position.count; i++) {
@@ -19,16 +19,18 @@ function lens(parent, style) {
     );
   }
   grid.computeVertexNormals();
-  const mat = new T.ShaderMaterial({
-    uniforms: { tone: { value: new T.Color(style.lens) } },
-    vertexShader: `
+  const mat =
+    nodes?.lens(style.lens) ??
+    new T.ShaderMaterial({
+      uniforms: { tone: { value: new T.Color(style.lens) } },
+      vertexShader: `
       varying vec3 eye; varying vec3 norm; varying vec2 coord;
       void main(){
         vec4 p=modelViewMatrix*vec4(position,1.);
         eye=-p.xyz;norm=normalMatrix*normal;coord=uv;
         gl_Position=projectionMatrix*p;
       }`,
-    fragmentShader: `
+      fragmentShader: `
       uniform vec3 tone;
       varying vec3 eye;varying vec3 norm;varying vec2 coord;
       void main(){
@@ -44,13 +46,13 @@ function lens(parent, style) {
         gl_FragColor=vec4(mix(vec3(.012),rgb,smoothstep(.03,.065,rim)),1.);
         #include <colorspace_fragment>
       }`,
-  });
+    });
   const glass = new T.Mesh(grid, mat);
   glass.name = "Mirrored snow lens";
   parent.add(glass);
 }
 
-export function helmet(parent, style) {
+export function helmet(parent, style, nodes) {
   const head = new T.Group();
   head.name = "Head";
   parent.add(head);
@@ -147,7 +149,7 @@ export function helmet(parent, style) {
     },
     "polish",
   );
-  lens(head, style);
+  lens(head, style, nodes);
   return head;
 }
 

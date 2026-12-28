@@ -8,7 +8,7 @@ import { clamp } from "./mountain.js";
 
 // The close pool uses the player's articulated rig. More distant outfits,
 // tracks and spray are each batched for the entire visible group.
-export function trafficView(group, height) {
+export function trafficView(group, height, nodes) {
   const pools = new Map();
   function batch(geometry, material, count) {
     const mesh = new T.InstancedMesh(geometry, material, count);
@@ -162,7 +162,7 @@ export function trafficView(group, height) {
     const pool = pools.get(style);
     let rig = pool.find((o) => !o.root.visible);
     if (!rig) {
-      rig = createSkier(style);
+      rig = createSkier(style, nodes);
       rig.root.traverse((o) => (o.castShadow = false));
       group.add(rig.root);
       pool.push(rig);

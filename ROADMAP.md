@@ -2,7 +2,7 @@
 
 **Last reviewed 28 December 2026** · [Game design](GAME_DESIGN.md) · [Playable build and controls](README.md) · [Benchmark results](docs/performance.md)
 
-**Current build** — v0.9.9. Physical phone verification remains open. The next planned milestone is v1.0-alpha.1.
+**Current build** — v1.0-alpha.1 in development (`1.0.0-alpha.1.dev.1`). The latest local release tag is v0.9.9. Physical phone verification remains open.
 
 **v1.0 goal** — Deliver a single-player mountain sports game on mobile and desktop. A player can pick a summit, ride an unmarked line, fly across a valley, land on another mountain and reach a village without a loading screen inside the region.
 
@@ -23,6 +23,8 @@ The current build has one 4.8 km descent with five connected trails, optional ch
 ## v1.0-alpha · Build the open world
 
 ### Foundation and exploration
+
+**v1.0-alpha.1 in progress** — The first [renderer comparison](docs/renderers.md) covers WebGL 2, opt-in WebGPU and forced fallback on one Windows GPU using desktop and emulated touch viewports. WebGL 2 remains the default. Further work includes matching material detail, investigating slow frames and testing physical devices.
 
 | Milestone    | Deliverable                                                             | Completion check                                                                                                                                                                                                |
 | ------------ | ----------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
