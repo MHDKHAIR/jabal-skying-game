@@ -4,26 +4,26 @@ A browser game prototype for skiing, snowboarding and wingsuit flying set on a f
 
 See the [release roadmap](ROADMAP.md) for upcoming milestones and the [game design](GAME_DESIGN.md) for the planned v1.0 experience.
 
-## v0.9 release plan
+## v0.9 releases
 
 | Version   | Scope                                                                                                                                                                 | Status                    |
 | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
 | **0.9.1** | World-anchored skyline, panoramic clouds, snow and rock materials, cliffs, banks, Crystal Lake and graphics presets                                                   | Ready to play             |
 | **0.9.5** | Character transitions and balance, deeper powder and longer-lasting tracks, caves and natural jumps, equipment switching, cliff launches and manual parachute control | Ready to play             |
-| **0.9.9** | Weather, wildlife, AI riders, environmental sound, a larger shared mountain, seamless sport changes and performance tuning                                            | In development            |
+| **0.9.9** | Weather, wildlife, AI riders, environmental sound, a larger shared mountain, seamless sport changes and performance tuning                                            | Ready to play             |
 
-### Try v0.9.9-dev.6 · Mountain performance
+### Try v0.9.9
 
-The current playable build is **v0.9.9-dev.6**. Select **Play** to start on skis. Weather, traffic, achievements and the replay buffer continue across gear changes, flights and lift trips.
+Select **Play** to start on skis. Weather, traffic, achievements and the replay buffer continue across gear changes, flights and lift trips. In landscape touch mode, you can now tap the gear buttons between the steering and movement arrows.
+
+#### Mountain performance
 
 - Select **Graphics → Performance** before starting to skip 6.32 MB of snow and rock textures. Switching to Auto or High loads them during the session. The simplified surfaces stay visible while the files download.
 - Distant trees use fewer triangles. Nearby trees keep their original shape and wind animation. The graphics preset leaves snow contact, tree collisions and the selected rider population unchanged.
 - AI riders check their own trail for passing opportunities. The renderer uploads only the active parts of rider, wildlife and track batches.
-- See the [benchmark results and instructions](docs/performance.md) to compare graphics presets or repeat the route.
+- High graphics with 300 riders produced the most slow frames in the emulated phone view. Physical phone testing is still pending. See the [benchmark results and instructions](docs/performance.md) to compare presets or repeat the route.
 
-### Try v0.9.9-dev.5 · Mountain expansion and unified gameplay
-
-#### Updates · 28 December 2026
+#### Riding and recovery
 
 - **AI riders** now spread out their breaks along the trail and resume riding when their rest ends. Companions wait once until their partner catches up.
 - **Fall recovery** now starts from the position where the rider landed. The rider braces with a hand, plants one boot and steps up with the other. The camera follows the turn toward the nearest piece of gear.
@@ -42,7 +42,7 @@ A result appears as you finish each challenge. A timed descent starts on skis or
 
 Design reference — [Ubisoft’s overview of Steep](https://www.ubisoft.com/en-us/games/steep) describes free route choice across several sports and optional challenges. The speed threshold and two-bag flight rules are specific to JABAL.
 
-### Try v0.9.9-dev.4
+#### Environmental sound
 
 Open **Pause → Sound** to adjust **Ambience** (weather, wildlife, passing riders and lifts) and **Effects** (your equipment, footsteps, landings and parachute). Resume to hear the mix. The speaker button in Pause or on the main menu mutes both channels without changing either level. Your browser saves the settings. The map, menus and instant replay stay silent.
 
@@ -51,7 +51,7 @@ Open **Pause → Sound** to adjust **Ambience** (weather, wildlife, passing ride
 - Set **Mountain activity** to **Busy** and turn the camera as riders pass. At a station, listen for the motor, board a gondola and hear the rollers as you pass each tower.
 - In **Wingsuit**, deploy the parachute to hear it open and the fabric flutter as you slow down.
 
-### Try v0.9.9-dev.3
+#### Mountain activity and character movement
 
 Select the people icon on the main menu or **Mountain activity** in Pause. Choose **Private** (0), **Quiet** (150), **Normal** (225) or **Busy** (300). The setting is saved locally. Changing it during a run repopulates the main mountain. The freestyle park stays clear of traffic.
 
@@ -63,7 +63,7 @@ Stand still for **30 seconds** in boots or leave the character preview on **Stan
 
 **A collision with another rider knocks both of you down.** Use **Stand up** or press **R**. Follow the arrow to your gear in boots. Tap **Pick up** or press **E** for each ski or for the snowboard. Choose your sport or press **1** once you have everything. You may keep walking instead. Try **V** to replay the impact and recovery.
 
-### Try v0.9.9-dev.2
+#### Wildlife
 
 The main mountain has **100 animals** across five species, including 24 red deer, 16 Alpine ibex, 18 red foxes, 36 mountain hares and 6 golden eagles. The freestyle park stays clear of wildlife.
 
@@ -72,7 +72,7 @@ The main mountain has **100 animals** across five species, including 24 red deer
 - Look for deer near the first downhill turn and ibex along the outer slopes. Approaching quickly startles animals from farther away. Snowfall covers their prints faster. Wildlife leaves the player's movement, score, achievements and track limits unchanged.
 - Press **V** to review an encounter or save a photo. Scrubbing the replay rewinds the animals and their tracks. Returning to the run resumes the live encounter.
 
-### Try v0.9.9-dev.1
+#### Weather and forests
 
 Choose **Weather** on the main menu or in **Pause**. Pick **Sunny**, **Sunny & Windy**, **Snowy**, or **Snowy & Windy** to hold those conditions. **Auto** starts sunny and cycles through those four settings every 25 seconds of run time. Your choice is saved.
 
@@ -107,6 +107,12 @@ npm run dev
 ```
 
 Open the URL Vite prints. For a production build, run `npm run build` and serve `dist/` at the origin root, or run `npm run preview` to check the build locally.
+
+### Release checks
+
+- Run `npm test` for the simulation, rendering and progression checks.
+- Run `npm run playtest` with Chrome installed to build and play through the production game using keyboard and emulated touch controls. Each run uses a fresh browser profile, Performance graphics and Private activity. It checks the full descent, gondola, flight, gear changes, recovery, replay and saved progress. The test controls the game clock for repeatable inputs.
+- Run `npm run benchmark` for [frame pacing, load time and memory measurements](docs/performance.md). Set `CHROME_CHANNEL=msedge` to use Edge for either browser check.
 
 ## Play
 
@@ -220,7 +226,7 @@ The browser stores the selected character, sound, weather, best trick, best comp
 
 ## Scope and implementation
 
-Version 0.9.9-dev.6 has one alpine resort with about 1,400 metres of vertical drop. All sports share the same terrain. The map uses a wider cross-slope scale for readability. The chalet buildings have exteriors only. Travel and gear changes are simplified. Additional mountains, multiplayer and full-body motion capture remain future work.
+Version 0.9.9 has one alpine resort with about 1,400 metres of vertical drop. All sports share the same terrain. The map uses a wider cross-slope scale for readability. The chalet buildings have exteriors only. Travel and gear changes are simplified. Additional mountains, multiplayer and full-body motion capture remain future work.
 
 - Vanilla JavaScript and Three.js render the scene. The scene loads on demand after opening the character picker or starting a run.
 - The custom articulated skier uses two-bone inverse kinematics to position knees and elbows. Pole strokes, edging, braking, grab reach and landing compression respond to the simulation. The character viewer runs the same pose solver. Each outfit combines shaped fabric panels, a curved reflective visor, ski boots and bindings into 20 meshes, with a separate strap mesh when carrying skis. The visor shader approximates a mountain reflection.
@@ -234,7 +240,7 @@ Version 0.9.9-dev.6 has one alpine resort with about 1,400 metres of vertical dr
 - The snow model approximates flotation and resistance using local drift depth, edge load and speed. It is tuned for accessible play. Powder depth is simulated, independent of actual conditions at Zermatt.
 - Web Audio synthesizes the sounds locally from filtered noise and oscillators. The mix follows the live simulation and uses the camera orientation for stereo placement. The closest audible wildlife and the strongest passing rider on each side share a fixed sound budget.
 - The menu art, distant alpine panorama and tree cutouts are generated assets. See the [pine and larch texture prompts](docs/tree-textures.md). The panorama is projected on a fixed 6.2 km radius sphere, with a separate cloud layer sampled by world direction. The skier, terrain, markings and particles are procedural. Fonts come from Fontsource and icons from Lucide.
-- Run `npm test` for rig, physics and progression checks. Run `npm run tokens -- --files` to reproduce the [phase counts](TOKENS.md).
+- Run `npm run tokens -- --files` to reproduce the [phase counts](TOKENS.md).
 
 ## Texture credits
 

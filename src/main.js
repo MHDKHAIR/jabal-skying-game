@@ -1,3 +1,4 @@
+import { version } from "../package.json";
 import { presets, qualityKey, activityLevels, activityKey } from "./quality.js";
 import { collectGear, nearestGear, pickupReach } from "./recovery.js";
 import {
@@ -1057,7 +1058,7 @@ document.addEventListener("click", async (e) => {
         <p><b>Performance</b> shortens the view distance and simplifies snow and rock detail.</p>
         <p><b>Auto</b> adjusts resolution as you ride.</p>
         <p><b>High</b> keeps full detail, sharper shadows and a longer view distance. It works best with a dedicated GPU.</p>
-        <small>JABAL · v0.9.9-dev.6</small>`,
+        <small>JABAL · v${version}</small>`,
         "display",
       );
     case "quality":

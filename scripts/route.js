@@ -127,6 +127,7 @@ async function benchmark() {
     loadMs,
     medianMs: percentile(0.5),
     p95Ms: percentile(0.95),
+    framesOver33ms: times.filter((ms) => ms > 33.4).length,
     peakHeapMiB: peak ? round(peak / 2 ** 20) : null,
     triangles: Math.round(total / times.length),
     stages,

@@ -2,7 +2,7 @@
 
 **Last reviewed 28 December 2026** · [Game design](GAME_DESIGN.md) · [Playable build and controls](README.md) · [Benchmark results](docs/performance.md)
 
-**Current build** — v0.9.9-dev.6, in development. The next release is v0.9.9. All alpha and beta work below is planned.
+**Current build** — v0.9.9. Physical phone verification remains open. The next planned milestone is v1.0-alpha.1.
 
 **v1.0 goal** — Deliver a single-player mountain sports game on mobile and desktop. A player can pick a summit, ride an unmarked line, fly across a valley, land on another mountain and reach a village without a loading screen inside the region.
 
@@ -12,12 +12,13 @@ The feature scope reflects the design discussion. Milestone order and completion
 
 The current build has one 4.8 km descent with five connected trails, optional challenges, off-piste powder, walking, skiing, snowboarding, wingsuit flight, parachutes and a gondola. Weather, wildlife, AI riders, audio, collision recovery, replay and graphics presets are playable.
 
-Before closing v0.9.9, check the following.
+### Release checks · 28 December 2026
 
-- [ ] Run `npm test` and `npm run build`. Verify the production build on desktop and a physical phone.
-- [ ] Ride from summit to valley, change sports, recover dropped equipment, take a lift and review a replay using both keyboard and touch controls.
-- [ ] Reload a saved profile and verify settings, achievements and personal bests.
-- [ ] Repeat `npm run benchmark` and record slow frames, load time and memory where available. Compare against the [dev.6 baseline](docs/performance.md) and document remaining device limitations.
+- [x] All 153 tests passed and `npm run build` produced the production build. Vite reported a 703 kB minified scene chunk loaded on demand.
+- [x] The [production playtest](scripts/playtest.js) cleared 24 gates over 4.8 km with desktop keyboard controls and again with emulated touch. Both runs took the High Pass gondola to Summit, launched from West Cliff, landed by parachute, switched to a snowboard, recovered it after a fall and reviewed the impact in replay.
+- [x] Reloading each profile preserved Performance graphics, Private activity, seven achievements and a 3:26 ski best.
+- [x] All 18 configurations completed `npm run benchmark`. See the [slow frames, load times, memory and dev.6 comparison](docs/performance.md).
+- [ ] Verify the production build on a physical phone before closing the milestone. Repeat the route in landscape, check the gear buttons between the arrows and record device, browser and sustained performance.
 
 ## v1.0-alpha · Build the open world
 

@@ -1,4 +1,33 @@
-# Mountain performance in v0.9.9-dev.6
+# Mountain performance in v0.9.9
+
+## Release check · 28 December 2026
+
+The same 18 configurations ran in headless Chrome 158 on Windows with Intel UHD Graphics. Median load time increased from **2.24 s** in dev.6 to **2.66 s**. The median frame interval stayed at **7.0 ms**, while the median of the 95th percentiles rose from **20.8 ms** to **27.65 ms**. Median peak JavaScript heap rose from **108.7 MiB** to **111.25 MiB**. Triangle counts matched [dev.6](#development-baseline) in every configuration.
+
+Of 3,420 sampled intervals, **198 exceeded 33.4 ms**. This threshold allows for rounding at 30 FPS. The emulated viewport on High with 300 riders had 39 slow frames out of 190. For that viewport, try Performance or fewer riders if the game stutters. The first desktop load took 5.03 s. With one sample per configuration, cache state and other work on the computer can affect the comparison. These results do not establish sustained performance on a physical phone.
+
+| Viewport | Graphics    | Riders | Load ms | Median ms | P95 ms | Over 33.4 ms | Heap MiB |
+| -------- | ----------- | -----: | ------: | --------: | -----: | -----------: | -------: |
+| desktop  | performance |    150 |    5034 |       8.4 |   41.6 |           12 |    111.2 |
+| desktop  | performance |    225 |    2665 |         7 |   27.7 |            9 |    114.8 |
+| desktop  | performance |    300 |    2638 |       7.2 |   34.8 |           10 |    120.5 |
+| desktop  | auto        |    150 |    2765 |         7 |   24.9 |            7 |    106.2 |
+| desktop  | auto        |    225 |    2794 |         7 |   28.2 |            9 |    106.8 |
+| desktop  | auto        |    300 |    2699 |         7 |   34.7 |           10 |    121.7 |
+| desktop  | high        |    150 |    2730 |         7 |   20.8 |            7 |    111.3 |
+| desktop  | high        |    225 |    2856 |         7 |   20.9 |            9 |    117.8 |
+| desktop  | high        |    300 |    2690 |       8.4 |   35.1 |           19 |    113.2 |
+| emulated | performance |    150 |    2305 |         7 |   27.5 |            8 |      112 |
+| emulated | performance |    225 |    2487 |       8.7 |   32.3 |            9 |    108.9 |
+| emulated | performance |    300 |    2490 |         7 |   20.9 |            9 |    119.8 |
+| emulated | auto        |    150 |    2657 |         7 |     21 |            7 |    105.6 |
+| emulated | auto        |    225 |    2573 |         7 |   27.6 |            9 |    103.3 |
+| emulated | auto        |    300 |    2638 |         7 |   27.6 |            9 |    112.8 |
+| emulated | high        |    150 |    2682 |       7.1 |   27.6 |            7 |      107 |
+| emulated | high        |    225 |    2611 |         7 |   27.8 |            9 |    106.6 |
+| emulated | high        |    300 |    2523 |      20.9 |   69.3 |           39 |    110.5 |
+
+## Development baseline
 
 Across 18 configurations, the renderer submitted **19% fewer indexed triangles per frame** on average. The median of the observed peak JavaScript heap sizes fell from 119.45 to 108.7 MiB. The median load time fell from 2.37 to 2.24 seconds. Performance mode skipped four texture files totaling 6,321,980 bytes on a fresh start.
 
@@ -15,7 +44,7 @@ For an individual device, open `/scripts/benchmark.html?quality=performance&ride
 - One run per configuration and build, using headless Chrome with Intel UHD Graphics on Windows. The desktop viewport was 1280 × 720 at 1×. The emulated viewport was 844 × 390 at 2× with touch enabled on the same computer. Physical phone performance remains unmeasured.
 - The route samples 190 frames from the Summit station, windy snowfall in Larch Forest, 48 positions along the Slalom descent, a West Cliff flight, parachute touchdown and replay seeks. The simulation advances through the middle of the canopy glide offscreen. Each frame uses a fixed simulation interval so the scenes match across devices. The benchmark includes sound mix calculations and excludes the menu, HUD and Web Audio playback.
 - Load time runs from navigation through the second animation callback after the first scene draw. Frame times use animation callback intervals within each stage. The heap column shows the largest JS heap sample taken during those frames. GPU and total process memory are outside that measurement. Triangles count indexed WebGL submissions, including instancing.
-- Each cell shows **dev.5 (`82d4cd3`) → dev.6**. Browser scheduling, shader caches and garbage collection can affect a single run.
+- The table below shows **dev.5 (`82d4cd3`) → dev.6 (`4e947d1`)**. The slow-frame counter was added in v0.9.9.
 
 | Viewport | Graphics    | Riders |     Load ms | Median ms |      P95 ms |      Heap MiB | Triangles/frame |
 | -------- | ----------- | -----: | ----------: | --------: | ----------: | ------------: | --------------: |

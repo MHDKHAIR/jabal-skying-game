@@ -1,0 +1,215 @@
+import assert from "node:assert/strict";
+import { chromium } from "playwright-core";
+import { preview } from "vite";
+import { line } from "../src/mountain.js";
+import { newPlayerRun, step } from "../src/run.js";
+
+// Plan a clean descent with the same controls available to the player.
+// The browser receives only key presses or touches, never a position update.
+function descent() {
+  const run = newPlayerRun();
+  const inputs = [];
+  for (let i = 0; i < 2000 && !run.downhillResult; i++) {
+    const offset =
+      line(run.d + run.speed * 0.38) - run.x - run.turn * run.speed * 0.25;
+    const direction = offset > 2 ? "right" : offset < -2 ? "left" : null;
+    if (inputs.at(-1)?.direction !== direction)
+      inputs.push({ direction, frames: 0 });
+    inputs.at(-1).frames++;
+    const keys = { left: direction === "left", right: direction === "right" };
+    for (let j = 0; j < 12; j++) step(run, keys, 0, 1 / 90);
+  }
+  assert.equal(run.downhillResult?.passed, 24);
+  return { inputs, elapsed: run.downhillResult.elapsed };
+}
+
+async function play(page, url, touch, route) {
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("console", (message) => {
+    if (message.type() === "error") errors.push(message.text());
+  });
+
+  // Advance 12 physics ticks per draw regardless of browser or input latency.
+  await page.addInitScript(() => {
+    let now = 0,
+      next;
+    performance.now = () => now;
+    window.requestAnimationFrame = (callback) => {
+      next = callback;
+      return 1;
+    };
+    window.advance = (count) => {
+      for (let i = 0; i < count; i++) next((now += 133.334));
+    };
+  });
+  const advance = (frames = 1) =>
+    page.evaluate((n) => window.advance(n), frames);
+  const find = (selector) => page.locator(selector);
+  const hit = (button) => (touch ? button.tap() : button.click());
+  const action = (name) => hit(find(`[data-action="${name}"]`));
+  const press = (key) => page.keyboard.press(key);
+  const saved = () =>
+    page.evaluate(() => JSON.parse(localStorage.getItem("jabal-v1")));
+  async function visit(name) {
+    if (touch) await action("map");
+    else await press("m");
+    await hit(find("[data-place]").filter({ hasText: name }));
+    await advance();
+  }
+
+  // Playwright's tap ends immediately. Hold a finger on the actual button
+  // while the game advances, including pointer capture and release.
+  const session = touch && (await page.context().newCDPSession(page));
+  async function hold(control, frames) {
+    if (!control) return advance(frames);
+    if (!touch) {
+      const key = { left: "a", right: "d", push: "w" }[control];
+      await page.keyboard.down(key);
+      await advance(frames);
+      return page.keyboard.up(key);
+    }
+    const box = await find(`[data-key="${control}"]`).boundingBox();
+    assert.ok(box, `Missing touch control: ${control}`);
+    await session.send("Input.dispatchTouchEvent", {
+      type: "touchStart",
+      touchPoints: [{ x: box.x + box.width / 2, y: box.y + box.height / 2 }],
+    });
+    await advance(frames);
+    await session.send("Input.dispatchTouchEvent", {
+      type: "touchEnd",
+      touchPoints: [],
+    });
+  }
+
+  await page.goto(url);
+  await action("display");
+  await hit(find("[data-quality=performance]"));
+  await action("activity");
+  await find("select[name=activity]").selectOption("private");
+  await action("close");
+  await action("start");
+  await find("#gates").waitFor();
+  for (const { direction, frames } of route.inputs)
+    await hold(direction, frames);
+  assert.equal(await find("#gates").textContent(), "24 / 24");
+  assert.equal((await saved()).skiTime4800, route.elapsed);
+  console.log("Valley reached with all 24 gates");
+
+  await visit("High Pass");
+  await hit(find('[data-station="0"]'));
+  await advance(10);
+  assert.equal(await find(".hud.riding").count(), 1);
+  await action("skip");
+  await advance();
+  assert.ok((await saved()).earned.includes(15));
+  await visit("West Cliff");
+  if (touch) await action("launch");
+  else await press("l");
+  await advance(10);
+  assert.equal(await find(".hud.wing").count(), 1);
+  if (touch) await action("deploy");
+  else await press("Space");
+  for (let i = 0; i < 140 && (await find(".hud.wing").count()); i++)
+    await advance();
+  assert.equal(await find(".hud.wing").count(), 0);
+
+  // In landscape the gear controls share a row with the steering buttons.
+  await visit("Slalom");
+  if (touch) await action("swap");
+  else await press("g");
+  await advance();
+  if (touch) await hit(find("[data-travel=ski]"));
+  else await press("1");
+  await advance(20);
+  assert.equal(await find(".hud.board:not(.walking)").count(), 1);
+
+  // Start a flip too late to land it, then walk to the dropped board.
+  if (touch) await hit(find("[data-key=jump]"));
+  else await press("Space");
+  await advance(5);
+  if (touch) await hit(find("[data-key=front]"));
+  else await press("w");
+  await advance(12);
+  assert.ok(await find("[data-action=stand]").isVisible());
+  if (touch) await action("stand");
+  else await press("r");
+  await advance(30);
+  await hold("push", 6);
+  if (touch) await action("pickup");
+  else await press("e");
+  await advance();
+  assert.equal(await find(".hud.recovering").count(), 0);
+
+  if (touch) {
+    await action("pause");
+    await action("replay");
+  } else await press("v");
+  await advance(3);
+  const impact = find("[data-control=impact]");
+  if (touch) await hit(impact);
+  else await press("i");
+  await advance();
+  assert.equal(
+    await find(".replay input").inputValue(),
+    await impact.getAttribute("data-peak"),
+  );
+  if (touch) {
+    await hit(find("[data-control=exit]"));
+    await action("resume");
+  } else await press("v");
+  await advance();
+  assert.ok(await find("#gates").isVisible());
+
+  const before = await saved();
+  await page.reload();
+  await action("goals");
+  assert.equal(await find(".goal.done").count(), before.earned.length);
+  const time = [Math.floor(route.elapsed / 60), Math.floor(route.elapsed % 60)]
+    .map((n) => String(n).padStart(2, "0"))
+    .join(":");
+  assert.ok(
+    (await find("dialog").textContent()).includes("4.8 km ski · " + time),
+  );
+  await action("close");
+  await action("display");
+  assert.equal(
+    await find("[data-quality=performance]").getAttribute("aria-pressed"),
+    "true",
+  );
+  await action("close");
+  await action("activity");
+  assert.equal(await find("select[name=activity]").inputValue(), "private");
+  assert.deepEqual(await saved(), before);
+  assert.deepEqual(errors, []);
+  console.log(
+    "Lift, flight, gear change, recovery, replay and profile reload passed",
+  );
+}
+
+const route = descent();
+const server = await preview({ preview: { host: "127.0.0.1", port: 0 } });
+let browser;
+try {
+  browser = await chromium.launch({
+    channel: process.env.CHROME_CHANNEL || "chrome",
+  });
+  for (const touch of [false, true]) {
+    console.log(touch ? "Emulated touch" : "Desktop keyboard");
+    const page = await browser.newPage(
+      touch
+        ? {
+            viewport: { width: 844, height: 390 },
+            deviceScaleFactor: 2,
+            isMobile: true,
+            hasTouch: true,
+          }
+        : { viewport: { width: 1280, height: 720 } },
+    );
+    await play(page, server.resolvedUrls.local[0], touch, route);
+    await page.close();
+  }
+} finally {
+  await browser?.close();
+  await server.close();
+}

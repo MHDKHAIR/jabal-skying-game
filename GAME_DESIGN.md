@@ -4,7 +4,7 @@
 
 JABAL is a single-player mountain sports game for desktop and mobile browsers. The player chooses a line by reading the mountain. A groomed trail offers a predictable descent. A snowfield beyond the markers might lead to a natural jump, a hidden cabin or a flight into the next valley.
 
-This document describes the **v1.0 design**. The [README](README.md) describes the playable v0.9.9-dev.6 build. Proposed values and open decisions below still need validation.
+This document describes the **v1.0 design**. The [README](README.md) describes the playable v0.9.9 build. Proposed values and open decisions below still need validation.
 
 ## Reference journey
 
@@ -129,7 +129,7 @@ Desktop uses keyboard and mouse. Mobile uses responsive touch controls. Both sup
 | Standard mobile     |         30–60 FPS |
 | Entry-level mobile  |            30 FPS |
 
-These are targets for testing. The [dev.6 measurements](docs/performance.md) used desktop hardware for both the desktop and emulated mobile viewports. Compare sustained frame times, slow frames, load time and memory on physical phones and desktops before committing to device support claims.
+These are targets for testing. The [v0.9.9 measurements](docs/performance.md) used desktop hardware for both the desktop and emulated mobile viewports. Compare sustained frame times, slow frames, load time and memory on physical phones and desktops before committing to device support claims.
 
 ## Open decisions
 

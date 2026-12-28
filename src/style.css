@@ -520,12 +520,15 @@ dialog .weather button {
 .touch {
   display: none;
   position: absolute;
+  /* The travel buttons sit between the two sets of arrows in landscape. */
+  pointer-events: none;
   bottom: 4%;
   justify-content: space-between;
   left: 4%;
   right: 4%;
 }
 .touch button {
+  pointer-events: auto;
   touch-action: none;
   width: 62px;
   height: 62px;
