@@ -134,7 +134,7 @@ function land(r) {
 
 export function fly(r, k, snow, dt) {
   const y = surface(r.x, r.d) + r.jump;
-  const steer = Number(!!k.right) - Number(!!k.left);
+  const steer = k.steer ?? Number(!!k.right) - Number(!!k.left);
   r.elapsedFlight += dt;
   r.grace = Math.max(0, r.grace - dt);
   if (k.jump) {

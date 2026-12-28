@@ -53,6 +53,22 @@ test("zoom respects limits, follows the skier and resets to the automatic view",
   assert.equal(orbit.active, false);
   assert.ok(original.equals(camera.position));
 });
+test("touch zoom follows changes in chase heading and resets to the mobile framing", () => {
+  const { camera, focus, orbit } = setup();
+  orbit.zoomBy(2);
+  camera.position.copy(focus).add(new Vector3(5, 2, 0));
+  orbit.apply(camera, focus);
+  assert.equal(orbit.active, false);
+  assert.ok(Math.abs(camera.position.x - focus.x - 10) < 1e-6);
+  orbit.zoomBy(12);
+  camera.position.copy(focus).add(new Vector3(5, 2, 0));
+  orbit.apply(camera, focus);
+  assert.ok(Math.abs(camera.position.distanceTo(focus) - 14) < 1e-6);
+  orbit.reset(1.2);
+  camera.position.copy(focus).add(new Vector3(0, 2, 5));
+  orbit.apply(camera, focus);
+  assert.ok(Math.abs(camera.position.z - focus.z - 6) < 1e-6);
+});
 test("a low angle stays above the terrain and stops before chalet walls", () => {
   const { camera, focus, orbit } = setup(0, 45);
   orbit.rotate(0, -1000, 800, 600);

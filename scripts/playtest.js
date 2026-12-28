@@ -178,9 +178,57 @@ async function play(page, url, touch, route) {
   await advance();
   assert.ok(await find("#gates").isVisible());
 
+  if (touch) {
+    const contact = (type, ...points) =>
+      session.send("Input.dispatchTouchEvent", {
+        type: "touch" + type,
+        touchPoints: points.map(([x, y], id) => ({ x, y, id })),
+      });
+    const centre = async (selector) => {
+      const box = await find(selector).boundingBox();
+      return [box.x + box.width / 2, box.y + box.height / 2];
+    };
+    await contact("Start", [250, 160], [590, 160]);
+    await contact("Move", [330, 160], [510, 160]);
+    await contact("End");
+    await advance();
+    assert.ok(await find(".recenter").isVisible());
+    await action("closer");
+    await action("farther");
+    await action("recenter");
+    await visit("Slalom");
+    await hit(find("[data-travel=ski]"));
+    await advance();
+    const [x, y] = await centre(".steer-pad");
+    const tuck = await centre(".tuck");
+    await contact("Start", [x, y], tuck);
+    await contact("Move", [x - 32, y], tuck);
+    await advance();
+    assert.ok(await find(".steer-pad.engaged").isVisible());
+    assert.ok(await find(".tuck.held").isVisible());
+    assert.ok(await find(".recenter").isHidden());
+    await contact("Cancel");
+    assert.equal(await find(".held,.engaged").count(), 0);
+    const [jx, jy] = await centre("[data-key=jump]");
+    await contact("Start", [jx, jy]);
+    await advance();
+    // Chrome uses real touch timestamps even with the game clock frozen.
+    // An instantaneous flick can suppress the next tap across a reload.
+    await page.waitForTimeout(70);
+    await contact("Move", [jx, jy - 55]);
+    await page.waitForTimeout(170);
+    await contact("End");
+    await advance();
+    assert.match(await find("#trick b").textContent(), /Frontflip/);
+    console.log(
+      "Pinch zoom, steering with tuck, touch cancellation and jump swipe passed",
+    );
+  }
   const before = await saved();
   await page.reload();
+  assert.deepEqual(await saved(), before);
   await action("goals");
+  await find("dialog .goal").first().waitFor({ timeout: 5000 });
   assert.equal(await find(".goal.done").count(), before.earned.length);
   const time = [Math.floor(route.elapsed / 60), Math.floor(route.elapsed % 60)]
     .map((n) => String(n).padStart(2, "0"))

@@ -1,4 +1,5 @@
 import { version } from "../package.json";
+import { cameraGesture, padInput, swipeTrick } from "./touch.js";
 import { presets, qualityKey, activityLevels, activityKey } from "./quality.js";
 import { collectGear, nearestGear, pickupReach } from "./recovery.js";
 import {
@@ -44,6 +45,7 @@ const screen = $("#screen"),
 let canvas = $("#world"),
   loadingView;
 const profile = load();
+const chaseScale = () => (matchMedia("(pointer: coarse)").matches ? 1.2 : 1);
 profile.quality = qualityKey(profile.quality);
 profile.activity = activityKey(profile.activity);
 const features = [...caves, ...cornices];
@@ -204,6 +206,7 @@ function achievements() {
   );
 }
 function controls() {
+  const touch = matchMedia("(pointer: coarse)").matches;
   const list = [
     ["Ride / Walk on skis / Boots", "1 / 2 / 3"],
     ["Launch at a cliff or above 80 km/h", "L"],
@@ -243,9 +246,17 @@ function controls() {
   dialog(
     "Controls",
     `
+    ${
+      touch
+        ? `<p><b>Left thumb</b> · Slide the pad to steer. Small moves make gentle turns. Let go to straighten. Drag up to push on flat snow. In boots or on walking skis, slide up or down to walk as you turn.</p>
+    <p><b>Right thumb</b> · Hold Brake or Tuck. Tap Jump or swipe from Jump to do a trick. Swipe up for a frontflip, down for a backflip or sideways for a spin. Tap more tricks in the air, or hold a grab.</p>
+    <p><b>Camera</b> · Pinch two fingers together on the scenery to zoom out. Spread to zoom in. Drag one finger to look around. Tap the curved arrow to reset.</p>
+    <p><b>Flight</b> · Slide to bank. Hold Dive or Lift. Tap Open parachute to slow down.</p>`
+        : ""
+    }
     <p>Ride all 4.8 km for a downhill time. Follow red gates, take the blue arrows in Freestyle Park or fly through rings. Each challenge has its own result.</p>
     <p>Use the map to visit West Cliff or East Cliff. Launch from a standstill, or ride above 80 km/h on snow. Each parachute uses one bag, including automatic openings at low altitude and the valley. Release the first canopy to fly again. The last stays open. Ride the lift to Summit to refill.</p>
-    ${list.map(([text, key]) => `<div class="row">${text}<kbd>${key}</kbd></div>`).join("")}
+    ${touch ? "<h3>Keyboard and mouse</h3>" : ""}${list.map(([text, key]) => `<div class="row">${text}<kbd>${key}</kbd></div>`).join("")}
     <p>On touchscreens, hold Tuck for speed, tap Backflip before a ramp and tap tricks in the air. After a crash, stand up and collect your gear before riding again.</p>
     <p>In replay, drag the timeline to rewind up to 20 seconds. Select a diamond for a jump or a red × for a crash.</p>`,
     "controls",
@@ -340,7 +351,7 @@ function openReplay() {
   if (!["pause", "run"].includes(mode)) return;
   const source = mode;
   stopOrbitDrag();
-  keys = {};
+  clearInputs();
   silence();
   clearTimeout(noticeTimer);
   $("#toast").textContent = "";
@@ -372,7 +383,7 @@ function pause() {
   if (mode !== "run") return;
   stopOrbitDrag();
   mode = "pause";
-  keys = {};
+  clearInputs();
   silence();
   dialog(
     "Paused",
@@ -398,7 +409,7 @@ function resume() {
 async function start() {
   close();
   mode = "loading";
-  keys = {};
+  clearInputs();
   dialog("Zermatt", "<p>Preparing the mountain…</p>", "loading", false);
   if (!(await graphics())) {
     mode = "menu";
@@ -406,7 +417,7 @@ async function start() {
   }
   try {
     await view.prepare();
-    view.start(profile.skier);
+    view.start(profile.skier, chaseScale());
   } catch (error) {
     console.error(error);
     mode = "menu";
@@ -450,12 +461,25 @@ async function start() {
     <button class="carry deploy" data-action="deploy" hidden></button>
     <button class="carry deploy launch" data-action="launch" hidden></button>
     <button data-key="tuck" class="tuck">Tuck</button>
+    <div class="camera-zoom" role="group" aria-label="Camera zoom">
+      ${circle("farther", "ZoomOut", "Zoom out")}
+      ${circle("closer", "ZoomIn", "Zoom in")}
+    </div>
     <button data-action="recenter" class="recenter" aria-label="Reset camera" title="Reset camera (C)" hidden>${icon("RotateCcw")}<span>Reset view</span></button>
     <div class="score"><strong id="points">0</strong> PTS</div>
     <div id="trick" hidden><b></b><small></small><div class="rotation"><i></i></div></div>
     <div class="meter"><div><b id="speed"></b> km/h</div><small id="alt"></small><small id="depth" hidden></small></div>
     <div id="hint"></div><div class="progress"><i></i></div>
-    <button class="queue" data-action="queue" hidden>Backflip</button><div class="touch ground">${["left", "right", "brake", "jump"].map((k, i) => `<button data-key="${k}" aria-label="${k}">${["←", "→", "Brake", "Jump"][i]}</button>`).join("")}</div>
+    <button class="queue" data-action="queue" hidden>Backflip</button>
+    <div class="touch ground">
+      <div class="steer-pad" role="group" aria-label="Slide to steer">
+        <button data-key="left" aria-label="Left">${icon("ChevronLeft")}</button>
+        <i></i>
+        <button data-key="right" aria-label="Right">${icon("ChevronRight")}</button>
+      </div>
+      <button class="secondary-action" data-key="brake">Brake</button>
+      <button class="primary-action" data-key="jump">Jump</button>
+    </div>
     <div class="touch aerial">${[
       ["leftSpin", "Spin ↶"],
       ["rightSpin", "Spin ↷"],
@@ -483,7 +507,7 @@ function openMap() {
       return notify("Collect your equipment before using the map");
     if (run.air || run.stun || run.ride)
       return notify("Map available on the mountain while grounded");
-    keys = {};
+    clearInputs();
     stopOrbitDrag();
     silence();
     mode = "map";
@@ -493,7 +517,7 @@ function openMap() {
 function changeGear() {
   if (mode !== "run" || !swapGear(run)) return;
   gearSound();
-  keys = {};
+  clearInputs();
   travelHud();
   notify(sports[run.sport] + " equipped");
 }
@@ -503,7 +527,8 @@ function requestLaunch() {
     return notify("No bags · Ride the lift from High Pass to Summit");
   if (!canLaunch(run))
     return notify("Stand on a summit cliff or ride above 80 km/h");
-  keys = { launch: true };
+  clearInputs();
+  keys.launch = true;
 }
 function rampAhead() {
   const distance = lips[run.lipIndex] - run.d;
@@ -519,7 +544,7 @@ function switchMode(travel) {
   if (mode !== "run" || run.travel === travel || !setTravel(run, travel))
     return;
   gearSound();
-  keys = {};
+  clearInputs();
   travelHud();
 }
 function toggleCarry() {
@@ -531,7 +556,7 @@ function toggleCarry() {
 function pickup() {
   if (mode !== "run" || !collectGear(run)) return;
   gearSound();
-  keys = {};
+  clearInputs();
   if (!run.dropped)
     notify(
       run.sport === "board"
@@ -542,7 +567,7 @@ function pickup() {
 }
 function stand() {
   if (mode !== "run" || !run.fall) return;
-  keys = {};
+  clearInputs();
   game.recover(run);
 }
 function recoveryHud(touch) {
@@ -644,8 +669,8 @@ function travelHud() {
         walking ? "Forward" : "Jump",
       ];
   buttons.forEach((b, i) => b.setAttribute("aria-label", labels[i]));
-  buttons[2].textContent = walking ? "↓" : labels[2];
-  buttons[3].textContent = walking ? "↑" : labels[3];
+  buttons[2].textContent = labels[2];
+  buttons[3].textContent = labels[3];
   buttons[2].dataset.key = wing ? "push" : "brake";
   buttons[3].dataset.key = wing ? "brake" : walking ? "push" : "jump";
   $(".boarding").innerHTML = run.ride
@@ -735,7 +760,7 @@ function renderRun(dt) {
         run.bags === 0
           ? "Last canopy · Ride the lift to Summit to refill"
           : touch
-            ? "Steer with arrows · Hold Brake to slow"
+            ? "Slide to steer · Hold Brake to slow"
             : "A / D  Steer    ·    W  Dive    ·    S  Brake";
       return;
     }
@@ -747,7 +772,7 @@ function renderRun(dt) {
           ? "Pull up"
           : run.elapsedFlight < 7
             ? touch
-              ? "Bank with arrows · Hold Lift to pull up"
+              ? "Slide to bank · Hold Lift to pull up"
               : "A / D  Bank    ·    W  Dive    ·    S  Pull up"
             : "";
     return;
@@ -812,7 +837,7 @@ function renderRun(dt) {
             : "F  Queue backflip");
   else if (run.time < 6 && !run.stun)
     hint = touch
-      ? "Hold arrows to steer · Drag to look"
+      ? "Slide to steer · Pinch to zoom"
       : "A / D  Steer    ·    Space  Jump    ·    M  Map    ·    L  Wingsuit above 80 km/h";
   $("#hint").textContent = hint;
   const card = $("#trick");
@@ -978,6 +1003,11 @@ document.addEventListener("click", async (e) => {
       return openReplay();
     case "recenter":
       return recenter();
+    case "farther":
+    case "closer":
+      if (mode === "run")
+        cameraControl().zoomBy(action === "farther" ? 1.3 : 1 / 1.3);
+      return;
     case "deploy":
       if (mode === "run" && run.sport === "wing") keys.jump = true;
       return;
@@ -1007,7 +1037,7 @@ document.addEventListener("click", async (e) => {
         mode === "run" &&
         board(run, Number(e.target.closest("button").dataset.station))
       )
-        keys = {};
+        clearInputs();
       return;
     case "skip":
       if (run.ride) advanceLift(run, 30);
@@ -1206,22 +1236,23 @@ window.addEventListener("keyup", (e) => {
 });
 // Capture only the snow view. HUD buttons, multi-touch steering and the
 // separate character viewer retain their own pointer handling.
-let cameraDrag = null;
+const gesture = cameraGesture();
 function stopOrbitDrag() {
-  if (cameraDrag && screen.hasPointerCapture(cameraDrag.id))
-    screen.releasePointerCapture(cameraDrag.id);
-  cameraDrag = null;
+  for (const id of gesture.ids) {
+    gesture.end(id);
+    if (screen.hasPointerCapture(id)) screen.releasePointerCapture(id);
+  }
   screen.classList.remove("orbiting");
 }
 function recenter() {
   stopOrbitDrag();
   if (playback) return playback.angle("Chase");
-  view.orbit.reset();
+  view.orbit.reset(chaseScale());
   $(".recenter").hidden = true;
 }
 const onSnow = (e) =>
   (mode === "run" || mode === "replay") &&
-  !e.target.closest("button, input, .film-console");
+  !e.target.closest("button, input, .steer-pad, .film-console");
 function cameraControl() {
   if (playback) {
     playback.angle("Free");
@@ -1231,22 +1262,29 @@ function cameraControl() {
   return view.orbit;
 }
 screen.addEventListener("pointerdown", (e) => {
-  if (!onSnow(e) || cameraDrag || ![0, 2].includes(e.button)) return;
+  if (!onSnow(e) || ![0, 2].includes(e.button)) return;
+  if (
+    !gesture.start(e.pointerId, e.clientX, e.clientY, e.pointerType === "touch")
+  )
+    return;
   screen.setPointerCapture(e.pointerId);
-  cameraDrag = { id: e.pointerId, x: e.clientX, y: e.clientY };
   screen.classList.add("orbiting");
 });
 screen.addEventListener("pointermove", (e) => {
-  if (!cameraDrag || e.pointerId !== cameraDrag.id) return;
-  const dx = e.clientX - cameraDrag.x,
-    dy = e.clientY - cameraDrag.y;
-  if (!dx && !dy) return;
-  cameraControl().rotate(dx, dy, screen.clientWidth, screen.clientHeight);
-  cameraDrag.x = e.clientX;
-  cameraDrag.y = e.clientY;
+  const movement = gesture.move(e.pointerId, e.clientX, e.clientY);
+  if (!movement) return;
+  const camera = cameraControl();
+  if (movement.factor) camera.zoomBy(movement.factor);
+  else
+    camera.rotate(
+      movement.dx * (e.pointerType === "touch" ? 0.65 : 1),
+      movement.dy * (e.pointerType === "touch" ? 0.55 : 1),
+      screen.clientWidth,
+      screen.clientHeight,
+    );
 });
 screen.addEventListener("lostpointercapture", (e) => {
-  if (cameraDrag?.id === e.pointerId) stopOrbitDrag();
+  if (gesture.end(e.pointerId)) screen.classList.remove("orbiting");
 });
 screen.addEventListener("contextmenu", (e) => {
   if (onSnow(e)) e.preventDefault();
@@ -1267,19 +1305,92 @@ screen.addEventListener(
   { passive: false },
 );
 const heldPointers = new Map();
+let steering;
+function releasePad() {
+  if (!steering) return;
+  if (steering.pushing) keys.push = false;
+  steering.pad.classList.remove("engaged");
+  steering.pad.style.removeProperty("--stick-x");
+  steering.pad.style.removeProperty("--stick-y");
+  steering = null;
+  delete keys.steer;
+  delete keys.walk;
+}
+function clearInputs() {
+  releasePad();
+  for (const { button } of heldPointers.values())
+    button.classList.remove("held");
+  heldPointers.clear();
+  keys = {};
+}
+function steer(e) {
+  const { pad, rect, walking } = steering;
+  const x = e.clientX - rect.left - rect.width / 2;
+  const y = e.clientY - rect.top - rect.height / 2;
+  const input = padInput(x / (rect.width * 0.31), y / 34, walking);
+  keys.steer = input.steer;
+  keys.walk = input.walk;
+  if (!walking && run.sport !== "wing") {
+    const pushing = steering.startY - e.clientY > 34;
+    if (pushing !== steering.pushing) keys.push = steering.pushing = pushing;
+  }
+  pad.style.setProperty(
+    "--stick-x",
+    (input.steer * (rect.width - 60)) / 2 + "px",
+  );
+  pad.style.setProperty(
+    "--stick-y",
+    (steering.pushing ? -26 : -input.walk * 26) + "px",
+  );
+}
 screen.addEventListener("pointerdown", (e) => {
-  const key = e.target.dataset.key;
-  if (!key) return;
-  e.target.setPointerCapture(e.pointerId);
-  heldPointers.set(e.pointerId, key);
+  if (mode !== "run") return;
+  const pad = e.target.closest(".steer-pad");
+  if (pad) {
+    if (steering) return;
+    pad.setPointerCapture(e.pointerId);
+    steering = {
+      pad,
+      id: e.pointerId,
+      startY: e.clientY,
+      pushing: false,
+      rect: pad.getBoundingClientRect(),
+      walking: run.travel !== "ski" && run.sport !== "wing",
+    };
+    pad.classList.add("engaged");
+    steer(e);
+    return;
+  }
+  const button = e.target.closest("[data-key]");
+  if (!button) return;
+  const key = button.dataset.key;
+  button.setPointerCapture(e.pointerId);
+  button.classList.add("held");
+  heldPointers.set(e.pointerId, { button, key, x: e.clientX, y: e.clientY });
   if (Object.values(tricks).includes(key)) keys.trick = key;
   else keys[key] = true;
 });
-screen.addEventListener("lostpointercapture", (e) => {
-  const k = heldPointers.get(e.pointerId);
-  heldPointers.delete(e.pointerId);
-  if (k && k !== "jump") keys[k] = false;
+screen.addEventListener("pointermove", (e) => {
+  if (e.pointerId === steering?.id) return steer(e);
+  const hold = heldPointers.get(e.pointerId);
+  if (hold?.key !== "jump" || hold.swiped || !(keys.jump || run.air)) return;
+  const trick = swipeTrick(e.clientX - hold.x, e.clientY - hold.y);
+  if (trick) {
+    keys.trick = trick;
+    hold.swiped = true;
+  }
 });
+function releaseControl(e) {
+  if (steering?.id === e.pointerId) return releasePad();
+  const hold = heldPointers.get(e.pointerId);
+  if (!hold) return;
+  heldPointers.delete(e.pointerId);
+  for (const other of heldPointers.values()) if (other.key === hold.key) return;
+  hold.button.classList.remove("held");
+  if (hold.key !== "jump") keys[hold.key] = false;
+}
+screen.addEventListener("lostpointercapture", releaseControl);
+screen.addEventListener("pointercancel", releaseControl);
 window.addEventListener("blur", pause);
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) {

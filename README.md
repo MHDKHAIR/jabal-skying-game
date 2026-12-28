@@ -4,15 +4,24 @@ A browser game prototype for skiing, snowboarding and wingsuit flying set on a f
 
 See the [release roadmap](ROADMAP.md) for upcoming milestones and the [game design](GAME_DESIGN.md) for the planned v1.0 experience.
 
-## v1.0-alpha.1 · Renderer preview
+## v1.0-alpha.1 · Mobile controls and renderer preview
 
-This branch contains **1.0.0-alpha.1.dev.1**. The latest tagged release is **v0.9.9**. Both builds use the same local profile format.
+This branch contains **1.0.0-alpha.1.dev.2**. The latest tagged release is **v0.9.9**. Both builds use the same local profile format.
 
 Run `npm run dev` and open the printed URL for WebGL 2. To try WebGPU, append `?renderer=webgpu` to the URL on localhost or HTTPS. Open **Character**, close it and open **Graphics** to see which renderer started. The game uses WebGL 2 if WebGPU is unavailable or fails to initialize. Reload without the query to return to the default.
 
 Run `npm run renderers` to compare both paths and simulate WebGPU startup failure. See the [first comparison and limitations](docs/renderers.md).
 
 Enable **Show FPS** in **Graphics** on the main menu or under **Pause → Graphics**. The counter updates twice a second during runs and instant replay. It counts rendered frames, so a still replay settles at 0 FPS. The setting is off by default and saved in this browser.
+
+### Phone controls
+
+For the most room, turn your phone sideways. The chase camera starts 20% farther back on phones.
+
+- **Zoom out** by pinching two fingers together on the scenery or tapping the magnifier with a minus sign. Spread your fingers or tap the plus sign to zoom in. The camera keeps following your turns until you drag one finger to look around. Tap the curved arrow to reset.
+- **Steer** with your left thumb. Slide a little from the middle for a gentle turn, hold either arrow for a full turn or release to straighten. Slide up to push on flat snow. In boots or on walking skis, slide up or down to walk while turning.
+- **Brake, tuck or jump** with your right thumb while steering. Tap **Jump** for a plain jump. Swipe from **Jump** up for a frontflip, down for a backflip or sideways for a spin. You can also tap tricks in the air or hold a grab.
+- **Fly** using the same steering pad to bank. Hold **Dive** to gain speed or **Lift** to pull up. Tap **Open parachute** to slow down.
 
 ## v0.9 releases
 
@@ -24,7 +33,7 @@ Enable **Show FPS** in **Graphics** on the main menu or under **Pause → Graphi
 
 ### Try v0.9.9
 
-Select **Play** to start on skis. Weather, traffic, achievements and the replay buffer continue across gear changes, flights and lift trips. In landscape touch mode, you can now tap the gear buttons between the steering and movement arrows.
+Select **Play** to start on skis. Weather, traffic, achievements and the replay buffer continue across gear changes, flights and lift trips. In landscape touch mode, tap the gear buttons at the bottom of the screen.
 
 #### Mountain performance
 
@@ -136,13 +145,13 @@ Press **3 → G → 1** or tap **Boots → Get board → Snowboard**. Steer with
 
 ### Wingsuit
 
-Stand at either summit cliff or ride above 80 km/h. Press **L** or tap **Wingsuit** to launch. A moving launch keeps your heading and speed and gives you a short climb before low-altitude deployment can trigger. Let go of the controls to glide. Bank with **A / D**, dive with **W** to build speed and pull up with **S** to trade speed for height. On touchscreens use the arrows, **Dive** and **Lift**. Bank briefly and release early to level out. Use the height indicator to stay clear of the snow.
+Stand at either summit cliff or ride above 80 km/h. Press **L** or tap **Wingsuit** to launch. A moving launch keeps your heading and speed and gives you a short climb before low-altitude deployment can trigger. Let go of the controls to glide. Bank with **A / D**, dive with **W** to build speed and pull up with **S** to trade speed for height. On touchscreens use the steering pad, **Dive** and **Lift**. Bank briefly and release early to level out. Use the height indicator to stay clear of the snow.
 
 The orange ring is the current target. Blue marks the next one. Each ring earns 100 points, or 250 through its centre, for up to 3,000 points across 12 rings. Earn **Air corridor** for five rings, **Pinpoint** for six centres and **Safe descent** for finishing. Open the parachute manually with **Space** near the finish. Steer with **A / D**, dive with **W** or brake with **S**. Ring scoring pauses under canopy and resumes on release. Automatic deployment at the finish or at 16 m above snow uses a bag too. Landing restores your riding gear, with skis as the default from boots. Landing, changing gear and fast travel leave the bag count unchanged. If both bags are empty, take the **High Pass → Summit** lift or start a **New session**.
 
 ### Camera
 
-Drag with the left or right mouse button to look all the way around your character. Drag vertically to tilt and scroll the wheel to zoom. On a touchscreen, drag anywhere on the scene away from the controls. The camera follows your character or gondola and holds the direction you choose, even as you turn. Steering stays the same.
+Drag with the left or right mouse button to look all the way around your character. Drag vertically to tilt and scroll the wheel to zoom. On a touchscreen, drag one finger on the scenery to look around or pinch two fingers together to zoom out. The camera follows your character or gondola and holds the direction you choose, even as you turn. Steering stays the same.
 
 Press **C**, double-click the scene or select **Reset view** to return to the chase camera.
 
@@ -182,7 +191,7 @@ Open the map with **M** or the map button while grounded. Choose a lift station,
 | Walk faster                             | Shift                 |
 | Open or close the mountain map          | M                     |
 
-On touchscreens, use the mode buttons and direction arrows. Change equipment while grounded. In boots, two straps hold the skis horizontally across the lower back. **Hide skis** removes them from view and **Carry skis** brings them back. Equipment dropped in a crash must be collected first. You can turn all the way around to walk uphill and leave bootprints. Walking 40 m earns **First hike**.
+On touchscreens, use the mode buttons and slide the steering pad to walk and turn. Change equipment while grounded. In boots, two straps hold the skis horizontally across the lower back. **Hide skis** removes them from view and **Carry skis** brings them back. Equipment dropped in a crash must be collected first. You can turn all the way around to walk uphill and leave bootprints. Walking 40 m earns **First hike**.
 
 The gondola connects Summit, High Pass, Midway, Alpine Village and Valley. Approach within 16 m of a station and choose a red destination button. Each leg takes 30 seconds and can be skipped. The first trip earns **Above the pines**. The skier stops in boots at the bottom and can keep walking. Walking and lifts do not add ski distance or gate points.
 

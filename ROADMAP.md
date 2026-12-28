@@ -2,7 +2,7 @@
 
 **Last reviewed 28 December 2026** · [Game design](GAME_DESIGN.md) · [Playable build and controls](README.md) · [Benchmark results](docs/performance.md)
 
-**Current build** — v1.0-alpha.1 in development (`1.0.0-alpha.1.dev.1`). The latest local release tag is v0.9.9. Physical phone verification remains open.
+**Current build** — v1.0-alpha.1 in development (`1.0.0-alpha.1.dev.2`). The latest local release tag is v0.9.9. Physical phone verification remains open.
 
 **v1.0 goal** — Deliver a single-player mountain sports game on mobile and desktop. A player can pick a summit, ride an unmarked line, fly across a valley, land on another mountain and reach a village without a loading screen inside the region.
 
@@ -25,6 +25,8 @@ The current build has one 4.8 km descent with five connected trails, optional ch
 ### Foundation and exploration
 
 **v1.0-alpha.1 in progress** — The first [renderer comparison](docs/renderers.md) covers WebGL 2, opt-in WebGPU and forced fallback on one Windows GPU using desktop and emulated touch viewports. WebGL 2 remains the default. Further work includes matching material detail, investigating slow frames and testing physical devices.
+
+The [phone controls](README.md#phone-controls) now support gradual steering, two-thumb play, swipe tricks and camera zoom. All 158 tests passed in dev.2. Desktop and emulated touch runs cleared all 24 gates and retained progress after reload. The next phone check should cover steering precision, reach to Brake and Jump, and visibility after zooming out.
 
 | Milestone    | Deliverable                                                             | Completion check                                                                                                                                                                                                |
 | ------------ | ----------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

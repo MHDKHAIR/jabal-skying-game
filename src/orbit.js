@@ -10,9 +10,12 @@ export function orbitCamera() {
   let active = false,
     yaw = 0,
     pitch = 0,
-    radius = 5;
-  const reset = () => {
+    radius = 5,
+    followScale = 1,
+    chaseRadius = 5;
+  const reset = (scale = 1) => {
     active = false;
+    followScale = scale;
   };
   function rotate(dx, dy, width, height) {
     active = true;
@@ -21,15 +24,22 @@ export function orbitCamera() {
   }
   function zoom(delta) {
     active = true;
-    radius = clamp(radius * Math.exp(delta * 0.0012), 1.65, 14);
+    zoomBy(Math.exp(delta * 0.0012));
+  }
+  // Pinching the chase view changes distance without locking its heading.
+  function zoomBy(factor) {
+    radius = clamp(radius * factor, active ? 1.65 : 2.6, 14);
+    if (!active) followScale = radius / chaseRadius;
   }
   function apply(camera, focus, riding = false) {
     if (!active) {
       offset.subVectors(camera.position, focus);
       yaw = Math.atan2(offset.x, offset.z);
-      radius = offset.length();
-      pitch = Math.asin(offset.y / radius);
-      return;
+      chaseRadius = offset.length();
+      pitch = Math.asin(offset.y / chaseRadius);
+      radius = chaseRadius;
+      if (followScale === 1) return;
+      radius = clamp(chaseRadius * followScale, 2.6, 14);
     }
     offset.set(
       Math.sin(yaw) * Math.cos(pitch),
@@ -68,9 +78,10 @@ export function orbitCamera() {
       }
       rise = Math.max(rise, (surface(x, d) + 0.31 - focus.y) / distance);
     }
+    const obstructed = rise > offset.y || reach < desired;
     offset.y = rise;
     camera.position.copy(focus).addScaledVector(offset, reach);
-    camera.lookAt(focus);
+    if (active || obstructed) camera.lookAt(focus);
   }
   return {
     get active() {
@@ -90,6 +101,7 @@ export function orbitCamera() {
     },
     rotate,
     zoom,
+    zoomBy,
     apply,
     reset,
   };

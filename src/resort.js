@@ -218,10 +218,10 @@ export function pivotSteps(r, turning, dt) {
 
 export function walk(r, k, snow, dt) {
   const tour = r.travel === "tour";
-  const steer = Number(!!k.right) - Number(!!k.left);
+  const steer = k.steer ?? Number(!!k.right) - Number(!!k.left);
   r.turn += steer * dt * (tour ? 1.87 : 2.35);
   r.turn = Math.atan2(Math.sin(r.turn), Math.cos(r.turn));
-  const forward = Number(!!k.push) - Number(!!k.brake);
+  const forward = Number(!!k.push) - Number(!!k.brake) || k.walk || 0;
   const dx = Math.sin(r.turn),
     dd = Math.cos(r.turn);
   r.depth = powderDepth(r.x, r.d, snow);

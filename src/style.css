@@ -544,16 +544,6 @@ dialog .weather button {
   border-radius: 50%;
   font-weight: 700;
 }
-.touch button:nth-child(-n + 2) {
-  font-size: 26px;
-}
-.touch button:nth-child(2) {
-  margin-right: auto;
-  margin-left: 10px;
-}
-.touch button:nth-child(3) {
-  margin-right: 10px;
-}
 @media (pointer: coarse), (max-width: 760px) {
   .touch {
     display: flex;
@@ -826,31 +816,6 @@ body:has(#trick:not([hidden])) #toast {
   .flying .ground {
     display: none;
   }
-  .flying .aerial {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 7px;
-    max-width: 420px;
-    margin: auto;
-  }
-  .aerial button {
-    width: auto;
-    height: 44px;
-    font-size: 14px;
-    border-radius: 13px;
-    background: #0a1f37ce;
-  }
-  .aerial button:nth-child(n) {
-    margin: 0;
-    font-size: 14px;
-  }
-  .aerial button:nth-child(3),
-  .aerial button:nth-child(4) {
-    background: #e03b1e;
-  }
-  .aerial button:active {
-    background: #5085b2;
-  }
   .flying #hint {
     display: none;
   }
@@ -925,15 +890,6 @@ body:has(#trick:not([hidden])) #toast {
   }
   .flying .meter {
     bottom: 4%;
-  }
-  .touch button {
-    height: 46px;
-    width: 50px;
-  }
-  .aerial button:nth-child(n) {
-    height: 36px;
-    width: auto;
-    font-size: 13px;
   }
   #hint:not(:empty) {
     padding: 8px 12px;
@@ -1519,9 +1475,6 @@ dialog.skier {
     width: 40px;
     height: 40px;
   }
-  .walking .touch button {
-    font-size: 24px;
-  }
 }
 @media (max-width: 650px) {
   .mountain-map {
@@ -2028,26 +1981,10 @@ main nav {
   .hud .tuck:active {
     color: #ffb497;
   }
-  .hud .queue:not([hidden]) {
-    right: calc(4% + 76px);
-  }
-  .hud:not(.walking) .launch {
-    bottom: calc(4% + 128px);
-  }
   .flight-guide {
     max-width: 95%;
     text-align: center;
     width: max-content;
-  }
-}
-@media (pointer: coarse) and (orientation: landscape) {
-  .hud:not(.walking) .launch {
-    top: calc(var(--edge) + 48px);
-    bottom: auto;
-  }
-  .hud.wing .deploy {
-    top: auto;
-    bottom: calc(4% + 75px);
   }
 }
 .locomotion button[hidden],
@@ -2320,5 +2257,332 @@ dialog .graphics button:first-child {
   dialog .graphics button {
     font-size: 12px;
     padding: 0 6px;
+  }
+}
+
+/* Keep the centre clear for reading the slope. Each thumb has its own group. */
+.camera-zoom {
+  display: none;
+}
+@media (pointer: coarse), (max-width: 760px) {
+  .hud {
+    --left: max(3vw, 12px, env(safe-area-inset-left));
+    --right: max(3vw, 12px, env(safe-area-inset-right));
+    --floor: max(5vh, 14px, env(safe-area-inset-bottom));
+    --edge: max(3.5vh, 10px, env(safe-area-inset-top));
+    --side: max(var(--left), var(--right));
+    --pad: clamp(144px, 21vw, 182px);
+    --action: clamp(66px, 9.2vw, 82px);
+  }
+  .hud .circle,
+  .hud .recenter {
+    width: 46px;
+    height: 46px;
+  }
+  .hud:has([data-action="map"]) .score {
+    right: calc(var(--side) + 110px);
+  }
+  .camera-zoom {
+    position: absolute;
+    display: flex;
+    gap: 6px;
+    left: var(--left);
+    top: calc(var(--edge) + 56px);
+  }
+  .hud .recenter {
+    top: calc(var(--edge) + 56px);
+    left: calc(var(--left) + 104px);
+  }
+  .hud .touch {
+    left: var(--left);
+    right: var(--right);
+    bottom: var(--floor);
+    gap: 10px;
+  }
+  .steer-pad {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: var(--pad);
+    height: 76px;
+    border-radius: 48px;
+    background: #071c35ad;
+    border: 1px solid #ffffff80;
+    box-shadow: inset 0 1px 6px #00142a33;
+    margin-right: auto;
+    pointer-events: auto;
+    touch-action: none;
+  }
+  .steer-pad i {
+    position: absolute;
+    left: calc(50% - 26px);
+    width: 52px;
+    height: 52px;
+    background: #fff;
+    border: 5px solid #ffffff80;
+    background-clip: padding-box;
+    border-radius: 50%;
+    box-shadow: 0 3px 12px #00142a47;
+    transform: translate(var(--stick-x, 0), var(--stick-y, 0));
+    transition: transform 0.14s ease-out;
+    pointer-events: none;
+  }
+  .steer-pad.engaged i {
+    background-color: var(--accent);
+    transition: none;
+  }
+  .steer-pad button {
+    background: transparent;
+    backdrop-filter: none;
+    border: 0;
+    box-shadow: none;
+    width: 33%;
+    height: 100%;
+  }
+  .steer-pad svg {
+    width: 28px;
+    height: 28px;
+    stroke-width: 2.6;
+  }
+  .ground > button {
+    height: var(--action);
+    width: var(--action);
+    background: #081f39db;
+    font-size: 14px;
+    border: 1px solid #ffffff91;
+  }
+  .ground .primary-action {
+    background: #dc391c;
+    font-size: 15px;
+    box-shadow: 0 3px 12px #36100042;
+  }
+  .ground .secondary-action {
+    transform: translateY(-5px);
+  }
+  .touch button.held,
+  .hud:not(.wing, .walking, .riding, .busy, .recovering) .tuck.held {
+    background: white;
+    color: #112741;
+    box-shadow: 0 0 0 4px #ffffff5e;
+  }
+  .hud .meter {
+    left: var(--left);
+    bottom: calc(var(--floor) + 92px);
+    font-size: 12px;
+    padding: 8px 12px;
+  }
+  .hud .meter b {
+    font-size: 32px;
+  }
+  .hud .meter small {
+    font-size: 11px;
+  }
+  .hud:not(.wing, .walking, .riding, .busy, .recovering) .tuck,
+  .hud .queue:not([hidden]),
+  .hud.wing .deploy,
+  .hud .carry {
+    bottom: calc(var(--floor) + var(--action) + 14px);
+    top: auto;
+    right: var(--right);
+    height: 48px;
+    padding: 0 16px;
+    font-size: 14px;
+    min-width: var(--action);
+  }
+  .hud .queue:not([hidden]) {
+    right: calc(var(--right) + var(--action) + 10px);
+  }
+  .hud:not(.walking) .launch {
+    bottom: auto;
+    top: calc(var(--edge) + 56px);
+  }
+  .hud .locomotion [data-travel][aria-pressed="true"] {
+    display: none;
+  }
+  .hud .locomotion button {
+    height: 44px;
+    min-width: 48px;
+    font-size: 13px;
+    padding: 0 12px;
+  }
+  .hud .boarding button,
+  .hud .recovery button {
+    height: 48px;
+  }
+  .hud.flying .aerial {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(0, 1.5fr) repeat(
+        2,
+        minmax(0, 1fr)
+      );
+    max-width: none;
+    margin: 0;
+    gap: 8px;
+  }
+  .aerial button {
+    width: 100%;
+    height: 50px;
+    font-size: 13px;
+    border-radius: 16px;
+    background: #0b223ded;
+    padding: 0;
+  }
+  .aerial button:nth-child(3),
+  .aerial button:nth-child(7) {
+    grid-column: 4;
+  }
+  .aerial button:nth-child(3),
+  .aerial button:nth-child(4) {
+    background: #d1371c;
+  }
+  .hud.flying .meter {
+    bottom: calc(var(--floor) + 119px);
+  }
+  .hud.flying .locomotion {
+    top: calc(var(--edge) + 56px);
+    right: var(--right);
+    left: auto;
+    bottom: auto;
+  }
+  .film-head button {
+    min-height: 44px;
+  }
+  .film-tools button {
+    min-height: 40px;
+    min-width: 40px;
+  }
+  .film-rail {
+    height: 40px;
+  }
+  .film-rail input {
+    height: 40px;
+  }
+}
+@media (pointer: coarse) and (orientation: landscape),
+  (max-width: 760px) and (orientation: landscape) {
+  .hud .locomotion {
+    bottom: var(--floor);
+    top: auto;
+  }
+  .hud .boarding {
+    bottom: calc(var(--floor) + 62px);
+  }
+  .hud .recovery {
+    bottom: var(--floor);
+  }
+  .hud .flight-guide {
+    top: var(--edge);
+    max-width: calc(100% - 420px);
+    font-size: 12px;
+    padding: 10px;
+  }
+  .hud.flying .aerial {
+    grid-template-columns: repeat(2, min(12vw, 90px)) 1fr repeat(
+        2,
+        min(12vw, 90px)
+      );
+  }
+}
+@media (max-width: 690px) and (orientation: landscape) {
+  .hud .locomotion button {
+    padding: 0 7px;
+    font-size: 12px;
+  }
+  .hud .boarding {
+    gap: 4px;
+  }
+  .hud .boarding button {
+    padding: 0 8px;
+  }
+  .hud .boarding svg {
+    display: none;
+  }
+  .hud .flight-guide {
+    top: calc(var(--edge) + 55px);
+    max-width: calc(100% - 320px);
+  }
+  .hud .recovery {
+    flex-direction: column;
+  }
+}
+@media (max-height: 344px) and (orientation: landscape) {
+  .hud .meter #alt,
+  .hud.flying .meter,
+  .hud:not(.wing) .meter #depth {
+    display: none;
+  }
+  .hud .meter {
+    padding: 6px 10px;
+  }
+  .hud .meter b {
+    font-size: 26px;
+  }
+}
+@media (orientation: portrait) and (pointer: coarse),
+  (max-width: 760px) and (orientation: portrait) {
+  .hud .locomotion {
+    top: calc(var(--edge) + 54px);
+    bottom: auto;
+  }
+  .hud .camera-zoom,
+  .hud .recenter {
+    top: calc(var(--edge) + 116px);
+  }
+  .hud .boarding {
+    top: auto;
+    bottom: calc(var(--floor) + 176px);
+  }
+  .hud .recovery {
+    bottom: calc(var(--floor) + 110px);
+  }
+  .hud .flight-guide {
+    max-width: 96vw;
+  }
+  .hud #hint:not(:empty),
+  body:has(.hud:not([hidden])) #toast:not(:empty) {
+    top: calc(var(--edge) + 174px);
+    bottom: auto;
+    pointer-events: none;
+  }
+  body:has(#toast:not(:empty)) .hud #hint {
+    display: none;
+  }
+  .hud:not(.walking) .launch {
+    top: calc(var(--edge) + 116px);
+  }
+  .hud .score {
+    font-size: 10px;
+  }
+  .hud .locomotion button {
+    font-size: 12px;
+    padding: 0 10px;
+  }
+}
+@media (max-width: 420px) {
+  .hud .meter #alt {
+    display: none;
+  }
+  .hud .meter {
+    padding: 6px 9px;
+  }
+  .hud .touch {
+    gap: 6px;
+  }
+  .hud .touch button {
+    font-size: 12px;
+  }
+  .hud.flying .aerial {
+    grid-template-columns: repeat(2, 1fr) 2px repeat(2, 1fr);
+  }
+  .hud .tuck,
+  .hud .queue:not([hidden]) {
+    min-width: 60px;
+    padding: 0 9px;
+  }
+}
+@media (max-width: 385px) {
+  .hud .score {
+    display: none;
   }
 }

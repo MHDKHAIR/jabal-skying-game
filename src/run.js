@@ -242,7 +242,7 @@ function touchDown(r, snow) {
 }
 
 function glide(r, k, snow, dt) {
-  const steer = Number(!!k.right) - Number(!!k.left);
+  const steer = k.steer ?? Number(!!k.right) - Number(!!k.left);
   r.lean += (steer - r.lean) * dt * 7;
 
   r.depth = powderDepth(r.x, r.d, snow);

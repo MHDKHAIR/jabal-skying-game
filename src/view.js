@@ -362,9 +362,9 @@ export async function createView(target, initialQuality, requested) {
     player.pose(stage, {}, dt);
     renderer.render(locker, portrait);
   }
-  function start(index) {
+  function start(index, followScale = 1) {
     support = suspension();
-    orbit.reset();
+    orbit.reset(followScale);
     if (!terrain) {
       terrain = landscape(scene, treeMaps, materials, detail, nodes);
       const wildlifeGroup = new T.Group(),
