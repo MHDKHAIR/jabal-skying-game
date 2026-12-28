@@ -84,9 +84,10 @@ function limbs(parent, style, s) {
   const board = ski(parent, style, s);
   const stick = pole(parent, style, s);
   const grip = segment(stick);
+  const clothing = (name, draw) => part(parent, name, draw, "cloth", s);
   let glove;
   const thigh = segment(
-    part(parent, "Thigh", ({ loft, box, cord }) => {
+    clothing("Thigh", ({ loft, box, cord }) => {
       loft(
         pants,
         cut([
@@ -114,7 +115,7 @@ function limbs(parent, style, s) {
     }),
   );
   const shin = segment(
-    part(parent, "Gaiter", ({ loft, cord, oval }) => {
+    clothing("Gaiter", ({ loft, cord, oval }) => {
       loft(
         (t, a) =>
           t < 0.12 || (Math.cos(a) < -0.58 && t < 0.44) ? black : pants,
@@ -141,7 +142,7 @@ function limbs(parent, style, s) {
     }),
   );
   const upper = segment(
-    part(parent, "Upper sleeve", ({ loft, box, oval }) => {
+    clothing("Upper sleeve", ({ loft, box, oval }) => {
       loft(
         (t) => (t > 0.68 ? yoke : coat),
         cut([
@@ -162,7 +163,7 @@ function limbs(parent, style, s) {
     }),
   );
   const fore = segment(
-    part(parent, "Lower sleeve", ({ loft, box }) => {
+    clothing("Lower sleeve", ({ loft, box }) => {
       loft(
         (t, a) =>
           t < 0.135
@@ -236,6 +237,9 @@ export function createSkier(style, nodes) {
   rack.name = "Lumbar ski carrier";
   root.add(rack);
   let straps, deck, suit;
+  function flightGear() {
+    return (suit ??= wingsuit(root, style));
+  }
   const smooth = makeMotion();
   function pose(r, controls, dt, support, recorded) {
     const state = recorded ?? smooth(r, controls, dt);
@@ -282,12 +286,11 @@ export function createSkier(style, nodes) {
     if (deck)
       deck.visible = r.sport === "board" && (r.travel !== "boots" || r.carry);
     if (r.sport === "wing") {
-      suit ??= wingsuit(root, style);
-      suit.update(joints, r);
+      flightGear().update(joints, r);
     }
     if (suit) suit.group.visible = r.sport === "wing";
     for (let i = 0; i < 2; i++) legs[i](joints.sides[i], r, rack);
     return state;
   }
-  return { root, pose };
+  return { root, pose, flightGear };
 }

@@ -13,6 +13,20 @@ function setup(x = 0, d = 80) {
   orbit.apply(camera, focus);
   return { camera, focus, orbit };
 }
+test("a replacement scene retains chase zoom or a free camera independently", () => {
+  for (const free of [false, true]) {
+    const old = setup(),
+      next = setup();
+    old.orbit.zoomBy(1.4);
+    if (free) old.orbit.setAngle(0.55, 0.62, 6);
+    old.orbit.copyTo(next.orbit);
+    for (const { orbit, camera, focus } of [old, next])
+      orbit.apply(camera, focus);
+    assert.ok(old.camera.position.distanceTo(next.camera.position) < 1e-6);
+    old.orbit.reset();
+    assert.equal(next.orbit.active, free);
+  }
+});
 test("a full drag orbits the rider once, including both sides and the front", () => {
   const { camera, focus, orbit } = setup();
   const initial = camera.position.clone();

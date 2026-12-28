@@ -120,7 +120,6 @@ export function effects(scene, height, scale, nodes) {
     prints(run, scale);
     const { x, d, time, turn, lean, snow: weather, wind, windTravel } = run;
     const flying = run.sport === "wing";
-    const y = surface(x, d) + (flying ? run.jump : 0);
     if (!history) {
       const visible = wind > 0.015 && !run.ride && run.jump < 18;
       grains.cloud.visible = mist.cloud.visible = visible;
@@ -138,30 +137,30 @@ export function effects(scene, height, scale, nodes) {
         grains.mat.opacity = 0.64 * strength;
         mist.mat.opacity = 0.34 * strength;
       }
-    }
-    snow.cloud.visible = weather > 0.01;
-    snow.mat.opacity = weather * 0.98;
-    if (!flying)
-      for (const cave of caves) {
-        if (Math.abs(x - cave.x) < caveRadius)
-          snow.mat.opacity *= T.MathUtils.smoothstep(
-            Math.abs(d - cave.d),
-            caveLength / 2 - 4,
-            caveLength / 2 + 4,
-          );
+      snow.cloud.visible = weather > 0.01;
+      snow.mat.opacity = weather * 0.98;
+      if (!flying)
+        for (const cave of caves) {
+          if (Math.abs(x - cave.x) < caveRadius)
+            snow.mat.opacity *= T.MathUtils.smoothstep(
+              Math.abs(d - cave.d),
+              caveLength / 2 - 4,
+              caveLength / 2 + 4,
+            );
+        }
+      if (snow.cloud.visible) {
+        snow.cloud.position.set(x, surface(x, d) + (flying ? run.jump : 0), -d);
+        flakes.forEach(([a, b, c], i) =>
+          snow.pos.setXYZ(
+            i,
+            wrap(a + time * 0.52 + windTravel - x, 40) - 20,
+            12 - ((b + time * 3.1) % 22),
+            wrap(c + d - windTravel * 0.16, 38) -
+              (orbit || run.travel !== "ski" ? 19 : 32),
+          ),
+        );
+        snow.pos.needsUpdate = true;
       }
-    snow.cloud.position.set(x, y, -d);
-    if (!history && snow.cloud.visible) {
-      flakes.forEach(([a, b, c], i) =>
-        snow.pos.setXYZ(
-          i,
-          wrap(a + time * 0.52 + windTravel - x, 40) - 20,
-          12 - ((b + time * 3.1) % 22),
-          wrap(c + d - windTravel * 0.16, 38) -
-            (orbit || run.travel !== "ski" ? 19 : 32),
-        ),
-      );
-      snow.pos.needsUpdate = true;
     }
     const fall = run.fall;
     if (fall && dt > 0 && fall.age < 0.48) {
@@ -227,6 +226,12 @@ export function effects(scene, height, scale, nodes) {
       0,
       Math.max(expired < 0 ? dust.length : expired, dust.length - 480),
     );
+    // A seek advances up to 90 hidden samples. Preserve the emission and
+    // expiry sequence, but write particle vertices only for the visible frame.
+    if (history) {
+      for (const pt of dust) pt.age += dt;
+      return;
+    }
     dust.forEach((pt, i) => {
       pt.age += dt;
       const t = pt.age;

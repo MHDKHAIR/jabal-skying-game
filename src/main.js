@@ -43,7 +43,8 @@ const $ = (s) => document.querySelector(s);
 const screen = $("#screen"),
   modal = $("dialog");
 let canvas = $("#world"),
-  loadingView;
+  loadingView,
+  requestedRenderer = new URLSearchParams(location.search).get("renderer");
 const profile = load();
 const chaseScale = () => (matchMedia("(pointer: coarse)").matches ? 1.2 : 1);
 profile.quality = qualityKey(profile.quality);
@@ -262,17 +263,109 @@ function controls() {
     "controls",
   );
 }
+function useView(next) {
+  view = next;
+  canvas = next.canvas;
+  next.device.loss.then(() => {
+    // start() also races the loss signal, including while compiling shaders.
+    if (view === next && mode !== "loading") restoreGraphics(next);
+  });
+}
+
+async function retireView(old) {
+  requestedRenderer = "webgl2";
+  view = loadingView = null;
+  const replacement = canvas.cloneNode(false);
+  delete replacement.dataset.renderer;
+  canvas.replaceWith(replacement);
+  canvas = replacement;
+  try {
+    await old?.dispose();
+  } catch (error) {
+    console.warn("Could not release all lost graphics resources.", error);
+  }
+}
+
+async function restoreGraphics(old) {
+  const source = mode;
+  mode = "restoring";
+  clearInputs();
+  stopOrbitDrag();
+  silence();
+  playback?.pause();
+  if (source === "menu") {
+    close();
+    await retireView(old);
+    menu();
+    notify("Graphics reset. WebGL 2 will be used for this session.");
+    return;
+  }
+
+  // Keep the map, pause menu or replay controls underneath this dialog so
+  // returning to them does not reset a selection, camera or replay position.
+  const status = document.createElement("dialog");
+  status.className = "graphics-recovery";
+  status.setAttribute("aria-label", "Graphics recovery");
+  status.oncancel = (e) => e.preventDefault();
+  document.body.append(status);
+  status.showModal();
+  status.innerHTML = "<h2>Restoring graphics</h2><p>Your run is paused.</p>";
+  await retireView(old);
+  async function retry() {
+    status.innerHTML =
+      "<h2>Restoring graphics</h2><p>Preparing WebGL 2. Your run is paused.</p>";
+    let next;
+    try {
+      next = await game.createView(canvas, profile.quality, "webgl2");
+      await next.device.guard(next.prepare());
+      next.start(profile.skier, chaseScale());
+      old.orbit.copyTo(next.orbit);
+      next.restoreTracks(recording.clip());
+      await next.device.guard(next.firstFrame(run, keys));
+      playback?.restore(next);
+    } catch (error) {
+      console.warn("Graphics recovery failed.", error);
+      // Even a failed constructor can leave a context bound to the canvas.
+      await retireView(next);
+      status.innerHTML = `<h2>Graphics unavailable</h2>
+        <p>Your run is still paused. Try again when graphics are available.</p>
+        <nav><button class="primary">Try again</button><button>Main menu</button></nav>`;
+      status.querySelector(".primary").onclick = retry;
+      status.querySelector("button:last-child").onclick = () => {
+        status.remove();
+        playback = null;
+        close();
+        menu();
+      };
+      return;
+    }
+    useView(next);
+    status.remove();
+    mode = source;
+    last = performance.now();
+    if (source === "run") pause();
+    if (panel === "pause" && modal.open && !modal.querySelector(".restored"))
+      modal
+        .querySelector(".heading")
+        .insertAdjacentHTML(
+          "afterend",
+          '<p class="restored">Graphics restored with WebGL 2.</p>',
+        );
+    else notify("Graphics restored with WebGL 2");
+  }
+  await retry();
+}
+
 async function graphics() {
   if (view) return true;
   try {
     game = await import("./view.js");
-    const requested = new URLSearchParams(location.search).get("renderer");
-    view = await (loadingView ??= game.createView(
+    const next = await (loadingView ??= game.createView(
       canvas,
       profile.quality,
-      requested,
+      requestedRenderer,
     ));
-    canvas = view.canvas;
+    if (view !== next) useView(next);
     return true;
   } catch (error) {
     loadingView = null;
@@ -415,30 +508,39 @@ async function start() {
     mode = "menu";
     return;
   }
+  const current = view;
   try {
-    await view.prepare();
-    view.start(profile.skier, chaseScale());
+    await current.device.guard(current.prepare());
+    current.start(profile.skier, chaseScale());
+    stopOrbitDrag();
+    run = game.newRun(false, game.skiers[profile.skier]);
+    previousTick = null;
+    recording = game.recorder();
+    updateWeather(run, forecast(profile.weather));
+    advanceWildlife = game.wildlife();
+    resetTraffic();
+    run.wildlife = advanceWildlife(run);
+    recording.record(run, keys);
+    canvas.hidden = false;
+    await current.device.guard(current.firstFrame(run, keys));
   } catch (error) {
-    console.error(error);
+    canvas.hidden = true;
+    if (current.device.lost) {
+      const fallback = canvas.dataset.renderer === "webgpu";
+      await retireView(current);
+      if (fallback) return start();
+    } else console.error(error);
     mode = "menu";
     dialog(
       "Loading failed",
-      "<p>Mountain assets unavailable. Check your connection and try again.</p>",
+      current.device.lost
+        ? "<p>Graphics were interrupted. Close this message and select Play to try again.</p>"
+        : "<p>Mountain assets unavailable. Check your connection and try again.</p>",
       "error",
     );
     return;
   }
-  stopOrbitDrag();
-  run = game.newRun(false, game.skiers[profile.skier]);
-  previousTick = null;
-  recording = game.recorder();
-  updateWeather(run, forecast(profile.weather));
-  advanceWildlife = game.wildlife();
-  resetTraffic();
-  run.wildlife = advanceWildlife(run);
-  recording.record(run, keys);
   close();
-  canvas.hidden = false;
   $("#cover").hidden = true;
   screen.innerHTML = `<div class="hud ${run.sport}">
     <header><div class="readout">${icon("Flag")}<b id="gates"></b><span id="time"></span></div>
@@ -496,7 +598,7 @@ async function start() {
   acc = 0;
   last = performance.now();
   mode = "run";
-  renderRun(0);
+  updateRunHud();
   if (document.hidden) pause();
 }
 const modes = ["ski", "tour", "boots"];
@@ -690,8 +792,7 @@ function travelHud() {
           )
           .join("");
 }
-function renderRun(dt) {
-  view.draw(game.interpolate(previousTick, run, acc * 90), dt, keys);
+function updateRunHud() {
   updateSound(run, view.cameraRight, keys.brake, profile);
   $("#speed").textContent = num(run.speed * 3.6);
   $("#alt").textContent =
@@ -912,7 +1013,7 @@ function frame(t) {
   const dt = Math.max(0, Math.min(0.15, (t - last) / 1000));
   last = t;
   const replayDrawn = mode === "replay" && playback.draw(dt);
-  if (panel === "skier") view.preview(candidate, t / 1000, locker);
+  if (panel === "skier" && view) view.preview(candidate, t / 1000, locker);
   if (mode === "run") {
     acc += dt;
     let previousResults;
@@ -942,7 +1043,8 @@ function frame(t) {
     else if (now !== before) notify("Weather · " + now.label);
     else if (passed < run.passed && !$("#toast").textContent)
       notify("Gate " + run.passed + "  /  24");
-    renderRun(dt);
+    view.draw(game.interpolate(previousTick, run, acc * 90), dt, keys);
+    updateRunHud();
   }
   updateFps(t, mode === "run" || replayDrawn);
   requestAnimationFrame(frame);

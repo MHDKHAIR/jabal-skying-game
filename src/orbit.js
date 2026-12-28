@@ -93,6 +93,11 @@ export function orbitCamera() {
     get pitch() {
       return pitch;
     },
+    // Copy the camera controls without retaining the retired scene.
+    copyTo(target) {
+      if (active) target.setAngle(yaw, pitch, radius);
+      else target.reset(followScale);
+    },
     setAngle(azimuth, elevation, distance) {
       active = true;
       yaw = azimuth;

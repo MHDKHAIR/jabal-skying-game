@@ -2,7 +2,7 @@
 
 **Last reviewed 28 December 2026** · [Game design](GAME_DESIGN.md) · [Playable build and controls](README.md) · [Benchmark results](docs/performance.md)
 
-**Current build** — v1.0-alpha.1 in development (`1.0.0-alpha.1.dev.2`). The latest local release tag is v0.9.9. Physical phone verification remains open.
+**Current build** — v1.0-alpha.1 in development (`1.0.0-alpha.1.dev.5`). The latest local release tag is v0.9.9. All v0.9.9 release checks are complete.
 
 **v1.0 goal** — Deliver a single-player mountain sports game on mobile and desktop. A player can pick a summit, ride an unmarked line, fly across a valley, land on another mountain and reach a village without a loading screen inside the region.
 
@@ -18,15 +18,19 @@ The current build has one 4.8 km descent with five connected trails, optional ch
 - [x] The [production playtest](scripts/playtest.js) cleared 24 gates over 4.8 km with desktop keyboard controls and again with emulated touch. Both runs took the High Pass gondola to Summit, launched from West Cliff, landed by parachute, switched to a snowboard, recovered it after a fall and reviewed the impact in replay.
 - [x] Reloading each profile preserved Performance graphics, Private activity, seven achievements and a 3:26 ski best.
 - [x] All 18 configurations completed `npm run benchmark`. See the [slow frames, load times, memory and dev.6 comparison](docs/performance.md).
-- [ ] Verify the production build on a physical phone before closing the milestone. Repeat the route in landscape, check the gear buttons between the arrows and record device, browser and sustained performance.
+- [x] Physical phone check completed for the v0.9.9 production build. The device, browser and sustained performance figures are not recorded here.
 
 ## v1.0-alpha · Build the open world
 
 ### Foundation and exploration
 
-**v1.0-alpha.1 in progress** — The first [renderer comparison](docs/renderers.md) covers WebGL 2, opt-in WebGPU and forced fallback on one Windows GPU using desktop and emulated touch viewports. WebGL 2 remains the default. Further work includes matching material detail, investigating slow frames and testing physical devices.
+**v1.0-alpha.1 in progress** — In dev.3, WebGPU passed [18 visual comparisons](docs/renderers.md#dev3-material-checks) against WebGL 2 for snow, wind in the trees and Crystal Lake across all three graphics presets. Both renderers and forced startup fallback completed the desktop and emulated touch routes. WebGL 2 remains the default.
 
-The [phone controls](README.md#phone-controls) now support gradual steering, two-thumb play, swipe tricks and camera zoom. All 158 tests passed in dev.2. Desktop and emulated touch runs cleared all 24 gates and retained progress after reload. The next phone check should cover steering precision, reach to Brake and Jump, and visibility after zooming out.
+**Dev.4** — Sharing rider geometry, preparing shaders during loading and skipping hidden particle updates reduced the [first-pass slow frame count](docs/renderers.md#dev4-frame-pacing) from 44 to 10 across 760 sampled frames. The four repeat passes had no frames over 33.4 ms. WebGPU took about one second longer to start on this machine. All 161 tests passed.
+
+**Dev.5** — All 167 tests passed. The [graphics recovery checks](docs/renderers.md#dev5-graphics-recovery) interrupted skiing, flight and replay while offline. The game kept the run paused, recovered on WebGL 2 and preserved the selected replay frame. Both keyboard and emulated touch routes cleared 24 gates and retained saved progress.
+
+**Next** — Check dev.5 on a physical phone in landscape. Try [gradual steering](README.md#phone-controls) while reaching Brake and Jump, swipe a trick, zoom out and review a replay. Enable Show FPS and note any stalls during a longer run. Record the device, browser and active renderer. Dedicated desktop graphics also need a comparison before revisiting the default.
 
 | Milestone    | Deliverable                                                             | Completion check                                                                                                                                                                                                |
 | ------------ | ----------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

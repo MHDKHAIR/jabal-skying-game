@@ -6,11 +6,17 @@ See the [release roadmap](ROADMAP.md) for upcoming milestones and the [game desi
 
 ## v1.0-alpha.1 · Mobile controls and renderer preview
 
-This branch contains **1.0.0-alpha.1.dev.2**. The latest tagged release is **v0.9.9**. Both builds use the same local profile format.
+This branch contains **1.0.0-alpha.1.dev.5**. The latest tagged release is **v0.9.9**. Both builds use the same local profile format.
 
 Run `npm run dev` and open the printed URL for WebGL 2. To try WebGPU, append `?renderer=webgpu` to the URL on localhost or HTTPS. Open **Character**, close it and open **Graphics** to see which renderer started. The game uses WebGL 2 if WebGPU is unavailable or fails to initialize. Reload without the query to return to the default.
 
-Run `npm run renderers` to compare both paths and simulate WebGPU startup failure. See the [first comparison and limitations](docs/renderers.md).
+WebGPU shows groomer seams and snow crystals, scales tree sway with height and reflects the alpine skyline on cracked ice at Crystal Lake. High adds a second layer of fine snow detail.
+
+In dev.5, losing the graphics device pauses your run or replay. The game rebuilds the scene with WebGL 2 and keeps your position and camera settings. Select **Resume** to continue riding or press **Play** in replay. If graphics are still unavailable, select **Try again** to keep your run. Reloading the page ends the current run.
+
+Dev.4 shares rider mesh data and prepares cave and flight shaders before the run clock starts. The loading screen can stay up a little longer, particularly on WebGPU. Run `npm run renderers -- --warm` to compare first visits with a repeat of the same route.
+
+Run `npm run renderers` to compare both paths and simulate WebGPU startup failure. On a WebGPU device, run `npm run materials` to compare the same views across graphics presets. See the [results and limitations](docs/renderers.md).
 
 Enable **Show FPS** in **Graphics** on the main menu or under **Pause → Graphics**. The counter updates twice a second during runs and instant replay. It counts rendered frames, so a still replay settles at 0 FPS. The setting is off by default and saved in this browser.
 
@@ -25,11 +31,11 @@ For the most room, turn your phone sideways. The chase camera starts 20% farther
 
 ## v0.9 releases
 
-| Version   | Scope                                                                                                                                                                 | Status                    |
-| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
-| **0.9.1** | World-anchored skyline, panoramic clouds, snow and rock materials, cliffs, banks, Crystal Lake and graphics presets                                                   | Ready to play             |
-| **0.9.5** | Character transitions and balance, deeper powder and longer-lasting tracks, caves and natural jumps, equipment switching, cliff launches and manual parachute control | Ready to play             |
-| **0.9.9** | Weather, wildlife, AI riders, environmental sound, a larger shared mountain, seamless sport changes and performance tuning                                            | Ready to play             |
+| Version   | Scope                                                                                                                                                                 | Status        |
+| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| **0.9.1** | World-anchored skyline, panoramic clouds, snow and rock materials, cliffs, banks, Crystal Lake and graphics presets                                                   | Ready to play |
+| **0.9.5** | Character transitions and balance, deeper powder and longer-lasting tracks, caves and natural jumps, equipment switching, cliff launches and manual parachute control | Ready to play |
+| **0.9.9** | Weather, wildlife, AI riders, environmental sound, a larger shared mountain, seamless sport changes and performance tuning                                            | Ready to play |
 
 ### Try v0.9.9
 
@@ -40,7 +46,7 @@ Select **Play** to start on skis. Weather, traffic, achievements and the replay 
 - Select **Graphics → Performance** before starting to skip 6.32 MB of snow and rock textures. Switching to Auto or High loads them during the session. The simplified surfaces stay visible while the files download.
 - Distant trees use fewer triangles. Nearby trees keep their original shape and wind animation. The graphics preset leaves snow contact, tree collisions and the selected rider population unchanged.
 - AI riders check their own trail for passing opportunities. The renderer uploads only the active parts of rider, wildlife and track batches.
-- High graphics with 300 riders produced the most slow frames in the emulated phone view. Physical phone testing is still pending. See the [benchmark results and instructions](docs/performance.md) to compare presets or repeat the route.
+- High graphics with 300 riders produced the most slow frames in the emulated phone view. The v0.9.9 physical phone check is complete. See the [benchmark results and instructions](docs/performance.md) to compare presets or repeat the route.
 
 #### Riding and recovery
 
@@ -131,6 +137,8 @@ Open the URL Vite prints. For a production build, run `npm run build` and serve 
 
 - Run `npm test` for the simulation, rendering and progression checks.
 - Run `npm run playtest` with Chrome installed to build and play through the production game using keyboard and emulated touch controls. Each run uses a fresh browser profile, Performance graphics and Private activity. It checks the full descent, gondola, flight, gear changes, recovery, replay and saved progress. The test controls the game clock for repeatable inputs.
+- Run `npm run playtest -- --webgpu` to repeat the production playtest with native WebGPU. The check fails if the browser falls back to WebGL 2.
+- Run `npm run playtest -- --loss` and `npm run playtest -- --webgpu --loss` to interrupt graphics while offline and verify that play and replay recover on WebGL 2.
 - Run `npm run benchmark` for [frame pacing, load time and memory measurements](docs/performance.md). Set `CHROME_CHANNEL=msedge` to use Edge for either browser check.
 
 ## Play
@@ -161,16 +169,16 @@ Press **V** during a run or choose **Instant replay** in Pause. The game freezes
 
 For a first action shot, queue a backflip in the freestyle park with **F**, land it, then press **V**. Select the diamond under the timeline to freeze the jump at its highest point above the snow. Drag to frame the skier and choose **Save photo**. The browser downloads a JPEG with a 1,920-pixel long edge and no interface.
 
-| Replay action                       | Control                                         |
-| ----------------------------------- | ----------------------------------------------- |
-| Play or pause                       | Space or the play button                        |
-| Step one frame                      | Left or right arrow, or the buttons beside Play |
-| Go to the beginning or end          | Home or End                                     |
-| Freeze at a jump peak               | Select its diamond                              |
-| Freeze at impact                    | Select a red × or press I for the last crash    |
-| Change speed                        | 0.25×, 0.5× or 1×                               |
-| Frame a shot                        | Chase, Side, Front or Above, then drag or zoom  |
-| Download the current photo          | P or Save photo                                 |
+| Replay action              | Control                                         |
+| -------------------------- | ----------------------------------------------- |
+| Play or pause              | Space or the play button                        |
+| Step one frame             | Left or right arrow, or the buttons beside Play |
+| Go to the beginning or end | Home or End                                     |
+| Freeze at a jump peak      | Select its diamond                              |
+| Freeze at impact           | Select a red × or press I for the last crash    |
+| Change speed               | 0.25×, 0.5× or 1×                               |
+| Frame a shot               | Chase, Side, Front or Above, then drag or zoom  |
+| Download the current photo | P or Save photo                                 |
 | Return to the run or Pause | V, Escape or the top-right button               |
 
 Replay is silent. It uses a separate camera and leaves live time, scores and achievements unchanged. The clip stays in memory for the current run only. Save photos before restarting, leaving the run or reloading. Replay reconstructs the spray and recent tracks, so individual snow particles can differ from live play.
@@ -201,17 +209,17 @@ Stay between the blue markers for fast, packed snow. Outside the trails, drifts 
 
 For a first trick, choose **Map → Freestyle Park** and press **1** to ride. Stay straight and press **F** or tap **Backflip** before the first ramp. The skier launches automatically off the blue arrows. Ride the 12 ramps for points, or jump anywhere on the mountain.
 
-| Action                 | Key                   |
-| ---------------------- | --------------------- |
-| Steer                  | A / D or left / right |
-| Push                   | W or up               |
-| Brake                  | S or down             |
-| Tuck                   | Shift                 |
-| Jump                   | Space                 |
-| Ride switch or turn forward again | T |
-| Stand up after a crash or reset to the trail when equipped | R |
-| Pick up a nearby ski or snowboard | E |
-| Pause or resume        | Escape                |
+| Action                                                     | Key                   |
+| ---------------------------------------------------------- | --------------------- |
+| Steer                                                      | A / D or left / right |
+| Push                                                       | W or up               |
+| Brake                                                      | S or down             |
+| Tuck                                                       | Shift                 |
+| Jump                                                       | Space                 |
+| Ride switch or turn forward again                          | T                     |
+| Stand up after a crash or reset to the trail when equipped | R                     |
+| Pick up a nearby ski or snowboard                          | E                     |
+| Pause or resume                                            | Escape                |
 
 ### Freestyle controls
 

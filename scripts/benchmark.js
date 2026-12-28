@@ -27,6 +27,7 @@ try {
     },
   };
   const compare = process.argv.includes("--renderers");
+  const warm = process.argv.includes("--warm");
   const scenarios = compare
     ? ["webgl2", "webgpu", "fallback"].map((test) => ({
         test,
@@ -62,6 +63,7 @@ try {
       );
       const renderer = test === "fallback" ? "webgpu" : test;
       url.search = new URLSearchParams({ quality, riders, renderer });
+      if (warm && test !== "fallback") url.searchParams.set("warm", "1");
       await page.goto(url.href);
       const result = await page.evaluate(() => window.result);
       if (!result || errors.length)

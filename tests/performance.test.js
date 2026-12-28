@@ -1,9 +1,113 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { BoxGeometry, Color, InstancedMesh, PlaneGeometry } from "three";
+import { BoxGeometry, Color, Group, InstancedMesh, PlaneGeometry } from "three";
 import { snowGrid, meshHeight, treeGeometry } from "../src/landscape.js";
 import { surface } from "../src/mountain.js";
 import { uploadInstances } from "../src/instances.js";
+import { createSkier, skiers } from "../src/skier.js";
+import { riderProfile } from "../src/traffic.js";
+import { previewPose } from "../src/motion.js";
+import { effects } from "../src/effects.js";
+import { newRun } from "../src/run.js";
+
+test("replay seeks rebuild powder once per visible frame and rewind deterministically", (t) => {
+  // Only the radial sprite texture needs a canvas during setup.
+  globalThis.document = {
+    createElement: () => ({
+      getContext: () => ({
+        translate() {},
+        scale() {},
+        fillRect() {},
+        createRadialGradient: () => ({ addColorStop() {} }),
+      }),
+    }),
+  };
+  t.after(() => {
+    delete globalThis.document;
+  });
+  const scene = new Group();
+  const update = effects(scene, surface, 1);
+  const spray = scene.children.find(
+    (o) => o.isPoints && o.geometry.attributes.position.count === 480,
+  );
+  const pos = spray.geometry.attributes.position;
+  const r = Object.assign(newRun(), { speed: 15, lean: 0.6 });
+  function seek() {
+    update.reset();
+    const version = pos.version;
+    for (let i = 1; i <= 90; i++) {
+      r.d = i * 0.5;
+      r.time = i / 30;
+      update(r, 1 / 30, 0, false, true);
+    }
+    assert.equal(pos.version, version);
+    update(r, 0, 0, false);
+    assert.equal(pos.version, version + 1);
+    const count = spray.geometry.drawRange.count;
+    assert.ok(count > 0 && count <= pos.count);
+    return pos.array.slice(0, count * 3);
+  }
+  assert.deepEqual(seek(), seek());
+});
+
+test("rider meshes reuse the same cut without sharing colors, handedness or poses", () => {
+  const first = createSkier(skiers[0]);
+  const second = createSkier({ ...skiers[0], coat: "#098761" });
+  const other = createSkier(skiers[1]);
+  const jacket = (rig) => rig.root.getObjectByName("Storm shell").geometry;
+  const a = jacket(first);
+  const b = jacket(second);
+  assert.equal(a.index, b.index);
+  assert.equal(a.attributes.position, b.attributes.position);
+  assert.equal(a.attributes.normal, b.attributes.normal);
+  assert.notDeepEqual(a.attributes.color.array, b.attributes.color.array);
+  assert.notEqual(a.attributes.position, jacket(other).attributes.position);
+  for (const name of [
+    "Thigh",
+    "Gaiter",
+    "Ski boot",
+    "Pole and glove",
+    "Upper sleeve",
+    "Lower sleeve",
+  ]) {
+    const [left, right] = first.root.children.filter((o) => o.name === name);
+    assert.notEqual(
+      left.geometry.attributes.position,
+      right.geometry.attributes.position,
+    );
+    assert.equal(
+      left.geometry.attributes.position,
+      other.root.getObjectByName(name).geometry.attributes.position,
+    );
+  }
+  const head = second.root.getObjectByName("Head");
+  const initial = head.quaternion.clone();
+  first.pose(previewPose("carve", 0.7), {}, 0);
+  assert.ok(head.quaternion.equals(initial));
+  assert.ok(!first.root.getObjectByName("Head").quaternion.equals(initial));
+});
+
+test("eight equipped riders keep their unique mesh buffers below 10 MiB", () => {
+  const buffers = new Set();
+  for (let id = 0; id < 8; id++) {
+    const rig = createSkier(riderProfile(id).style);
+    for (const sport of ["ski", "board", "wing"]) {
+      const pose = previewPose(sport === "wing" ? "stand" : "boots", 1);
+      rig.pose({ ...pose, sport, canopy: 1 }, {}, 0);
+    }
+    rig.root.traverse(({ geometry }) => {
+      if (!geometry) return;
+      if (geometry.index) buffers.add(geometry.index.array.buffer);
+      for (const attr of Object.values(geometry.attributes))
+        buffers.add(attr.array.buffer);
+    });
+  }
+  const bytes = [...buffers].reduce(
+    (sum, buffer) => sum + buffer.byteLength,
+    0,
+  );
+  assert.ok(bytes < 10 * 2 ** 20, bytes + " bytes");
+});
 
 test("snow strips reuse indices without changing takeoff triangles or contact heights", () => {
   const cache = new Map(),

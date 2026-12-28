@@ -21,40 +21,88 @@ export const black = "#111721",
   trim = "#364458",
   steel = "#bfcbd1",
   white = "#f3f6f6";
-export function part(parent, name, draw, finish = "cloth") {
-  const pieces = [];
-  function add(g, color, at = [0, 0, 0], angles = [0, 0, 0]) {
-    const count = g.attributes.position.count;
-    if (!g.attributes.color) {
-      const array = new Float32Array(count * 3),
-        c = new T.Color(color);
-      for (let i = 0; i < count; i++) c.toArray(array, 3 * i);
-      g.setAttribute("color", new T.BufferAttribute(array, 3));
+// A garment's shape depends on its cut (left/right or jacket build), while
+// each outfit has its own dye. Share immutable buffers across independent rigs.
+const shapes = new Map();
+export function part(parent, name, draw, finish = "cloth", variant = 0) {
+  const key = name + ":" + variant;
+  if (!shapes.has(key)) shapes.set(key, buildShape(draw));
+  const { geometry, panels } = shapes.get(key);
+  const dressed = new T.BufferGeometry();
+  dressed.setIndex(geometry.index);
+  dressed.setAttribute("position", geometry.attributes.position);
+  dressed.setAttribute("normal", geometry.attributes.normal);
+  const rgb = new Float32Array(geometry.attributes.position.count * 3);
+  const palette = new Map();
+  let panel = 0,
+    offset = 0;
+  // Replay only the color choices. The loft samples keep the original
+  // panel boundaries and shading at the folds of the fabric.
+  function paint(color) {
+    const { count, samples } = panels[panel++];
+    for (let i = 0; i < count; i++) {
+      const tint =
+        typeof color === "function"
+          ? color(samples[3 * i], samples[3 * i + 1])
+          : color;
+      if (!palette.has(tint)) palette.set(tint, new T.Color(tint));
+      const c = palette.get(tint);
+      const shade = samples ? samples[3 * i + 2] : 1;
+      rgb[offset++] = c.r * shade;
+      rgb[offset++] = c.g * shade;
+      rgb[offset++] = c.b * shade;
     }
+  }
+  draw({ box: paint, oval: paint, loft: paint, cord: paint });
+  dressed.setAttribute("color", new T.BufferAttribute(rgb, 3));
+  const mesh = new T.Mesh(
+    dressed,
+    finish === "cloth" ? textile : finish === "polish" ? shell : rubber,
+  );
+  mesh.name = name;
+  mesh.castShadow = true;
+  parent.add(mesh);
+  return mesh;
+}
+
+function buildShape(draw) {
+  const pieces = [];
+  const panels = [];
+  function add(g, at = [0, 0, 0], angles = [0, 0, 0], samples) {
+    const count = g.attributes.position.count;
+    panels.push({ count, samples });
+    // Rounded boxes arrive unindexed. Give them sequential indices so
+    // merging keeps the shared vertices in the larger lofts and tubes.
+    if (!g.index)
+      g.setIndex(
+        new T.BufferAttribute(
+          Uint16Array.from({ length: count }, (_, i) => i),
+          1,
+        ),
+      );
     g.deleteAttribute("uv");
     g.applyQuaternion(new T.Quaternion().setFromEuler(new T.Euler(...angles)));
     g.translate(...at);
     pieces.push(g);
   }
-  function box(c, at, size, r = 0.004, angles) {
-    add(new RoundedBoxGeometry(...size, 1, r), c, at, angles);
+  function box(_, at, size, r = 0.004, angles) {
+    add(new RoundedBoxGeometry(...size, 1, r), at, angles);
   }
-  function oval(c, at, r, angles) {
-    add(new T.SphereGeometry(1, 16, 10).scale(...r), c, at, angles);
+  function oval(_, at, r, angles) {
+    add(new T.SphereGeometry(1, 16, 10).scale(...r), at, angles);
   }
-  function cord(c, points, width = 0.003) {
+  function cord(_, points, width = 0.003) {
     const path = new T.CatmullRomCurve3(points.map((p) => new T.Vector3(...p)));
-    add(new T.TubeGeometry(path, points.length * 3, width, 6, false), c);
+    add(new T.TubeGeometry(path, points.length * 3, width, 6, false));
   }
   // Loft elliptical sections [height, half width, half depth, depth offset].
   // Stagger the small folds around the circumference, darkening their troughs.
   function loft(
-    color,
+    _,
     profile,
     { wrinkle = 0, seed = 1, at, angles, segments = 22, power = 1 } = {},
   ) {
     const pos = [],
-      rgb = [],
       indices = [];
     const signed = (x) => Math.sign(x) * Math.abs(x) ** power;
     const base = profile[0][0],
@@ -64,6 +112,7 @@ export function part(parent, name, draw, finish = "cloth") {
       ...profile,
       [top, 0.001, 0.001, profile.at(-1)[3]],
     ];
+    const samples = new Float64Array(rows.length * segments * 3);
     rows.forEach(([h, w, d, z = 0], j) => {
       const t = (h - base) / (top - base);
       for (let i = 0; i < segments; i++) {
@@ -78,12 +127,13 @@ export function part(parent, name, draw, finish = "cloth") {
           h + wrinkle * 0.06 * Math.sin(3 * a + 17 * t) * Math.sin(t * Math.PI),
           z - signed(Math.cos(a)) * d * bulge,
         );
-        const tint = typeof color === "function" ? color(t, a) : color;
         const shade =
           (0.94 + 0.06 * Math.cos(a * 2) + Math.min(0.06, 3 * f)) *
           (0.84 + 0.16 * Math.sin(t * Math.PI));
-        const co = new T.Color(tint).multiplyScalar(shade);
-        rgb.push(co.r, co.g, co.b);
+        const k = (j * segments + i) * 3;
+        samples[k] = t;
+        samples[k + 1] = a;
+        samples[k + 2] = shade;
         if (j > 0) {
           const n = (j - 1) * segments + i,
             b = (j - 1) * segments + ((i + 1) % segments);
@@ -93,23 +143,12 @@ export function part(parent, name, draw, finish = "cloth") {
     });
     const g = new T.BufferGeometry();
     g.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
-    g.setAttribute("color", new T.Float32BufferAttribute(rgb, 3));
     g.setIndex(indices);
     g.computeVertexNormals();
-    add(g, null, at, angles);
+    add(g, at, angles, samples);
   }
-  draw({ box, oval, loft, cord, add });
-  const merged = mergeGeometries(
-    pieces.map((g) => (g.index ? g.toNonIndexed() : g)),
-  );
-  const mesh = new T.Mesh(
-    merged,
-    finish === "cloth" ? textile : finish === "polish" ? shell : rubber,
-  );
-  mesh.name = name;
-  mesh.castShadow = true;
-  parent.add(mesh);
-  return mesh;
+  draw({ box, oval, loft, cord });
+  return { geometry: mergeGeometries(pieces), panels };
 }
 
 // Interpolate sizing stations to leave room for fabric folds along long panels.

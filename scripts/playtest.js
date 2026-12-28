@@ -23,7 +23,7 @@ function descent() {
   return { inputs, elapsed: run.downhillResult.elapsed };
 }
 
-async function play(page, url, touch, route) {
+async function play(page, url, touch, route, webgpu) {
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   page.on("console", (message) => {
@@ -32,15 +32,24 @@ async function play(page, url, touch, route) {
 
   // Advance 12 physics ticks per draw regardless of browser or input latency.
   await page.addInitScript(() => {
+    // Three's WebGPU renderer schedules a callback alongside the game loop.
+    // Run each callback once per tick, leaving new requests for the next one.
+    const pending = new Map();
     let now = 0,
-      next;
+      id = 0;
     performance.now = () => now;
     window.requestAnimationFrame = (callback) => {
-      next = callback;
-      return 1;
+      pending.set(++id, callback);
+      return id;
     };
+    window.cancelAnimationFrame = (key) => pending.delete(key);
     window.advance = (count) => {
-      for (let i = 0; i < count; i++) next((now += 133.334));
+      for (let i = 0; i < count; i++) {
+        now += 133.334;
+        for (const [key, callback] of [...pending]) {
+          if (pending.delete(key)) callback(now);
+        }
+      }
     };
   });
   const advance = (frames = 1) =>
@@ -82,6 +91,82 @@ async function play(page, url, touch, route) {
     });
   }
 
+  if (loss && webgpu)
+    await page.addInitScript(() => {
+      const request = GPUAdapter.prototype.requestDevice;
+      GPUAdapter.prototype.requestDevice = async function (...args) {
+        const device = await request.apply(this, args);
+        window.destroyDevice = () => device.destroy();
+        return device;
+      };
+    });
+  async function interrupt(replay = false) {
+    const before = await saved();
+    const world = find("#world");
+    const previous = await world.elementHandle();
+    const time = await find("#time").textContent();
+    const tick = replay && (await find(".replay input").inputValue());
+    // A renderer reset should use the existing mountain images, including
+    // when the network is unavailable during the interruption.
+    await page.context().setOffline(true);
+    const retry = touch && !webgpu && !replay;
+    const renderer = await previous.evaluate((canvas, failOnce) => {
+      if (failOnce) {
+        const get = HTMLCanvasElement.prototype.getContext;
+        HTMLCanvasElement.prototype.getContext = function (type, ...args) {
+          if (type === "webgl2" && this.id === "world" && this !== canvas) {
+            HTMLCanvasElement.prototype.getContext = get;
+            throw new Error("Simulated replacement failure");
+          }
+          return get.call(this, type, ...args);
+        };
+      }
+      if (canvas.dataset.renderer === "webgpu") window.destroyDevice();
+      else
+        canvas
+          .getContext("webgl2")
+          .getExtension("WEBGL_lose_context")
+          .loseContext();
+      return canvas.dataset.renderer;
+    }, retry);
+    await page.waitForFunction((canvas) => !canvas.isConnected, previous, {
+      polling: 50,
+    });
+    if (retry) {
+      const again = find(".graphics-recovery .primary");
+      await again.waitFor();
+      assert.match(
+        errors.shift() ?? "",
+        /WebGLRenderer: Simulated replacement failure/,
+      );
+      await advance(10);
+      assert.equal(await find("#time").textContent(), time);
+      await hit(again);
+    }
+    await find(".graphics-recovery").waitFor({ state: "detached" });
+    await page.context().setOffline(false);
+    assert.equal(await world.getAttribute("data-renderer"), "webgl2");
+    await advance(10);
+    assert.equal(await find("#time").textContent(), time);
+    assert.deepEqual(await saved(), before);
+    if (replay) {
+      assert.equal(await find(".replay input").inputValue(), tick);
+      await hit(find("[data-control=previous]"));
+      await advance();
+      assert.equal(
+        Number(await find(".replay input").inputValue()),
+        Number(tick) - 1,
+      );
+    } else {
+      assert.ok(await find("dialog.pause").isVisible());
+      await action("resume");
+    }
+    console.log(
+      renderer,
+      "loss recovered on WebGL 2 during",
+      replay ? "replay" : "play",
+    );
+  }
   await page.goto(url);
   await action("display");
   const showFps = page.getByRole("checkbox", { name: "Show FPS" });
@@ -93,8 +178,17 @@ async function play(page, url, touch, route) {
   await action("close");
   await action("start");
   await find("#gates").waitFor();
-  for (const { direction, frames } of route.inputs)
+  assert.equal(
+    await find("#world").getAttribute("data-renderer"),
+    webgpu ? "webgpu" : "webgl2",
+  );
+  let elapsed = 0;
+  for (const { direction, frames } of route.inputs) {
     await hold(direction, frames);
+    if (loss && !touch && elapsed < 400 && elapsed + frames >= 400)
+      await interrupt();
+    elapsed += frames;
+  }
   assert.equal(await find("#gates").textContent(), "24 / 24");
   assert.equal((await saved()).skiTime4800, route.elapsed);
   // The controlled clock advances 133.334 ms per draw.
@@ -122,6 +216,7 @@ async function play(page, url, touch, route) {
   else await press("l");
   await advance(10);
   assert.equal(await find(".hud.wing").count(), 1);
+  if (loss && touch && !webgpu) await interrupt();
   if (touch) await action("deploy");
   else await press("Space");
   for (let i = 0; i < 140 && (await find(".hud.wing").count()); i++)
@@ -171,6 +266,7 @@ async function play(page, url, touch, route) {
   );
   await advance(8);
   assert.equal(await find(".film-label #fps").textContent(), "0 FPS");
+  if (loss) await interrupt(true);
   if (touch) {
     await hit(find("[data-control=exit]"));
     await action("resume");
@@ -254,6 +350,8 @@ async function play(page, url, touch, route) {
 }
 
 const route = descent();
+const webgpu = process.argv.includes("--webgpu");
+const loss = process.argv.includes("--loss");
 const server = await preview({ preview: { host: "127.0.0.1", port: 0 } });
 let browser;
 try {
@@ -272,7 +370,9 @@ try {
           }
         : { viewport: { width: 1280, height: 720 } },
     );
-    await play(page, server.resolvedUrls.local[0], touch, route);
+    const url = new URL(server.resolvedUrls.local[0]);
+    if (webgpu) url.searchParams.set("renderer", "webgpu");
+    await play(page, url.href, touch, route, webgpu);
     await page.close();
   }
 } finally {

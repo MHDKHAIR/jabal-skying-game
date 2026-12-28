@@ -1,12 +1,15 @@
 import {
   MeshBasicNodeMaterial,
   MeshStandardNodeMaterial,
+  PhysicalLightingModel,
   PointsNodeMaterial,
   Sprite,
   BackSide,
   DoubleSide,
 } from "three/webgpu";
 import {
+  Fn,
+  If,
   vec2,
   vec3,
   vec4,
@@ -19,15 +22,20 @@ import {
   positionWorld,
   positionViewDirection,
   normalView,
+  normalMap,
   normalWorldGeometry,
+  reflectVector,
   modelViewMatrix,
   cameraPosition,
   cameraProjectionMatrix,
   cameraViewMatrix,
   attribute,
+  referenceAttribute,
   instancedDynamicBufferAttribute,
+  diffuseColor,
   output,
   screenCoordinate,
+  screenSize,
   abs,
   min,
   max,
@@ -39,6 +47,7 @@ import {
   exp,
   clamp,
   smoothstep,
+  step,
   fract,
   fwidth,
   sign,
@@ -47,7 +56,7 @@ import {
   reflect,
   normalize,
 } from "three/tsl";
-import { lake, park, parkEnd } from "./mountain.js";
+import { lake, park, parkEnd, shadeLength } from "./mountain.js";
 export { WebGPURenderer } from "three/webgpu";
 
 // Feed the same live or replay state to both material systems.
@@ -186,13 +195,26 @@ export function lens(tint) {
   return mat;
 }
 
+const noise = (p) => fract(fract(dot(p, vec2(0.06711, 0.005837))).mul(52.982));
+
 export function tree(options, rider, time, wind, storm) {
   const mat = new MeshBasicNodeMaterial(options);
-  // positionLocal already includes the instance transform.
+  // Both planes must move as one tree. Sample the gust at the trunk and
+  // displace the already-instanced vertices by a fraction of tree height.
+  const matrix = referenceAttribute("instanceMatrix", "mat4");
+  const centre = matrix.element(3).xz;
+  const height = matrix.element(1).y;
   const t = live(time);
-  const gust = sin(t.mul(1.45).sub(dot(positionLocal.xz, vec2(0.17, -0.05))));
-  const sway = sin(t.mul(3.1).sub(dot(positionLocal.xz, vec2(0.36, 0.09))));
-  const flex = attribute("bend", "float").mul(mix(0.09, 0.64, live(wind)));
+  const gust = sin(t.mul(1.45).sub(dot(centre, vec2(0.17, -0.05))));
+  const sway = sin(
+    t
+      .mul(3.1)
+      .add(height.mul(0.83))
+      .sub(dot(centre, vec2(0.36, 0.09))),
+  );
+  const flex = attribute("bend", "float")
+    .mul(height)
+    .mul(mix(0.009, 0.064, live(wind)));
   const move = vec3(
     gust.mul(0.42).add(0.43).add(sway.mul(0.15)),
     0,
@@ -208,8 +230,8 @@ export function tree(options, rider, time, wind, storm) {
     smoothstep(0.72, 1.9, gap),
     smoothstep(1.6, 3, cameraPosition.sub(positionWorld).length()),
   ).oneMinus();
-  const dice = fract(
-    fract(dot(screenCoordinate.xy, vec2(0.06711, 0.005837))).mul(52.982),
+  const dice = noise(
+    vec2(screenCoordinate.x, screenSize.y.sub(screenCoordinate.y)),
   );
   mat.maskNode = dice.greaterThanEqual(hide.mul(smoothstep(0, 0.8, along)));
   const warmth = smoothstep(0.03, 0.94, uv().y.sub(uv().x.sub(0.5).mul(0.29)));
@@ -217,16 +239,19 @@ export function tree(options, rider, time, wind, storm) {
   const branches = texel.rgb.mul(
     mix(vec3(0.58, 0.71, 0.88), vec3(1.14, 1.11, 1.04), warmth),
   );
-  mat.colorNode = vec4(
-    mix(branches, vec3(0.48, 0.58, 0.67), live(storm).mul(0.24)),
-    texel.a,
-  );
+  mat.colorNode = vec4(branches, texel.a);
+  // Apply storm haze after Three has tinted each tree by its instance color.
+  const haze = live(storm).mul(0.24);
+  mat.setupVariants = () => {
+    diffuseColor.rgb.assign(
+      mix(diffuseColor.rgb, vec3(0.48, 0.58, 0.67), haze),
+    );
+  };
   return mat;
 }
 
 export function stone({ rockColor, rockNormal }, detail, storm, fog) {
   const mat = new MeshStandardNodeMaterial({
-    normalMap: rockNormal,
     roughness: 0.86,
     side: DoubleSide,
     transparent: true,
@@ -238,6 +263,10 @@ export function stone({ rockColor, rockNormal }, detail, storm, fog) {
     0.79,
     abs(normalWorldGeometry.y).add(rock.g.sub(0.27).mul(0.74)),
   );
+  const strength = live(detail)
+    .greaterThan(0.5)
+    .select(mix(0.91, 0.15, frost), 0);
+  mat.normalNode = normalMap(texture(rockNormal), vec2(strength));
   mat.colorNode = mix(
     rock.mul(vec3(0.85, 0.94, 1.13)),
     vec3(0.85, 0.925, 1),
@@ -281,6 +310,23 @@ function trail(p) {
   return { lateral: inPark.select(lane, u), width: inPark.select(13, 10) };
 }
 
+// Keep the extra normal sample exclusive to High, including after a
+// mid-run upgrade from the one-pixel Performance placeholders.
+function snowRelief(quality, snowNormal, coords, p) {
+  return Fn(() => {
+    const scan = vec2(0).toVar();
+    If(quality.greaterThan(0.5), () => {
+      scan.assign(texture(snowNormal, coords).xy.mul(2).sub(1));
+      If(quality.greaterThan(1.5), () => {
+        scan.addAssign(
+          texture(snowNormal, p.mul(0.57)).xy.mul(2).sub(1).mul(0.39),
+        );
+      });
+    });
+    return scan;
+  })();
+}
+
 export function snow(
   map,
   tile,
@@ -291,7 +337,7 @@ export function snow(
   mat.userData.storm = { value: 0 };
   const storm = live(mat.userData.storm);
   const quality = live(detail);
-  const p = vec2(positionWorld.x, positionWorld.z.negate());
+  const p = uv().mul(vec2(512, shadeLength)).sub(vec2(256, 64));
   const { lateral, width } = trail(p);
   const mask = texture(map).rgb;
   const light = max(max(mask.r, mask.g), mask.b);
@@ -307,10 +353,19 @@ export function snow(
   const loose = smoothstep(-0.65, 0.85, edge);
   const berm = smoothstep(0, 1.2, abs(edge.sub(0.38))).oneMinus();
   const grooves = lateral.mul(13.4).add(rough.z.mul(0.14));
+  const fade = smoothstep(0.12, 0.52, fwidth(grooves)).oneMinus();
   const ribs = sin(grooves.mul(6.283185))
-    .mul(smoothstep(0.12, 0.52, fwidth(grooves)).oneMinus())
+    .mul(fade)
     .mul(loose.oneMinus())
     .mul(storm.mul(0.72).oneMinus());
+  const seam = smoothstep(
+    0,
+    fwidth(lateral).mul(0.06).add(0.034),
+    abs(fract(lateral.add(2).mul(0.25)).sub(0.5)),
+  ).oneMinus();
+  const pass = seam
+    .mul(loose.oneMinus())
+    .mul(smoothstep(0.09, 0.46, fwidth(lateral)).oneMinus());
   const blue = min(
     0.9,
     loose
@@ -326,6 +381,7 @@ export function snow(
     .add(rough.z.mul(0.11))
     .add(drift.z.mul(0.17))
     .add(ribs.mul(0.076))
+    .sub(pass.mul(0.075))
     .add(1);
   const coat = mix(vec3(1), texel.mul(1.21), loose.mul(0.39).add(0.32));
   const snow = base
@@ -333,8 +389,7 @@ export function snow(
     .mul(paint)
     .mul(relief)
     .mul(coat)
-    .mul(mix(1, arm.x, 0.47))
-    .mul(mix(0.52, 1, light));
+    .mul(mix(1, arm.x, 0.47));
   const shore = p
     .sub(vec2(lake.x, lake.d))
     .div(vec2(lake.rx, lake.rd))
@@ -349,45 +404,73 @@ export function snow(
     vec3(0.14, 0.44, 0.55),
     drift.z.add(0.52),
   );
+  const vein = abs(drift.z.add(rough.z.mul(0.177)).add(grain.z.mul(0.05)));
+  const fissure = smoothstep(0.001, fwidth(vein).add(0.007), vein).oneMinus();
   const frost = clamp(
-    rough.z.mul(0.25).add(grain.z.mul(0.17)).add(0.08).add(storm.mul(0.27)),
+    rough.z
+      .mul(0.25)
+      .add(grain.z.mul(0.17))
+      .add(0.08)
+      .add(fissure.mul(0.37))
+      .add(storm.mul(0.27)),
     0,
     1,
   );
-  const reflected = reflect(
-    normalize(positionWorld.sub(cameraPosition)),
-    normalWorldGeometry,
-  );
-  const mirror = alps(photo, reflected);
-  const surface = mix(
-    mix(glass, vec3(0.84, 0.95, 1), frost),
-    mirror,
-    storm.mul(0.8).oneMinus().mul(0.36),
-  );
-  mat.colorNode = mix(snow, surface, ice);
+  const surface = mix(glass, vec3(0.84, 0.95, 1), frost);
+  const crystal = noise(floor(p.mul(96).add(rough.xy.mul(13))));
+  const sparkle = step(0.996, crystal)
+    .mul(0.45)
+    .mul(fade)
+    .mul(ice.oneMinus())
+    .mul(storm.oneMinus())
+    .mul(light);
+  mat.colorNode = mix(snow, surface, ice).add(sparkle);
   mat.roughnessNode = mix(
     clamp(arm.y.mul(0.96), 0.56, 0.95),
     storm.mul(0.21).add(0.18),
     ice,
   );
-  const scanXY = scan.select(
-    texture(snowNormal, coords).xy.mul(2).sub(1),
-    vec2(0),
-  );
+  const scanXY = snowRelief(quality, snowNormal, coords, p);
+  const bank = sign(lateral)
+    .mul(sign(edge.sub(0.38)))
+    .mul(berm)
+    .mul(0.26);
   const bump = grain.xy
     .mul(0.16)
     .add(rough.xy.mul(0.13))
     .add(drift.xy.mul(loose.mul(0.38).add(0.08)))
+    .mul(storm.mul(-0.42).add(1.15))
+    .add(vec2(ribs.mul(0.12).add(bank), 0))
     .add(scanXY.mul(loose.mul(0.42).add(0.19)));
-  const gradient = mix(
-    bump.add(vec2(ribs.mul(0.12), 0)),
-    drift.xy.mul(0.026),
-    ice,
-  );
+  const gradient = mix(bump, drift.xy.mul(0.026), ice);
   const delta = cameraViewMatrix.mul(
     vec4(gradient.x.negate(), 0, gradient.y, 0),
   ).xyz;
   mat.normalNode = normalize(normalView.add(delta));
+
+  // Apply the skyline as reflected light, after the snow and ice normals
+  // have been evaluated. Cast shadows block sunlight but leave most skylight.
+  class SnowLighting extends PhysicalLightingModel {
+    indirect(builder) {
+      super.indirect(builder);
+      const { directDiffuse, indirectDiffuse, indirectSpecular } =
+        builder.context.reflectedLight;
+      If(ice.greaterThan(0), () => {
+        const fresnel = abs(dot(normalView, positionViewDirection))
+          .oneMinus()
+          .pow(3);
+        const sheen = ice
+          .mul(fresnel.mul(0.58).add(0.1))
+          .mul(storm.mul(0.8).oneMinus());
+        directDiffuse.mulAssign(sheen.oneMinus());
+        indirectDiffuse.mulAssign(sheen.oneMinus());
+        indirectSpecular.addAssign(alps(photo, reflectVector).mul(sheen));
+      });
+      directDiffuse.mulAssign(light);
+      indirectDiffuse.mulAssign(mix(0.94, 1, light));
+    }
+  }
+  mat.setupLightingModel = () => new SnowLighting();
   return mat;
 }
 

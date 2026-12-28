@@ -214,6 +214,13 @@ export function replayPlayer(screen, view, frames, exit, notify, back) {
     draw,
     key,
     angle,
+    restore(next) {
+      next.beginReplay();
+      view.review.copyTo(next.review);
+      view = next;
+      setPlaying(false);
+      draw(0);
+    },
     pause: () => setPlaying(false),
     close() {
       view.endReplay();

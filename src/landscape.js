@@ -133,7 +133,7 @@ export function landscape(scene, treeMaps, materials, detail, nodes) {
     ground.userData.storm,
     scene.fog,
   );
-  buildLandmarks(scene, materials);
+  const firstCave = buildLandmarks(scene, materials);
   const rider = { value: new T.Vector3() };
   const windTime = { value: 0 };
   const windStrength = { value: 0 };
@@ -368,5 +368,6 @@ export function landscape(scene, treeMaps, materials, detail, nodes) {
   }
 
   draw.height = (x, d) => meshHeight(chunks[Math.floor((d + 64) / 128)], x, d);
+  draw.firstCave = firstCave;
   return draw;
 }

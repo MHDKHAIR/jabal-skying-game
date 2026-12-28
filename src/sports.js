@@ -96,6 +96,11 @@ function fabric(parent, style) {
     }
   g.setIndex(indices);
   g.setAttribute("position", pos);
+  // Keep the vertex layout stable when compiling before the first flight.
+  g.setAttribute(
+    "normal",
+    new T.BufferAttribute(new Float32Array(pos.array.length), 3),
+  );
   g.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
   const mesh = new T.Mesh(
     g,
@@ -196,12 +201,14 @@ export function airCourse(scene) {
     group.add(ring);
     return ring;
   });
-  return (r) => {
+  function draw(r) {
     group.visible = r.sport === "wing" && !r.canopy;
     if (!group.visible) return;
     markers.forEach((mesh, i) => {
       mesh.visible = i >= r.ringIndex && i <= r.ringIndex + 1;
       mesh.material = i === r.ringIndex ? orange : blue;
     });
-  };
+  }
+  draw.firstRing = markers[0];
+  return draw;
 }

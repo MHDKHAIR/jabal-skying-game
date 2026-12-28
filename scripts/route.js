@@ -26,15 +26,25 @@ async function benchmark() {
   const gl = renderer === "webgl2" ? view.canvas.getContext("webgl2") : null;
   const debug = gl?.getExtension("WEBGL_debug_renderer_info");
   const gpu = debug ? gl.getParameter(debug.UNMASKED_RENDERER_WEBGL) : null;
-  let triangles = 0;
+  const counter = gl ? { triangles: 0 } : null;
   for (const name of gl ? ["drawElements", "drawElementsInstanced"] : []) {
     const draw = gl[name].bind(gl);
     gl[name] = (...args) => {
-      if (args[0] === gl.TRIANGLES) triangles += (args[1] / 3) * (args[4] ?? 1);
+      if (args[0] === gl.TRIANGLES)
+        counter.triangles += (args[1] / 3) * (args[4] ?? 1);
       draw(...args);
     };
   }
   await view.prepare();
+  const first = await route(view, riders, counter);
+  if (params.get("warm") === "1")
+    first.warm = await route(view, riders, counter, true);
+  return { requested, renderer, gpu, quality, riders, ...first };
+}
+
+// A repeat uses the same scene, shaders and rider pools with fresh simulation
+// and replay state. Keep setup and the offscreen glide out of the samples.
+async function route(view, riders, counter, warm = false) {
   view.start(0);
   const r = game.newRun(false, game.skiers[0]);
   const traffic = game.traffic(riders),
@@ -53,26 +63,39 @@ async function benchmark() {
     soundscape(r, view.cameraRight, false);
   }
   tick();
-  render();
+  await view.firstFrame(r, {}, 1 / 30);
+  soundscape(r, view.cameraRight, false);
   await nextFrame();
   await nextFrame();
-  const loadMs = Math.round(performance.now());
+  const loadMs = warm ? undefined : Math.round(performance.now());
   const times = [],
+    timing = {},
     stages = {};
   let peak = 0,
     total = 0;
   async function stage(name, frames, draw) {
     let start = await nextFrame();
-    triangles = 0;
+    const work = [];
+    if (counter) counter.triangles = 0;
     for (let i = 0; i < frames; i++) {
+      const before = performance.now();
       draw(i);
+      work.push(performance.now() - before);
       const end = await nextFrame();
       times.push(end - start);
       start = end;
       peak = Math.max(peak, performance.memory?.usedJSHeapSize ?? 0);
     }
-    stages[name] = gl ? Math.round(triangles / frames) : null;
-    total += triangles;
+    stages[name] = counter ? Math.round(counter.triangles / frames) : null;
+    const intervals = times.slice(-frames);
+    timing[name] = {
+      slow: intervals.filter((ms) => ms > 33.4).length,
+      worstMs: round(Math.max(...intervals)),
+      worstFrame: intervals.indexOf(Math.max(...intervals)) + 1,
+      maxWorkMs: round(Math.max(...work)),
+      workMs: round(work.reduce((a, b) => a + b, 0)),
+    };
+    if (counter) total += counter.triangles;
   }
   // Use fixed ticks and camera positions so slower hardware sees the same route.
   const ride = () => {
@@ -126,18 +149,14 @@ async function benchmark() {
   times.sort((a, b) => a - b);
   const percentile = (p) => round(times[Math.ceil(times.length * p) - 1]);
   return {
-    requested,
-    renderer,
-    gpu,
-    quality,
-    riders,
     loadMs,
     medianMs: percentile(0.5),
     p95Ms: percentile(0.95),
     framesOver33ms: times.filter((ms) => ms > 33.4).length,
     peakHeapMiB: peak ? round(peak / 2 ** 20) : null,
-    triangles: gl ? Math.round(total / times.length) : null,
+    triangles: counter ? Math.round(total / times.length) : null,
     stages,
+    timing,
   };
 }
 

@@ -1,0 +1,149 @@
+import assert from "node:assert/strict";
+import { chromium } from "playwright-core";
+import { createServer } from "vite";
+
+// Decode the captured PNGs in Chrome. Compare RGB only, in 8-bit channel units.
+async function difference(page, a, b) {
+  return page.evaluate(
+    async (images) => {
+      const [left, right] = await Promise.all(
+        images.map(async (data) => {
+          const image = new Image();
+          image.src = "data:image/png;base64," + data;
+          await image.decode();
+          const { width, height } = image;
+          const ctx = new OffscreenCanvas(width, height).getContext("2d");
+          ctx.drawImage(image, 0, 0);
+          return ctx.getImageData(0, 0, width, height).data;
+        }),
+      );
+      let total = 0;
+      for (let i = 0; i < left.length; i++) {
+        if (i % 4 !== 3) total += Math.abs(left[i] - right[i]);
+      }
+      return total / (left.length * 0.75);
+    },
+    [a, b],
+  );
+}
+
+// Hold the camera and simulation clock still across backends and preset changes.
+// The screenshots stay outside the production build.
+const server = await createServer({
+  server: { host: "127.0.0.1", port: 0, hmr: false },
+  logLevel: "error",
+});
+let browser;
+try {
+  await server.listen();
+  browser = await chromium.launch({
+    channel: process.env.CHROME_CHANNEL || "chrome",
+  });
+  console.log("Chrome", browser.version());
+  const reference = new Map();
+  for (const renderer of ["webgl2", "webgpu"]) {
+    const page = await browser.newPage({
+      viewport: { width: 960, height: 540 },
+    });
+    const errors = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    page.on("console", (msg) => {
+      if (
+        msg.type() === "error" ||
+        /Keeping simplified|GPUValidationError/.test(msg.text())
+      )
+        errors.push(msg.text());
+    });
+    await page.route("**/materials.html", (route) =>
+      route.fulfill({
+        contentType: "text/html",
+        body: '<!doctype html><link rel="icon" href="/peak.svg"><body style="margin:0"><canvas style="width:100vw;height:100vh;display:block"></canvas>',
+      }),
+    );
+    await page.goto(
+      new URL("materials.html", server.resolvedUrls.local[0]).href,
+    );
+    const actual = await page.evaluate(async (requested) => {
+      const game = await import("/src/view.js");
+      const { lake, line } = await import("/src/mountain.js");
+      const view = await game.createView(
+        document.querySelector("canvas"),
+        "performance",
+        requested,
+      );
+      await view.prepare();
+      view.start(0);
+      const r = game.newRun(false, game.skiers[0]);
+      await view.firstFrame(r, {});
+      const shots = {
+        piste: [line(180) + 8, 180, 0, 0.94, 4.5],
+        forest: [-84, 162, 0, -0.12, 4],
+        lake: [lake.x, lake.d - 10, 0, 0.14, 5],
+        frost: [lake.x, lake.d - 10, 0, 1.1, 5],
+      };
+      window.setQuality = view.setQuality;
+      window.drawShot = async (name) => {
+        const forest = ["forest", "gust", "storm"].includes(name);
+        const [x, d, ...angle] = shots[forest ? "forest" : name];
+        Object.assign(r, {
+          x,
+          d,
+          time: name === "gust" ? 4 : 2,
+          wind: forest ? 1 : 0,
+          snow: name === "frost" || name === "storm" ? 0.7 : 0,
+        });
+        view.orbit.setAngle(...angle);
+        view.draw(r, 0, {});
+        await new Promise(requestAnimationFrame);
+        view.draw(r, 0, {});
+      };
+      return view.canvas.dataset.renderer;
+    }, renderer);
+    assert.equal(actual, renderer, "Comparison requires native " + renderer);
+    let previousPiste;
+    for (const preset of ["performance", "high", "auto"]) {
+      await page.evaluate((key) => window.setQuality(key), preset);
+      const shots = {};
+      const differences = {};
+      for (const name of [
+        "piste",
+        "forest",
+        "gust",
+        "storm",
+        "lake",
+        "frost",
+      ]) {
+        await page.evaluate((name) => window.drawShot(name), name);
+        const key = preset + "-" + name;
+        const path = `node_modules/.jabal-materials/${renderer}-${key}.png`;
+        const frame = (await page.screenshot({ path })).toString("base64");
+        assert.deepEqual(errors, []);
+        shots[name] = frame;
+        if (renderer === "webgl2") reference.set(key, frame);
+        else {
+          const error = await difference(page, reference.get(key), frame);
+          differences[name] = error.toFixed(2);
+          // Allow some variation in anti-aliasing and distant fog. The
+          // close-up snow shot is sensitive to missing fine relief.
+          const limit = name === "piste" ? 1 : name === "lake" ? 3 : 2;
+          assert.ok(error < limit, key + " mean RGB difference " + error);
+        }
+      }
+      assert.ok(
+        (await difference(page, shots.forest, shots.gust)) > 1,
+        "Missing wind movement",
+      );
+      if (previousPiste)
+        assert.ok(
+          (await difference(page, previousPiste, shots.piste)) > 0.25,
+          "Missing snow detail change",
+        );
+      previousPiste = shots.piste;
+      console.log(renderer, preset, differences);
+    }
+    await page.close();
+  }
+} finally {
+  await browser?.close();
+  await server.close();
+}

@@ -123,15 +123,19 @@ export function buildLandmarks(scene, materials) {
   });
   const stone = new T.IcosahedronGeometry(1, 0);
   const rand = random(153);
+  let first;
   for (const c of caves) {
-    scene.add(passage(c, rock, ice, snow));
+    const group = new T.Group();
+    first ??= group;
+    scene.add(group);
+    group.add(passage(c, rock, ice, snow));
     const blocks = new T.InstancedMesh(stone, rock, 30);
     const teeth = new T.InstancedMesh(stone, ice, 18);
     const block = new T.Object3D(),
       tooth = new T.Object3D();
     let rocks = 0,
       icicles = 0;
-    scene.add(blocks, teeth);
+    group.add(blocks, teeth);
     // Broken strata and overhanging ice frame both mouths.
     for (const end of [-1, 1]) {
       for (let i = -7; i <= 7; i++) {
@@ -155,4 +159,5 @@ export function buildLandmarks(scene, materials) {
       }
     }
   }
+  return first;
 }

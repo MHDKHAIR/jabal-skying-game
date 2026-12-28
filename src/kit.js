@@ -158,7 +158,7 @@ export function jacket(parent, style) {
   const body = new T.Group();
   parent.add(body);
   body.name = "Spine";
-  part(body, "Storm shell", ({ loft, oval, box, cord }) => {
+  function stormShell({ loft, oval, box, cord }) {
     loft(
       (t, a) => {
         if (t < 0.04) return panels;
@@ -261,7 +261,8 @@ export function jacket(parent, style) {
     box(accent, [0.012, 0.39, -0.176], [0.014, 0.015, 0.008]);
     box(white, [-0.061, 0.312, -0.157], [0.042, 0.009, 0.006]);
     box(white, [-0.061, 0.312, -0.157], [0.009, 0.042, 0.006]);
-  });
+  }
+  part(body, "Storm shell", stormShell, "cloth", b);
   part(body, "Avalanche pack", ({ loft, box, cord }) => {
     const z = 0.207;
     loft(
@@ -407,6 +408,7 @@ export function boot(parent, style, s) {
       }
     },
     "rubber",
+    s,
   );
 }
 
@@ -460,5 +462,6 @@ export function pole(parent, style, s) {
       );
     },
     "rubber",
+    s,
   );
 }

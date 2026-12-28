@@ -1,7 +1,7 @@
 import { airCourse } from "./sports.js";
 export { newPlayerRun as newRun, step, recover } from "./run.js";
 import * as T from "three";
-import { createRenderer } from "./renderer.js";
+import { createRenderer, firstSubmission, monitorDevice } from "./renderer.js";
 import { createSkier, skiers } from "./skier.js";
 import { ski } from "./kit.js";
 import { snowboard } from "./sports.js";
@@ -33,6 +33,18 @@ import {
 
 import { alpineSky } from "./sky.js";
 import { presets, qualityKey } from "./quality.js";
+
+// Keep decoded source images across a renderer reset. GPU texture objects
+// belong to one view only. Failed downloads stay retryable.
+const images = new Map();
+async function loadMap(url) {
+  if (!images.has(url))
+    images.set(url, await new T.ImageLoader().loadAsync(url));
+  const texture = new T.Texture(images.get(url));
+  texture.needsUpdate = true;
+  return texture;
+}
+
 function lights(scene) {
   const ambient = new T.HemisphereLight(0xe9f3ff, 0xa7bada, 1.58);
   const sun = new T.DirectionalLight(0xfff5e4, 2.1);
@@ -46,6 +58,7 @@ export async function createView(target, initialQuality, requested) {
     focus = new T.Vector3();
   const { renderer, nodes } = await createRenderer(target, requested);
   const canvas = renderer.domElement;
+  const device = monitorDevice(renderer);
   let quality = presets[qualityKey(initialQuality)];
   const detail = { value: quality.detail };
   let maxScale = Math.min(window.devicePixelRatio, quality.ratio);
@@ -144,8 +157,9 @@ export async function createView(target, initialQuality, requested) {
   function setQuality(key) {
     quality = presets[qualityKey(key)];
     detail.value = deferred.length ? 0 : quality.detail;
+    let loading;
     if (quality.detail && deferred.length)
-      loadDetail().catch((error) =>
+      loading = loadDetail().catch((error) =>
         console.warn(
           "Keeping simplified surfaces until the next graphics change.",
           error,
@@ -156,6 +170,7 @@ export async function createView(target, initialQuality, requested) {
     slow = fast = 0;
     renderer.setPixelRatio(scale);
     if (light) shadows(light.sun);
+    return loading;
   }
   const textures = {
     alps: "/alps.png",
@@ -169,7 +184,6 @@ export async function createView(target, initialQuality, requested) {
     rockColor: "/rock-color.jpg",
     rockNormal: "/rock-normal.jpg",
   };
-  const loader = new T.TextureLoader();
   // Performance skips the scanned surfaces. Keep texture references stable
   // for the cave materials and uniforms if the player changes presets later.
   const optional = ["snowColor", "snowNormal", "snowArm", "rockNormal"];
@@ -177,7 +191,7 @@ export async function createView(target, initialQuality, requested) {
   let upgrading;
   function loadTexture(file) {
     if (quality.detail || !optional.includes(file))
-      return loader.loadAsync(textures[file]);
+      return loadMap(textures[file]);
     const flat = document.createElement("canvas");
     flat.width = flat.height = 1;
     const ctx = flat.getContext("2d");
@@ -189,7 +203,7 @@ export async function createView(target, initialQuality, requested) {
   }
   function loadDetail() {
     return (upgrading ??= Promise.all(
-      deferred.map(({ file }) => loader.loadAsync(textures[file])),
+      deferred.map(({ file }) => loadMap(textures[file])),
     )
       .then((maps) => {
         maps.forEach((map, i) => {
@@ -249,6 +263,7 @@ export async function createView(target, initialQuality, requested) {
           rockNormal,
           clouds,
         ]) => {
+          if (device.lost) return;
           materials = { snowColor, snowNormal, snowArm, rockColor, rockNormal };
           for (const t of Object.values(materials)) {
             t.wrapT = t.wrapS = T.RepeatWrapping;
@@ -397,6 +412,34 @@ export async function createView(target, initialQuality, requested) {
     return group;
   }
 
+  // The recorder outlives the GPU. Rebuild recent live tracks from its
+  // immutable samples without advancing physics, traffic or player input.
+  function restoreTracks(frames) {
+    const first = Math.max(0, frames.length - 3 * fps);
+    for (let i = first; i < frames.length; i += 3) {
+      const { r, motion } = frames[i];
+      fx.update(r, 3 / fps, motion.brake, orbit.active, true);
+    }
+  }
+
+  async function dispose() {
+    device.stop();
+    // Shared clothing materials can otherwise retain the retired renderer
+    // through their dispose listeners, even after its canvas is detached.
+    const used = new Set();
+    for (const root of [scene, locker, ...riders.map((rig) => rig?.root)]) {
+      root?.traverse(({ material }) => {
+        if (Array.isArray(material)) material.forEach((m) => used.add(m));
+        else if (material) used.add(material);
+      });
+    }
+    try {
+      for (const material of used) material.dispose();
+    } finally {
+      await renderer.dispose();
+    }
+  }
+
   // Rebuild recent marks on a seek. Live ski tracks, springs and camera
   // angles remain untouched while reviewing the recording.
   let cursor;
@@ -444,6 +487,37 @@ export async function createView(target, initialQuality, requested) {
       renderer.setSize(w, h, false);
       renderer.render(scene, camera);
     }
+  }
+
+  let compiled = false;
+  async function prepareMaterials(flying) {
+    if (compiled) return;
+    // Both caves use the same material variants. Include the first one
+    // even though the summit camera cannot see it, plus the flight shaders.
+    const gear = player.flightGear().group;
+    gear.visible = true;
+    const cave = terrain.firstCave;
+    const ring = drawRings.firstRing;
+    const offscreen = [...(cave?.children ?? []), ring];
+    for (const mesh of offscreen) mesh.frustumCulled = false;
+    try {
+      for (const object of [cave, gear, ring]) {
+        if (device.lost) return;
+        if (object) await renderer.compileAsync(object, camera, scene);
+      }
+      compiled = true;
+    } finally {
+      gear.visible = flying;
+      for (const mesh of offscreen) mesh.frustumCulled = true;
+    }
+  }
+  async function firstFrame(r, controls, dt = 0) {
+    draw(r, dt, controls);
+    // Keep the simulation clock stopped until the first frame is ready.
+    await Promise.all([
+      firstSubmission(renderer),
+      prepareMaterials(r.sport === "wing"),
+    ]);
   }
 
   function draw(r, dt, controls, recorded) {
@@ -671,6 +745,9 @@ export async function createView(target, initialQuality, requested) {
   }
   return {
     canvas,
+    device,
+    dispose,
+    restoreTracks,
     orbit,
     // World-space camera right, including the live orbit and flight bank.
     get cameraRight() {
@@ -685,6 +762,7 @@ export async function createView(target, initialQuality, requested) {
     prepare,
     preview,
     start,
+    firstFrame,
     draw,
     setQuality,
     panoramaUrl: textures.alps,
