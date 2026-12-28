@@ -106,7 +106,10 @@ function qualityOptions() {
       ([value, p]) =>
         `<button data-action="quality" data-quality="${value}" aria-pressed="${profile.quality === value}">${p.label}</button>`,
     )
-    .join("")}</div>`;
+    .join("")}</div>
+    <label class="fps-option">Show FPS
+      <input type="checkbox" name="showFps" ${profile.showFps ? "checked" : ""}>
+    </label>`;
 }
 function activityOptions() {
   return `<label class="weather forecast">${icon("Users")}Mountain activity
@@ -850,10 +853,40 @@ function renderRun(dt) {
           : 100) + "%";
   }
 }
+// Count scene draws against wall time, independent of the 90 Hz simulation,
+// the simulation delta cap and the playback speed.
+const fpsLabel = document.createElement("span");
+fpsLabel.id = "fps";
+let fpsMode, fpsStart, draws;
+function updateFps(t, rendered) {
+  const active =
+    profile.showFps &&
+    !document.hidden &&
+    (mode === "run" || mode === "replay");
+  if (!active) {
+    if (fpsMode) fpsLabel.remove();
+    fpsMode = null;
+    return;
+  }
+  if (fpsMode !== mode || !fpsLabel.isConnected) {
+    fpsMode = mode;
+    fpsStart = t;
+    draws = 0;
+    fpsLabel.textContent = "— FPS";
+    $(mode === "run" ? ".readout" : ".film-label").append(fpsLabel);
+    return;
+  }
+  if (rendered) draws++;
+  const elapsed = t - fpsStart;
+  if (elapsed < 500) return;
+  fpsLabel.textContent = Math.round((1000 * draws) / elapsed) + " FPS";
+  fpsStart = t;
+  draws = 0;
+}
 function frame(t) {
   const dt = Math.max(0, Math.min(0.15, (t - last) / 1000));
   last = t;
-  if (mode === "replay") playback.draw(dt);
+  const replayDrawn = mode === "replay" && playback.draw(dt);
   if (panel === "skier") view.preview(candidate, t / 1000, locker);
   if (mode === "run") {
     acc += dt;
@@ -886,6 +919,7 @@ function frame(t) {
       notify("Gate " + run.passed + "  /  24");
     renderRun(dt);
   }
+  updateFps(t, mode === "run" || replayDrawn);
   requestAnimationFrame(frame);
 }
 function dismiss() {
@@ -903,6 +937,11 @@ modal.addEventListener("input", ({ target }) => {
   save(profile);
 });
 document.addEventListener("change", (e) => {
+  if (e.target.matches('input[name="showFps"]')) {
+    profile.showFps = e.target.checked;
+    save(profile);
+    return;
+  }
   if (e.target.matches('select[name="activity"]')) {
     profile.activity = activityKey(e.target.value);
     save(profile);
@@ -1243,7 +1282,11 @@ screen.addEventListener("lostpointercapture", (e) => {
 });
 window.addEventListener("blur", pause);
 document.addEventListener("visibilitychange", () => {
-  if (document.hidden) pause();
+  if (document.hidden) {
+    fpsMode = null;
+    fpsLabel.remove();
+    pause();
+  }
 });
 menu();
 requestAnimationFrame(frame);

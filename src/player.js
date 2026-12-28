@@ -103,7 +103,7 @@ export function replayPlayer(screen, view, frames, exit, notify, back) {
       width === screen.clientWidth &&
       height === screen.clientHeight
     )
-      return;
+      return false;
     width = screen.clientWidth;
     height = screen.clientHeight;
     dirty = false;
@@ -140,6 +140,7 @@ export function replayPlayer(screen, view, frames, exit, notify, back) {
                   .join("  ·  ")
               : "";
     if (caption.textContent !== text) caption.textContent = text;
+    return true;
   }
   function savePhoto() {
     setPlaying(false);

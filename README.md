@@ -12,6 +12,8 @@ Run `npm run dev` and open the printed URL for WebGL 2. To try WebGPU, append `?
 
 Run `npm run renderers` to compare both paths and simulate WebGPU startup failure. See the [first comparison and limitations](docs/renderers.md).
 
+Enable **Show FPS** in **Graphics** on the main menu or under **Pause → Graphics**. The counter updates twice a second during runs and instant replay. It counts rendered frames, so a still replay settles at 0 FPS. The setting is off by default and saved in this browser.
+
 ## v0.9 releases
 
 | Version   | Scope                                                                                                                                                                 | Status                    |

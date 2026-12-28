@@ -84,6 +84,9 @@ async function play(page, url, touch, route) {
 
   await page.goto(url);
   await action("display");
+  const showFps = page.getByRole("checkbox", { name: "Show FPS" });
+  assert.equal(await showFps.isChecked(), false);
+  await hit(showFps);
   await hit(find("[data-quality=performance]"));
   await action("activity");
   await find("select[name=activity]").selectOption("private");
@@ -94,6 +97,17 @@ async function play(page, url, touch, route) {
     await hold(direction, frames);
   assert.equal(await find("#gates").textContent(), "24 / 24");
   assert.equal((await saved()).skiTime4800, route.elapsed);
+  // The controlled clock advances 133.334 ms per draw.
+  assert.equal(await find(".readout #fps").textContent(), "7 FPS");
+  await action("pause");
+  assert.ok(await showFps.isChecked());
+  await hit(showFps);
+  await action("resume");
+  await advance();
+  assert.equal(await find("#fps").count(), 0);
+  await action("pause");
+  await hit(showFps);
+  await action("resume");
   console.log("Valley reached with all 24 gates");
 
   await visit("High Pass");
@@ -145,7 +159,8 @@ async function play(page, url, touch, route) {
     await action("pause");
     await action("replay");
   } else await press("v");
-  await advance(3);
+  await advance(5);
+  assert.equal(await find(".film-label #fps").textContent(), "7 FPS");
   const impact = find("[data-control=impact]");
   if (touch) await hit(impact);
   else await press("i");
@@ -154,6 +169,8 @@ async function play(page, url, touch, route) {
     await find(".replay input").inputValue(),
     await impact.getAttribute("data-peak"),
   );
+  await advance(8);
+  assert.equal(await find(".film-label #fps").textContent(), "0 FPS");
   if (touch) {
     await hit(find("[data-control=exit]"));
     await action("resume");
@@ -173,6 +190,7 @@ async function play(page, url, touch, route) {
   );
   await action("close");
   await action("display");
+  assert.ok(await showFps.isChecked());
   assert.equal(
     await find("[data-quality=performance]").getAttribute("aria-pressed"),
     "true",

@@ -86,6 +86,7 @@ export function load() {
   const initial = {
     skier: 0,
     quality: "auto",
+    showFps: false,
     activity: "normal",
     boardTime4800: 0,
     skiTime4800: 0,
@@ -102,6 +103,7 @@ export function load() {
   try {
     const { snow, weather, ...saved } =
       JSON.parse(localStorage.getItem("jabal-v1")) ?? {};
+    if (typeof saved.showFps !== "boolean") delete saved.showFps;
     for (const key of ["ambience", "effects"]) {
       if (!Number.isFinite(saved[key]) || saved[key] < 0 || saved[key] > 100)
         delete saved[key];
