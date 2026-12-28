@@ -1057,7 +1057,7 @@ document.addEventListener("click", async (e) => {
         <p><b>Performance</b> shortens the view distance and simplifies snow and rock detail.</p>
         <p><b>Auto</b> adjusts resolution as you ride.</p>
         <p><b>High</b> keeps full detail, sharper shadows and a longer view distance. It works best with a dedicated GPU.</p>
-        <small>JABAL · v0.9.9-dev.5</small>`,
+        <small>JABAL · v0.9.9-dev.6</small>`,
         "display",
       );
     case "quality":

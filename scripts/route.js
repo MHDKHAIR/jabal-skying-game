@@ -1,0 +1,139 @@
+import * as game from "../src/view.js";
+import { destinations, travelTo } from "../src/resort.js";
+import { line, finish } from "../src/mountain.js";
+import { soundscape } from "../src/soundscape.js";
+import { presets, activityLevels } from "../src/quality.js";
+
+const nextFrame = () => new Promise(requestAnimationFrame);
+const round = (n) => Math.round(n * 10) / 10;
+
+async function benchmark() {
+  const params = new URLSearchParams(location.search);
+  const quality = params.get("quality") || "auto";
+  const riders = Number(params.get("riders") || 225);
+  if (
+    !Object.hasOwn(presets, quality) ||
+    !Object.values(activityLevels).includes(riders)
+  )
+    throw new Error("Unknown graphics preset or rider count");
+  const canvas = document.querySelector("canvas");
+  const view = game.createView(canvas, quality);
+  const gl = canvas.getContext("webgl2");
+  const debug = gl.getExtension("WEBGL_debug_renderer_info");
+  const gpu = debug && gl.getParameter(debug.UNMASKED_RENDERER_WEBGL);
+  let triangles = 0;
+  for (const name of ["drawElements", "drawElementsInstanced"]) {
+    const draw = gl[name].bind(gl);
+    gl[name] = (...args) => {
+      if (args[0] === gl.TRIANGLES) triangles += (args[1] / 3) * (args[4] ?? 1);
+      draw(...args);
+    };
+  }
+  await view.prepare();
+  view.start(0);
+  const r = game.newRun(false, game.skiers[0]);
+  const traffic = game.traffic(riders),
+    wildlife = game.wildlife(),
+    tape = game.recorder();
+  function tick(keys = {}) {
+    const before = game.snapshot(r);
+    r.windTravel += (r.wind * (9 + 2 * Math.sin(r.time * 1.45))) / 90;
+    game.step(r, keys, r.snow, 1 / 90);
+    r.traffic = traffic(r, before);
+    r.wildlife = wildlife(r);
+    tape.record(r, keys);
+  }
+  function render() {
+    view.draw(r, 1 / 30, {});
+    soundscape(r, view.cameraRight, false);
+  }
+  tick();
+  render();
+  await nextFrame();
+  await nextFrame();
+  const loadMs = Math.round(performance.now());
+  const times = [],
+    stages = {};
+  let peak = 0,
+    total = 0;
+  async function stage(name, frames, draw) {
+    let start = await nextFrame();
+    triangles = 0;
+    for (let i = 0; i < frames; i++) {
+      draw(i);
+      const end = await nextFrame();
+      times.push(end - start);
+      start = end;
+      peak = Math.max(peak, performance.memory?.usedJSHeapSize ?? 0);
+    }
+    stages[name] = Math.round(triangles / frames);
+    total += triangles;
+  }
+  // Use fixed ticks and camera positions so slower hardware sees the same route.
+  const ride = () => {
+    for (let i = 0; i < 3; i++) tick();
+    render();
+  };
+  function visit(name) {
+    if (
+      !travelTo(
+        r,
+        destinations.findIndex((p) => p.name === name),
+      )
+    )
+      throw new Error("Could not visit " + name);
+  }
+  visit("Summit");
+  await stage("station", 24, ride);
+  visit("Larch Forest");
+  Object.assign(r, {
+    travel: "ski",
+    stance: 1,
+    wind: 1,
+    snow: 1,
+    speed: 15,
+    invincible: 30,
+  });
+  await stage("forest", 24, ride);
+  r.wind = r.snow = 0;
+  await stage("descent", 48, (i) => {
+    r.d = (i * (finish - 5)) / 47;
+    r.x = line(r.d);
+    r.resets++;
+    ride();
+  });
+  visit("West Cliff");
+  tick({ launch: true });
+  if (r.sport !== "wing") throw new Error("Launch failed");
+  await stage("flight", 40, ride);
+  tick({ jump: true });
+  if (!r.canopy) throw new Error("Deployment failed");
+  // Skip the middle of the glide without skipping simulation or recording.
+  for (let i = 0; i < 1090; i++) tick();
+  await stage("landing", 30, ride);
+  if (r.sport !== "ski" || !r.flightResult) throw new Error("Landing failed");
+  const frames = tape.clip();
+  view.beginReplay();
+  await stage("seek", 24, (i) =>
+    view.playback(frames, (i * 709) % frames.length, 1 / 30),
+  );
+  view.endReplay();
+  times.sort((a, b) => a - b);
+  const percentile = (p) => round(times[Math.ceil(times.length * p) - 1]);
+  return {
+    gpu,
+    quality,
+    riders,
+    loadMs,
+    medianMs: percentile(0.5),
+    p95Ms: percentile(0.95),
+    peakHeapMiB: peak ? round(peak / 2 ** 20) : null,
+    triangles: Math.round(total / times.length),
+    stages,
+  };
+}
+
+window.result = benchmark().then((result) => {
+  document.body.innerText = JSON.stringify(result, null, 2);
+  return result;
+});

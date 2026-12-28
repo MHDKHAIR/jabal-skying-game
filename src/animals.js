@@ -1,4 +1,5 @@
 import * as T from "three";
+import { uploadInstances } from "./instances.js";
 
 // All animals share a pair of instanced meshes. Build the articulated pose
 // in metres, facing local -Z, then write the parts into this frame's batch.
@@ -301,11 +302,7 @@ export function animalModels(group) {
     },
     draw,
     end() {
-      for (const mesh of [fur, tips]) {
-        mesh.visible = mesh.count > 0;
-        mesh.instanceMatrix.needsUpdate = true;
-        if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-      }
+      for (const mesh of [fur, tips]) uploadInstances(mesh);
     },
   };
 }

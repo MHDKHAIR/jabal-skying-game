@@ -3,29 +3,37 @@ import { surface } from "./mountain.js";
 
 // Continuous in world coordinates, including where adjacent terrain chunks meet.
 // A broad glacial valley, buttresses and fractured strata at progressively smaller scales.
-export function ridgePoint(side, d, t) {
+function ridgeRow(side, d) {
   const a = d + side * 323;
   const toe = 216 + 6 * Math.sin(a * 0.031) + 4 * Math.sin(a * 0.09);
-  const x = toe + 8 + 92 * t;
   const crag =
     0.5 +
     0.26 * Math.cos(0.032 * a) +
     0.18 * Math.sin(0.053 * a + 1.1) +
     0.12 * Math.sin(0.11 * a);
   const peak = 54 + 77 * crag + 18 * Math.sin(a * 0.017);
-  const strata =
-    10 * Math.abs(Math.sin(a * 0.08 + t * 4)) +
-    6 * Math.sin(a * 0.26 - t * 6) +
-    2.8 * Math.cos(a * 0.67 - t * 21) +
-    1.8 * Math.sin(1.67 * a + t * 59);
-  const y =
-    surface(side * toe, d) -
-    9 +
-    peak * Math.sin(Math.PI * 0.72 * t) ** 1.38 +
-    strata * Math.min(1, 10 * t);
-  const face =
-    x + Math.sin(10 * t) * 7 + Math.sin(21 * t + a * 0.023) * 3 + strata * 0.33;
-  return [side * face, y, -d];
+  const base = surface(side * toe, d) - 9;
+  return (t) => {
+    const x = toe + 8 + 92 * t;
+    const strata =
+      10 * Math.abs(Math.sin(a * 0.08 + t * 4)) +
+      6 * Math.sin(a * 0.26 - t * 6) +
+      2.8 * Math.cos(a * 0.67 - t * 21) +
+      1.8 * Math.sin(1.67 * a + t * 59);
+    const y =
+      base +
+      peak * Math.sin(Math.PI * 0.72 * t) ** 1.38 +
+      strata * Math.min(1, 10 * t);
+    const face =
+      x +
+      Math.sin(10 * t) * 7 +
+      Math.sin(21 * t + a * 0.023) * 3 +
+      strata * 0.33;
+    return [side * face, y, -d];
+  };
+}
+export function ridgePoint(side, d, t) {
+  return ridgeRow(side, d)(t);
 }
 export function stone({ rockColor, rockNormal }, detail, storm) {
   const mat = new T.MeshStandardMaterial({
@@ -78,12 +86,16 @@ export function cliffs(chunk, start, material) {
   for (const side of [-1, 1]) {
     const grid = new T.PlaneGeometry(1, 1, 32, 48);
     const { position, uv } = grid.attributes;
-    for (let i = 0; i < position.count; i++) {
-      const t = side === 1 ? uv.getX(i) : 1 - uv.getX(i);
-      const d = start + 128 * uv.getY(i);
-      const p = ridgePoint(side, d, t);
-      position.setXYZ(i, ...p);
-      uv.setXY(i, d / 24 + t * 0.7, (p[1] + 0.14 * d + 56 * t) / 24);
+    // All 33 vertices in a row share the same ground sample and peak.
+    for (let row = 0; row < position.count; row += 33) {
+      const d = start + 128 * uv.getY(row);
+      const point = ridgeRow(side, d);
+      for (let i = row; i < row + 33; i++) {
+        const t = side === 1 ? uv.getX(i) : 1 - uv.getX(i);
+        const p = point(t);
+        position.setXYZ(i, ...p);
+        uv.setXY(i, d / 24 + t * 0.7, (p[1] + 0.14 * d + 56 * t) / 24);
+      }
     }
     grid.computeVertexNormals();
     chunk.add(new T.Mesh(grid, material));

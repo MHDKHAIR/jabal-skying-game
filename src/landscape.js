@@ -14,6 +14,7 @@ import {
   lanes,
   line,
   surface,
+  firstTree,
   lips,
   trees,
   gates,
@@ -50,8 +51,10 @@ export function meshHeight({ xs, ds, position }, x, d) {
 
 // Both crossed planes share a bend profile. Keep the lowest two rows
 // rooted in the snow and let the more flexible crown take most of the wind.
-export function treeGeometry(kind) {
-  const plane = new T.PlaneGeometry(1, 1, 4, 6);
+export function treeGeometry(kind, distant = false) {
+  const plane = distant
+    ? new T.PlaneGeometry(1, 1, 2, 3)
+    : new T.PlaneGeometry(1, 1, 4, 6);
   const pos = plane.attributes.position;
   const bend = new T.BufferAttribute(new Float32Array(pos.count), 1);
   const flexibility = { fir: 1, pine: 0.72, larch: 1.15 }[kind];
@@ -76,6 +79,48 @@ export function treeGeometry(kind) {
   }
   plane.setAttribute("bend", bend);
   return plane;
+}
+
+// Each mesh owns its samples and normals. Chunks with the same dimensions
+// share the two-triangle pattern, including the denser takeoff rows.
+export function snowGrid(xs, ds, indices) {
+  const width = xs.length,
+    rows = ds.length;
+  const key = width + "x" + rows;
+  if (!indices.has(key)) {
+    const data = new Uint16Array((width - 1) * (rows - 1) * 6);
+    let k = 0;
+    for (let j = 0; j < rows - 1; j++) {
+      for (let i = 0; i < width - 1; i++) {
+        const a = i + j * width,
+          b = a + width;
+        data[k++] = a;
+        data[k++] = b;
+        data[k++] = a + 1;
+        data[k++] = b;
+        data[k++] = b + 1;
+        data[k++] = a + 1;
+      }
+    }
+    indices.set(key, new T.BufferAttribute(data, 1));
+  }
+  const grid = new T.BufferGeometry();
+  grid.setIndex(indices.get(key));
+  const position = new T.BufferAttribute(new Float32Array(width * rows * 3), 3);
+  const uv = new T.BufferAttribute(new Float32Array(width * rows * 2), 2);
+  grid.setAttribute("position", position);
+  grid.setAttribute("uv", uv);
+  for (let j = 0; j < rows; j++) {
+    const d = ds[rows - 1 - j];
+    for (let i = 0; i < width; i++) {
+      const x = xs[i],
+        k = j * width + i;
+      position.setXYZ(k, x, surface(x, d), -d);
+      uv.setXY(k, (x + 256) / 512, (d + 64) / shadeLength);
+    }
+  }
+  grid.computeVertexNormals();
+  return grid;
 }
 
 export function landscape(scene, treeMaps, materials, detail) {
@@ -139,11 +184,17 @@ export function landscape(scene, treeMaps, materials, detail) {
       side: T.DoubleSide,
     });
     material.onBeforeCompile = treeShader;
-    return { kind, geometry: treeGeometry(kind), material };
+    return {
+      kind,
+      geometry: treeGeometry(kind),
+      distant: treeGeometry(kind, true),
+      material,
+    };
   });
   const marker = new T.BoxGeometry();
   const ob = new T.Object3D();
   const chunks = [];
+  const indices = new Map();
   for (let start = -64; start < finish + 64; start += 128) {
     const chunk = new T.Group();
     scene.add(chunk);
@@ -179,21 +230,23 @@ export function landscape(scene, treeMaps, materials, detail) {
       }
       ds.sort((a, b) => a - b);
     }
-    const grid = new T.PlaneGeometry(512, 128, xs.length - 1, ds.length - 1);
-    const { position, uv } = grid.attributes;
-    for (let i = 0; i < position.count; i++) {
-      const x = xs[i % xs.length],
-        d = ds[ds.length - 1 - Math.floor(i / xs.length)];
-      position.setXYZ(i, x, height(x, d), -d);
-      uv.setXY(i, (x + 256) / 512, (d + 64) / shadeLength);
-    }
-    chunks.push({ start, chunk, ridge, xs, ds, position });
-    grid.computeVertexNormals();
+    const grid = snowGrid(xs, ds, indices);
+    const forests = [];
+    chunks.push({
+      start,
+      chunk,
+      ridge,
+      xs,
+      ds,
+      position: grid.attributes.position,
+      forests,
+    });
     const snow = new T.Mesh(grid, ground);
     snow.receiveShadow = true;
     chunk.add(snow);
-    const local = trees.filter((t) => t.d >= start && t.d < start + 128);
-    for (const { kind, geometry, material } of models) {
+    const local = trees.slice(firstTree(start), firstTree(start + 128));
+    // Keep one draw per species per strip even when its detail changes.
+    for (const { kind, geometry, distant, material } of models) {
       const group = local.filter((t) => t.kind === kind);
       if (!group.length) continue;
       const forest = new T.InstancedMesh(geometry, material, group.length * 2);
@@ -213,6 +266,7 @@ export function landscape(scene, treeMaps, materials, detail) {
           );
         }
       });
+      forests.push({ forest, geometry, distant });
       chunk.add(forest);
     }
     const posts = [];
@@ -283,11 +337,19 @@ export function landscape(scene, treeMaps, materials, detail) {
     windStrength.value = r.wind;
     ground.userData.storm.value = weather;
     const reach = [280, 370, 430][detail.value];
-    for (const { start, chunk, ridge } of chunks) {
+    const near = [52, 80, 128][detail.value];
+    const far = scene.fog.far * 1.65 + 25;
+    for (const { start, chunk, ridge, forests } of chunks) {
       ridge.visible = start + 128 > d - 660 && start < d + 660;
       chunk.visible =
         start + 128 > d - (r.travel === "ski" && !orbit ? 12 : reach) &&
         start < d + reach;
+      if (!chunk.visible) continue;
+      const dz = Math.max(0, start - d, d - start - 128);
+      for (const { forest, geometry, distant } of forests) {
+        forest.visible = dz < far;
+        forest.geometry = dz < near ? geometry : distant;
+      }
     }
   }
 

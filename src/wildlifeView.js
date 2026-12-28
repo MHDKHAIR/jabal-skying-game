@@ -1,4 +1,5 @@
 import * as T from "three";
+import { uploadInstances } from "./instances.js";
 import { random } from "./mountain.js";
 import { animalModels } from "./animals.js";
 import { habitats, wildlifePose } from "./wildlife.js";
@@ -191,7 +192,7 @@ function stamps(group, ground) {
           dot(a.side * 0.113 + s * 0.031, 0, 0.024, 0.077);
       }
     }
-    prints.instanceMatrix.needsUpdate = true;
+    uploadInstances(prints);
   }
   return { update, shade, mark };
 }
@@ -232,7 +233,7 @@ export function wildlifeView(group, ground) {
       }
     }
     models.end();
-    tracks.shade.instanceMatrix.needsUpdate = true;
+    uploadInstances(tracks.shade);
     tracks.update(frame, r, prints);
   };
 }

@@ -143,7 +143,14 @@ export function createView(canvas, initialQuality) {
   }
   function setQuality(key) {
     quality = presets[qualityKey(key)];
-    detail.value = quality.detail;
+    detail.value = deferred.length ? 0 : quality.detail;
+    if (quality.detail && deferred.length)
+      loadDetail().catch((error) =>
+        console.warn(
+          "Keeping simplified surfaces until the next graphics change.",
+          error,
+        ),
+      );
     maxScale = Math.min(window.devicePixelRatio, quality.ratio);
     scale = maxScale;
     slow = fast = 0;
@@ -163,6 +170,42 @@ export function createView(canvas, initialQuality) {
     rockNormal: "/rock-normal.jpg",
   };
   const loader = new T.TextureLoader();
+  // Performance skips the scanned surfaces. Keep texture references stable
+  // for the cave materials and uniforms if the player changes presets later.
+  const optional = ["snowColor", "snowNormal", "snowArm", "rockNormal"];
+  const deferred = [];
+  let upgrading;
+  function loadTexture(file) {
+    if (quality.detail || !optional.includes(file))
+      return loader.loadAsync(textures[file]);
+    const flat = document.createElement("canvas");
+    flat.width = flat.height = 1;
+    const ctx = flat.getContext("2d");
+    ctx.fillStyle = "#8080ff";
+    ctx.fillRect(0, 0, 1, 1);
+    const texture = new T.CanvasTexture(flat);
+    deferred.push({ file, texture });
+    return texture;
+  }
+  function loadDetail() {
+    return (upgrading ??= Promise.all(
+      deferred.map(({ file }) => loader.loadAsync(textures[file])),
+    )
+      .then((maps) => {
+        maps.forEach((map, i) => {
+          const { texture } = deferred[i];
+          // The placeholder's GPU allocation is only one pixel.
+          texture.dispose();
+          texture.source = map.source;
+          texture.needsUpdate = true;
+        });
+        deferred.length = 0;
+        detail.value = quality.detail;
+      })
+      .finally(() => {
+        upgrading = null;
+      }));
+  }
   let setup,
     terrain,
     animals,
@@ -191,7 +234,7 @@ export function createView(canvas, initialQuality) {
         "rockColor",
         "rockNormal",
         "clouds",
-      ].map((file) => loader.loadAsync(textures[file])),
+      ].map(loadTexture),
     )
       .then(
         ([
@@ -241,6 +284,7 @@ export function createView(canvas, initialQuality) {
         },
       )
       .catch((error) => {
+        deferred.length = 0;
         setup = null;
         throw error;
       }));
@@ -433,6 +477,12 @@ export function createView(canvas, initialQuality) {
       sun.intensity *= 1 - 0.91 * shade;
       ambient.intensity *= 1 - 0.34 * shade;
     }
+    const wing = r.sport === "wing";
+    if (wing) {
+      sun.position.y += jump;
+      sun.target.position.y += jump;
+      scene.fog.far = T.MathUtils.lerp(quality.reach + 15, 155, weather);
+    }
     const fallen = r.fall?.points.hips;
     terrain(
       fallen ? -fallen.z : d,
@@ -442,16 +492,10 @@ export function createView(canvas, initialQuality) {
       r,
       cameraControl.active,
     );
-    const wing = r.sport === "wing";
     animals(r, quality);
     drawTraffic(r, quality);
     drawGear(r);
     drawRings(r);
-    if (wing) {
-      sun.position.y += jump;
-      sun.target.position.y += jump;
-      scene.fog.far = T.MathUtils.lerp(quality.reach + 15, 155, weather);
-    }
     const air = r.air;
     const body = support(r, dt, terrain.height, recorded?.body);
     const motion = player.pose(r, controls, dt, body, recorded?.motion);

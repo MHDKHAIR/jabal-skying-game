@@ -70,12 +70,14 @@ function corridor(lane, d) {
 
 function createRider(id, count, rand) {
   const { sport, style, level } = riderProfile(id);
-  const lane = lanes[id % 5];
-  const group = Math.floor(id / 5);
+  const lane = lanes[id % lanes.length];
+  const group = Math.floor(id / lanes.length);
   const pair = group % 4 === 2;
-  const gap = finish / (count / 5);
+  const gap = finish / (count / lanes.length);
   const d =
-    (32 + (pair ? (group - 1) * gap + 12 : group * gap) + (id % 5) * 23) %
+    (32 +
+      (pair ? (group - 1) * gap + 12 : group * gap) +
+      (id % lanes.length) * 23) %
     finish;
   const x = corridor(lane, d).x;
   const pace = levels[level].speed * (0.88 + 0.23 * rand());
@@ -96,19 +98,23 @@ function createRider(id, count, rand) {
     nextJump: d + 75 + rand() * 250,
     brake: 0,
     trail: [],
-    partner: pair ? id - 5 : group % 4 === 1 && id + 5 < count ? id + 5 : null,
+    partner: pair
+      ? id - lanes.length
+      : group % 4 === 1 && id + lanes.length < count
+        ? id + lanes.length
+        : null,
     trick: 0,
     lap: 0,
     waited: false,
     seat: 0,
   });
-  if (!lane && id > 0 && id / 5 <= stations.length) {
-    const station = stations[id / 5 - 1];
+  if (!lane && group > 0 && group <= stations.length) {
+    const station = stations[group - 1];
     Object.assign(a, {
       x: 31,
       d: station.d - 2,
       state: "queue",
-      timer: id === 5 ? 42 : 5 + id * 0.25,
+      timer: group === 1 ? 42 : 5 + id * 0.25,
       travel: "boots",
       stance: 0,
       speed: 0,
@@ -171,8 +177,12 @@ function choose(a, run, others) {
     const p = run.fall.points.hips;
     avoid({ x: p.x, d: -p.z, speed: 0, turn: 0 });
   } else if (!run.ride && run.jump < 2 && run.sport !== "wing") avoid(run);
-  for (const b of others)
-    if (b !== a && b.state !== "lift" && b.lane === a.lane) avoid(b);
+  // Lane membership is fixed for the entire session, including lift trips.
+  // Visit the same candidates in ID order without scanning the other lanes.
+  for (let i = a.id % lanes.length; i < others.length; i += lanes.length) {
+    const b = others[i];
+    if (b !== a && b.state !== "lift") avoid(b);
+  }
   a.goal = clamp(goal, path.x - path.width, path.x + path.width);
   a.target = stop ? 0 : Math.max(1.4, speed);
   a.lead = lead;
@@ -387,6 +397,8 @@ function ride(a, run, tick, others, rand) {
 // clearance. Fast travel, lifts and replay never sweep across a trail.
 export function riderImpact(r, before, a, oldX, oldD) {
   if (
+    Math.abs(a.d - r.d) > 2 ||
+    Math.abs(a.x - r.x) > 2 ||
     r.invincible ||
     r.sport === "wing" ||
     r.ride ||
@@ -394,9 +406,7 @@ export function riderImpact(r, before, a, oldX, oldD) {
     r.dropped ||
     r.resets !== before.resets ||
     a.fall ||
-    a.state === "lift" ||
-    Math.abs(a.x - r.x) > 2 ||
-    Math.abs(a.d - r.d) > 2
+    a.state === "lift"
   )
     return false;
   const x = before.x - oldX,
@@ -529,7 +539,7 @@ export function traffic(count) {
           Math.abs(a.d - run.d) > 215 ||
           Math.abs(a.x - run.x) > 215
         ) {
-          a.trail = [];
+          if (a.trail.length) a.trail = [];
           continue;
         }
         if (tick % 6 === 0 && distance(a, run) < 80) {

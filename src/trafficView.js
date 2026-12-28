@@ -1,4 +1,5 @@
 import * as T from "three";
+import { uploadInstances } from "./instances.js";
 import { createSkier } from "./skier.js";
 import { riderProfile } from "./traffic.js";
 import { skeleton, makeMotion } from "./motion.js";
@@ -243,10 +244,6 @@ export function trafficView(group, height) {
       if (dist < 70) trail(a, board, r.time);
       if (dist < 46 && quality.detail > 0) powder(a, r.time);
     }
-    for (const mesh of [far, spray, marks]) {
-      mesh.visible = mesh.count > 0;
-      mesh.instanceMatrix.needsUpdate = true;
-      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-    }
+    for (const mesh of [far, spray, marks]) uploadInstances(mesh);
   };
 }

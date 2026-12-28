@@ -10,9 +10,16 @@ A browser game prototype for skiing, snowboarding and wingsuit flying set on a f
 | **0.9.5** | Character transitions and balance, deeper powder and longer-lasting tracks, caves and natural jumps, equipment switching, cliff launches and manual parachute control | Ready to play             |
 | **0.9.9** | Weather, wildlife, AI riders, environmental sound, a larger shared mountain, seamless sport changes and performance tuning                                            | In development            |
 
-### Try v0.9.9-dev.5 · Mountain expansion and unified gameplay
+### Try v0.9.9-dev.6 · Mountain performance
 
-The current playable build is **v0.9.9-dev.5**. Select **Play** to start on skis. Weather, traffic, achievements and the replay buffer continue across gear changes, flights and lift trips.
+The current playable build is **v0.9.9-dev.6**. Select **Play** to start on skis. Weather, traffic, achievements and the replay buffer continue across gear changes, flights and lift trips.
+
+- Select **Graphics → Performance** before starting to skip 6.32 MB of snow and rock textures. Switching to Auto or High loads them during the session. The simplified surfaces stay visible while the files download.
+- Distant trees use fewer triangles. Nearby trees keep their original shape and wind animation. The graphics preset leaves snow contact, tree collisions and the selected rider population unchanged.
+- AI riders check their own trail for passing opportunities. The renderer uploads only the active parts of rider, wildlife and track batches.
+- See the [benchmark results and instructions](docs/performance.md) to compare graphics presets or repeat the route.
+
+### Try v0.9.9-dev.5 · Mountain expansion and unified gameplay
 
 #### Updates · 28 December 2026
 
@@ -32,12 +39,6 @@ The current playable build is **v0.9.9-dev.5**. Select **Play** to start on skis
 A result appears as you finish each challenge. A timed descent starts on skis or snowboard at the top. Gates are optional. Walking, swapping equipment, recovering to a trail, fast travel, taking a lift or launching a wingsuit ends that timed attempt. Return to a summit trailhead to start another. Park points count tricks off the marked ramps. A mixed-gear park attempt displays a score without setting a sport record. Flight points are tracked separately and a valley landing qualifies for a flight best. The new 4.8 km times have their own save fields so earlier 2.4 km times stay separate.
 
 Design reference — [Ubisoft’s overview of Steep](https://www.ubisoft.com/en-us/games/steep) describes free route choice across several sports and optional challenges. The speed threshold and two-bag flight rules are specific to JABAL.
-
-### Next · v0.9.9-dev.6 · Performance on the expanded mountain
-
-Use dev.5 as the baseline. Repeat the same summit-to-valley route on desktop and mobile at 150, 225 and 300 riders across the graphics presets. Include a crowded lift station, windy snowfall in the forest, a wingsuit flight, a parachute landing and replay scrubbing.
-
-Compare load time, median and 95th-percentile frame times, and peak memory before and after tuning. Use the measurements to prioritize terrain and tree rendering, distant rider simulation, audio and replay storage. Verify that graphics settings preserve the selected population, nearby collisions and flight behavior.
 
 ### Try v0.9.9-dev.4
 
@@ -217,7 +218,7 @@ The browser stores the selected character, sound, weather, best trick, best comp
 
 ## Scope and implementation
 
-Version 0.9.9-dev.5 has one alpine resort with about 1,400 metres of vertical drop. All sports share the same terrain. The map uses a wider cross-slope scale for readability. The chalet buildings have exteriors only. Travel and gear changes are simplified. Additional mountains, multiplayer and full-body motion capture remain future work.
+Version 0.9.9-dev.6 has one alpine resort with about 1,400 metres of vertical drop. All sports share the same terrain. The map uses a wider cross-slope scale for readability. The chalet buildings have exteriors only. Travel and gear changes are simplified. Additional mountains, multiplayer and full-body motion capture remain future work.
 
 - Vanilla JavaScript and Three.js render the scene. The scene loads on demand after opening the character picker or starting a run.
 - The custom articulated skier uses two-bone inverse kinematics to position knees and elbows. Pole strokes, edging, braking, grab reach and landing compression respond to the simulation. The character viewer runs the same pose solver. Each outfit combines shaped fabric panels, a curved reflective visor, ski boots and bindings into 20 meshes, with a separate strap mesh when carrying skis. The visor shader approximates a mountain reflection.
