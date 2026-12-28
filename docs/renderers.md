@@ -93,9 +93,12 @@ Headless Chrome 158 on Windows, Intel UHD Graphics. Desktop used 1280 × 720 at 
 | Emulated touch | WebGPU                |    2413 |       8.7 |   91.2 |           22 |            125.4 |
 | Emulated touch | WebGL 2 after failure |    4663 |      16.6 |   90.7 |           14 |            106.2 |
 
-## What remains
+## Alpha.1 release decision
+
+The project owner accepted the landscape phone controls, sustained phone performance and dedicated desktop comparison for dev.5. Device details and measurements were not supplied. Keep WebGL 2 as the default on phones, integrated graphics and dedicated graphics. WebGPU remains opt-in.
+
+## Future hardware checks
 
 - **Integrated desktop graphics** — Keep WebGL 2 as the default. Check longer sessions for memory growth and occasional stalls, including fallback startup.
-- **Dedicated desktop graphics and physical phones** — Keep the existing default pending tests on those devices. Phone emulation uses the desktop GPU.
 - **Visual checks** — Repeat the material comparisons on other GPUs. Check moving scenes, tracks and replay on device.
 - **Recovery on hardware** — Check switching apps and returning to the game during a run. Browser tests simulate device loss and cannot predict whether a phone will discard the whole tab.

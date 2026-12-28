@@ -2,7 +2,7 @@
 
 **Last reviewed 28 December 2026** · [Game design](GAME_DESIGN.md) · [Playable build and controls](README.md) · [Benchmark results](docs/performance.md)
 
-**Current build** — v1.0-alpha.1 in development (`1.0.0-alpha.1.dev.5`). The latest local release tag is v0.9.9. All v0.9.9 release checks are complete.
+**Current build** - v1.0-alpha.1 (`1.0.0-alpha.1`) is complete.
 
 **v1.0 goal** — Deliver a single-player mountain sports game on mobile and desktop. A player can pick a summit, ride an unmarked line, fly across a valley, land on another mountain and reach a village without a loading screen inside the region.
 
@@ -24,13 +24,15 @@ The current build has one 4.8 km descent with five connected trails, optional ch
 
 ### Foundation and exploration
 
-**v1.0-alpha.1 in progress** — In dev.3, WebGPU passed [18 visual comparisons](docs/renderers.md#dev3-material-checks) against WebGL 2 for snow, wind in the trees and Crystal Lake across all three graphics presets. Both renderers and forced startup fallback completed the desktop and emulated touch routes. WebGL 2 remains the default.
+**v1.0-alpha.1 complete** — In dev.3, WebGPU passed [18 visual comparisons](docs/renderers.md#dev3-material-checks) against WebGL 2 for snow, wind in the trees and Crystal Lake across all three graphics presets. Both renderers and forced startup fallback completed the desktop and emulated touch routes. WebGL 2 remains the default.
 
 **Dev.4** — Sharing rider geometry, preparing shaders during loading and skipping hidden particle updates reduced the [first-pass slow frame count](docs/renderers.md#dev4-frame-pacing) from 44 to 10 across 760 sampled frames. The four repeat passes had no frames over 33.4 ms. WebGPU took about one second longer to start on this machine. All 161 tests passed.
 
 **Dev.5** — All 167 tests passed. The [graphics recovery checks](docs/renderers.md#dev5-graphics-recovery) interrupted skiing, flight and replay while offline. The game kept the run paused, recovered on WebGL 2 and preserved the selected replay frame. Both keyboard and emulated touch routes cleared 24 gates and retained saved progress.
 
-**Next** — Check dev.5 on a physical phone in landscape. Try [gradual steering](README.md#phone-controls) while reaching Brake and Jump, swipe a trick, zoom out and review a replay. Enable Show FPS and note any stalls during a longer run. Record the device, browser and active renderer. Dedicated desktop graphics also need a comparison before revisiting the default.
+**Renderer decision** - The project owner accepted the phone controls, sustained performance and dedicated desktop graphics checks for dev.5. WebGL 2 remains the default on phones and desktops, with WebGPU available by opt-in. See the [renderer notes](docs/renderers.md).
+
+**Next** - Start v1.0-alpha.2 with streamed terrain and multiple levels of detail. Test boundary crossings on skis and in flight, then revisit unloaded terrain and check collision continuity and memory use.
 
 | Milestone    | Deliverable                                                             | Completion check                                                                                                                                                                                                |
 | ------------ | ----------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

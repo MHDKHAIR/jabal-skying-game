@@ -6,13 +6,13 @@ See the [release roadmap](ROADMAP.md) for upcoming milestones and the [game desi
 
 ## v1.0-alpha.1 · Mobile controls and renderer preview
 
-This branch contains **1.0.0-alpha.1.dev.5**. The latest tagged release is **v0.9.9**. Both builds use the same local profile format.
+This branch contains **1.0.0-alpha.1**. Saved profiles from v0.9.9 remain compatible.
 
 Run `npm run dev` and open the printed URL for WebGL 2. To try WebGPU, append `?renderer=webgpu` to the URL on localhost or HTTPS. Open **Character**, close it and open **Graphics** to see which renderer started. The game uses WebGL 2 if WebGPU is unavailable or fails to initialize. Reload without the query to return to the default.
 
 WebGPU shows groomer seams and snow crystals, scales tree sway with height and reflects the alpine skyline on cracked ice at Crystal Lake. High adds a second layer of fine snow detail.
 
-In dev.5, losing the graphics device pauses your run or replay. The game rebuilds the scene with WebGL 2 and keeps your position and camera settings. Select **Resume** to continue riding or press **Play** in replay. If graphics are still unavailable, select **Try again** to keep your run. Reloading the page ends the current run.
+Losing the graphics device pauses your run or replay. The game rebuilds the scene with WebGL 2 and keeps your position and camera settings. Select **Resume** to continue riding or press **Play** in replay. If graphics are still unavailable, select **Try again** to keep your run. Reloading the page ends the current run.
 
 Dev.4 shares rider mesh data and prepares cave and flight shaders before the run clock starts. The loading screen can stay up a little longer, particularly on WebGPU. Run `npm run renderers -- --warm` to compare first visits with a repeat of the same route.
 
