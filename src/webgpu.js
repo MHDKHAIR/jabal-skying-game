@@ -72,29 +72,20 @@ const live = (source) =>
   uniform(source.value).onRenderUpdate(() => source.value);
 const elevation = (n) =>
   asin(clamp(n.y, -1, 1))
-    .mul(0.96)
-    .add(0.676);
-function alps(map, n) {
+    .mul(mix(1.27, 0.86, smoothstep(-0.55, 0.18, n.z)))
+    .add(0.67);
+function alps(map, uphill, n) {
   const az = atan(n.x, n.z.negate());
-  const u = az
-    .mul(0.144)
-    .add(0.5)
-    .add(sin(az).mul(0.068))
-    .add(sin(az.mul(2)).mul(0.045));
-  const v = clamp(elevation(n), 0, 1);
-  const overlap = smoothstep(
-    0,
-    0.048,
-    min(u, u.oneMinus()).sub(0.04761),
-  ).oneMinus();
+  const back = atan(n.x.negate(), n.z);
+  const v = elevation(n);
   return mix(
-    texture(map, vec2(u, v)).rgb,
-    texture(map, vec2(u.sub(sign(az).mul(0.9047787)), v)).rgb,
-    overlap.mul(0.5),
+    texture(map, vec2(az.mul(0.44).add(0.5), v)).rgb,
+    texture(uphill, vec2(back.mul(0.23).add(0.5), v)).rgb,
+    smoothstep(1, 1.13, abs(az)),
   );
 }
 
-export function sky(map, clouds, storm, drift, atmosphere) {
+export function sky(map, uphill, clouds, storm, drift, atmosphere) {
   const mat = new MeshBasicNodeMaterial({
     side: BackSide,
     depthWrite: false,
@@ -118,7 +109,8 @@ export function sky(map, clouds, storm, drift, atmosphere) {
     cloud,
     smoothstep(0.34, 0.84, cloud.r),
   );
-  const clear = mix(alps(map, n), lit, smoothstep(0.708, 0.793, elevation(n)));
+  const v = elevation(n);
+  const clear = mix(alps(map, uphill, n), lit, smoothstep(0.79, 0.98, v));
   const haze = mix(
     vec3(0.56, 0.72, 0.87),
     clear,
@@ -136,7 +128,7 @@ export function sky(map, clouds, storm, drift, atmosphere) {
   ).mul(live(atmosphere.tint));
   const facing = dot(ray, live(atmosphere.solar));
   const band = smoothstep(0, 0.44, abs(ray.y.sub(0.055))).oneMinus();
-  const openSky = smoothstep(0.58, 0.73, elevation(n));
+  const openSky = smoothstep(0.64, 0.8, v);
   const glow = vec3(0.86, 0.21, 0.045)
     .mul(live(atmosphere.dusk))
     .mul(band)
@@ -160,8 +152,8 @@ export function sky(map, clouds, storm, drift, atmosphere) {
   mat.colorNode = base.add(glow).add(
     body
       .mul(disc.add(halo))
-      .add(star.mul(live(atmosphere.night)))
       .mul(openSky)
+      .add(star.mul(live(atmosphere.night)).mul(smoothstep(0.79, 0.84, v)))
       .mul(live(storm).oneMinus()),
   );
   return mat;
@@ -394,7 +386,7 @@ function snowRelief(quality, snowNormal, coords, p) {
 export function snow(
   map,
   tile,
-  { snowColor, snowNormal, snowArm, rockColor, photo, tint },
+  { snowColor, snowNormal, snowArm, rockColor, photo, uphill, tint },
   detail,
   shadows,
 ) {
@@ -548,7 +540,7 @@ export function snow(
         directDiffuse.mulAssign(sheen.oneMinus());
         indirectDiffuse.mulAssign(sheen.oneMinus());
         indirectSpecular.addAssign(
-          alps(photo, reflectVector).mul(live(tint)).mul(sheen),
+          alps(photo, uphill, reflectVector).mul(live(tint)).mul(sheen),
         );
       });
       directDiffuse.mulAssign(light);

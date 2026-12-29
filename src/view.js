@@ -226,7 +226,8 @@ export async function createView(target, initialQuality, requested) {
     return loading;
   }
   const textures = {
-    alps: "/alps.png",
+    alps: "/alps.webp",
+    uphill: "/uphill.webp",
     fir: "/fir.png",
     pine: "/pine.png",
     larch: "/larch.png",
@@ -292,6 +293,7 @@ export async function createView(target, initialQuality, requested) {
     return (setup ??= Promise.all(
       [
         "alps",
+        "uphill",
         "fir",
         "pine",
         "larch",
@@ -306,6 +308,7 @@ export async function createView(target, initialQuality, requested) {
       .then(
         ([
           map,
+          uphill,
           fir,
           pine,
           larch,
@@ -329,14 +332,16 @@ export async function createView(target, initialQuality, requested) {
           }
           snowColor.colorSpace = rockColor.colorSpace = T.SRGBColorSpace;
           map.colorSpace = T.SRGBColorSpace;
+          uphill.colorSpace = T.SRGBColorSpace;
           treeMaps = { fir, pine, larch };
           for (const texture of Object.values(treeMaps))
             texture.colorSpace = T.SRGBColorSpace;
           clouds.colorSpace = T.SRGBColorSpace;
           clouds.wrapS = T.RepeatWrapping;
-          sky = alpineSky(scene, map, clouds, nodes);
+          sky = alpineSky(scene, map, uphill, clouds, nodes);
           materials.tint = sky.tint;
           materials.photo = map;
+          materials.uphill = uphill;
           light = mountainLights(scene);
           const sun = light.sun;
           sun.castShadow = true;

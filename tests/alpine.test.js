@@ -25,8 +25,14 @@ test("a skyline landmark stays in world space through a full camera orbit, tilt 
   const scene = new Scene(),
     camera = new PerspectiveCamera(62, 1.6, 0.08, 860);
   scene.add(camera);
-  const { sky, storm } = alpineSky(scene, new Texture(), new Texture());
-  const peak = new Vector3(1150, 120, -5900);
+  const downhill = new Texture();
+  const uphill = new Texture();
+  const { sky, storm } = alpineSky(scene, downhill, uphill, new Texture());
+  assert.equal(sky.material.uniforms.photo.value, downhill);
+  assert.equal(sky.material.uniforms.uphill.value, uphill);
+  const peak = new Vector3(0.32, 0.09, -0.94).setLength(
+    sky.geometry.parameters.radius,
+  );
   const project = (yaw, pitch = 0, roll = 0) => {
     camera.rotation.set(pitch, yaw, roll, "YXZ");
     camera.updateProjectionMatrix();
@@ -50,7 +56,12 @@ test("a skyline landmark stays in world space through a full camera orbit, tilt 
   );
 });
 test("clouds drift independently of the peaks and rewind with the run", () => {
-  const { sky, update } = alpineSky(new Scene(), new Texture(), new Texture());
+  const { sky, update } = alpineSky(
+    new Scene(),
+    new Texture(),
+    new Texture(),
+    new Texture(),
+  );
   const { drift, storm } = sky.material.uniforms;
   sky.updateMatrix();
   const anchor = sky.matrix.clone();

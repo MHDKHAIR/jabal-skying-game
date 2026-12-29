@@ -208,7 +208,7 @@ function shadeMap() {
 
 export function snowSurface(
   treeMaps,
-  { snowColor, snowNormal, snowArm, rockColor, photo, tint },
+  { snowColor, snowNormal, snowArm, rockColor, photo, uphill, tint },
   detailLevel,
   nodes,
 ) {
@@ -225,7 +225,7 @@ export function snowSurface(
     const mat = nodes.snow(
       map,
       tile,
-      { snowColor, snowNormal, snowArm, rockColor, photo, tint },
+      { snowColor, snowNormal, snowArm, rockColor, photo, uphill, tint },
       detailLevel,
       shadows,
     );
@@ -242,6 +242,7 @@ export function snowSurface(
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, {
       photo: { value: photo },
+      uphill: { value: uphill },
       skyTint: tint,
       castMap: { value: shadows.map },
       castCenter: { value: shadows.center },
