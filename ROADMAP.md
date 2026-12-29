@@ -2,7 +2,7 @@
 
 **Last reviewed 29 December 2026** · [Game design](GAME_DESIGN.md) · [Playable build and controls](README.md) · [Benchmark results](docs/performance.md)
 
-**Current build** - v1.0-alpha.2 is in development (`1.0.0-alpha.2.dev.1`). The latest local release tag is v1.0-alpha.1.
+**Current build** - v1.0-alpha.2 is in development (`1.0.0-alpha.2.dev.2`). The latest local release tag is v1.0-alpha.1.
 
 **v1.0 goal** — Deliver a single-player mountain sports game on mobile and desktop. A player can pick a summit, ride an unmarked line, fly across a valley, land on another mountain and reach a village without a loading screen inside the region.
 
@@ -32,11 +32,13 @@ The current build has one 4.8 km descent with five connected trails, optional ch
 
 **Renderer decision** - The project owner accepted the phone controls, sustained performance and dedicated desktop graphics checks for dev.5. WebGL 2 remains the default on phones and desktops, with WebGPU available by opt-in. See the [renderer notes](docs/renderers.md).
 
-**v1.0-alpha.2 in progress** ? Dev.1 streams 128 m snow sections at three levels of detail and prepares an extra section ahead in flight. Trees, markers and ridges still use the existing visibility system. Physics continues to sample the same mountain surface.
+**v1.0-alpha.2 in progress** — Dev.1 streams 128 m snow sections at three levels of detail and prepares an extra section ahead in flight. Physics continues to sample the same mountain surface.
 
 The [terrain tests](tests/terrain.test.js) check all 38 shared borders, takeoffs after a seek and two round trips sampled every 64 m on High with flight prefetch. Both trips had identical active geometry sizes at corresponding samples. Peak residency was 10 of 39 snow meshes and 3.54 MiB of vertex and index buffers. These figures exclude cached index patterns, browser heap overhead and other scene objects.
 
-**Next** ? Profile frame times and browser memory during repeated crossings and replay seeks. Inspect distant detail changes in motion on both renderers.
+**Dev.2** — Trees and course markers now stream with the snow. Rocky ridges load farther out to preserve their silhouettes. The [scenery test](tests/scenery.test.js) checks reuse, disposal and reconstruction. The [browser comparison](docs/performance.md#alpha2-dev2-scenery-streaming) covers repeated routes and replay seeks on both renderers.
+
+**Next** — Check sustained memory use over longer sessions and reduce the time spent rebuilding terrain during replay jumps.
 
 | Milestone    | Deliverable                                                             | Completion check                                                                                                                                                                                                |
 | ------------ | ----------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

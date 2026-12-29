@@ -84,20 +84,26 @@ export function stone({ rockColor, rockNormal }, detail, storm) {
 }
 export function cliffs(chunk, start, material) {
   for (const side of [-1, 1]) {
-    const grid = new T.PlaneGeometry(1, 1, 32, 48);
+    const face = chunk.children[side === -1 ? 0 : 1];
+    const grid = face?.geometry ?? new T.PlaneGeometry(1, 1, 32, 48);
     const { position, uv } = grid.attributes;
     // All 33 vertices in a row share the same ground sample and peak.
     for (let row = 0; row < position.count; row += 33) {
-      const d = start + 128 * uv.getY(row);
+      const d = start + 128 * Math.fround(1 - row / (33 * 48));
       const point = ridgeRow(side, d);
       for (let i = row; i < row + 33; i++) {
-        const t = side === 1 ? uv.getX(i) : 1 - uv.getX(i);
+        const u = (i - row) / 32;
+        const t = side === 1 ? u : 1 - u;
         const p = point(t);
         position.setXYZ(i, ...p);
         uv.setXY(i, d / 24 + t * 0.7, (p[1] + 0.14 * d + 56 * t) / 24);
       }
     }
     grid.computeVertexNormals();
-    chunk.add(new T.Mesh(grid, material));
+    if (!face) chunk.add(new T.Mesh(grid, material));
+    else {
+      position.needsUpdate = uv.needsUpdate = true;
+      grid.boundingSphere = grid.boundingBox = null;
+    }
   }
 }

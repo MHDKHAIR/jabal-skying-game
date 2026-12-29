@@ -97,3 +97,16 @@ test("repeated downhill and uphill trips keep a bounded set of live snow buffers
   assert.ok(Math.max(...trips[0]) < 4 * 1024 ** 2);
   assert.deepEqual(trips[0], trips[1]);
 });
+
+test("a forward seek defers only hidden rear strips and an orbit immediately fills them", () => {
+  const { chunks, update } = mountain();
+  update(0, 1, false);
+  const d = 2497;
+  update(d, 1, false, true);
+  for (const { start, strip } of chunks)
+    if (start + 128 > d - 12 && start < d + 370) assert.ok(strip);
+  const rear = chunks.find((c) => c.start === 2240);
+  assert.ok(!rear.strip);
+  update(d, 1, false);
+  assert.ok(rear.strip);
+});

@@ -1,4 +1,5 @@
 import * as T from "three";
+import { uploadInstances } from "./instances.js";
 import { buildLandmarks } from "./landmarks.js";
 import { cliffs, stone } from "./ridges.js";
 import { village } from "./village.js";
@@ -54,7 +55,6 @@ export function treeGeometry(kind, distant = false) {
 
 export function landscape(scene, treeMaps, materials, detail, nodes) {
   const town = village(scene);
-  const height = surface;
   const ground = snowSurface(treeMaps, materials, detail, nodes);
   const rocks = (nodes?.stone ?? stone)(
     materials,
@@ -134,24 +134,88 @@ export function landscape(scene, treeMaps, materials, detail, nodes) {
       material,
     };
   });
-  const marker = new T.BoxGeometry();
-  const ob = new T.Object3D();
   const chunks = [];
   for (let start = -64; start < finish + 64; start += 128) {
     const chunk = new T.Group();
     scene.add(chunk);
-    const ridge = new T.Group();
-    scene.add(ridge);
-    cliffs(ridge, start, rocks);
+    chunks.push({ start, chunk });
+  }
+  const scenery = streamScenery(scene, models, rocks);
+  const snow = streamSnow(chunks, ground);
+  let lastD;
+  function draw(d, weather, x, y, r, orbit) {
+    town(r);
+    rider.value.set(x, y + 0.83, -d);
+    windTime.value = r.time;
+    windStrength.value = r.wind;
+    ground.userData.storm.value = weather;
+    const far = scene.fog.far * 1.65 + 25;
+    const forward = r.travel === "ski" && !orbit;
+    const seek = Math.abs(d - lastD) > 128;
+    lastD = d;
+    const { reach, near } = snow.update(
+      d,
+      detail.value,
+      r.sport === "wing",
+      forward && seek,
+    );
+    scenery(chunks, d);
+    for (const slot of chunks) {
+      const { start, chunk } = slot;
+      const dz = Math.max(0, start - d, d - start - 128);
+      chunk.visible =
+        start + 128 > d - (forward ? 12 : reach) && start < d + reach;
+      if (!chunk.visible) continue;
+      for (const { forest, geometry, distant } of slot.props.forests) {
+        forest.visible = dz < far;
+        forest.geometry = dz < near ? geometry : distant;
+      }
+    }
+  }
 
+  draw.height = snow.height;
+  draw.firstCave = firstCave;
+  return draw;
+}
+
+export function streamScenery(scene, models, rocks) {
+  const height = surface;
+  const marker = new T.BoxGeometry();
+  const ob = new T.Object3D();
+  const paint = new T.MeshLambertMaterial();
+  // Reassign batches leaving the window before allocating for incoming strips.
+  const spare = new Map();
+  const ridges = [];
+  function batch(geometry, material, count) {
+    const mesh = spare.get(material)?.pop();
+    if (mesh && mesh.instanceMatrix.count >= count) {
+      mesh.count = count;
+      mesh.boundingSphere = null;
+      mesh.boundingBox = null;
+      return mesh;
+    }
+    mesh?.dispose();
+    const result = new T.InstancedMesh(
+      geometry,
+      material,
+      2 ** Math.ceil(Math.log2(count)),
+    );
+    result.count = count;
+    return result;
+  }
+  function recycle(mesh) {
+    mesh.removeFromParent();
+    if (!spare.has(mesh.material)) spare.set(mesh.material, []);
+    spare.get(mesh.material).push(mesh);
+  }
+  function populate({ start, chunk }) {
     const forests = [];
-    chunks.push({ start, chunk, ridge, forests });
     const local = trees.slice(firstTree(start), firstTree(start + 128));
     // Keep one draw per species per strip even when its detail changes.
     for (const { kind, geometry, distant, material } of models) {
       const group = local.filter((t) => t.kind === kind);
       if (!group.length) continue;
-      const forest = new T.InstancedMesh(geometry, material, group.length * 2);
+      const forest = batch(geometry, material, group.length * 2);
       forest.name = kind;
       group.forEach(({ x, d, h, width }, i) => {
         ob.position.set(x, height(x, d) + h * 0.46, -d);
@@ -168,6 +232,7 @@ export function landscape(scene, treeMaps, materials, detail, nodes) {
           );
         }
       });
+      uploadInstances(forest);
       forests.push({ forest, geometry, distant });
       chunk.add(forest);
     }
@@ -217,11 +282,7 @@ export function landscape(scene, treeMaps, materials, detail, nodes) {
       for (let x = -210; x <= 210; x += 2)
         post(x, finish, 0.05, 2, 0.07, 1, x % 4 ? 0x18202d : 0xffffff);
     }
-    const poles = new T.InstancedMesh(
-      marker,
-      new T.MeshLambertMaterial(),
-      posts.length,
-    );
+    const poles = batch(marker, paint, posts.length);
     posts.forEach(({ x, d, y, w, h, depth, c }, i) => {
       ob.position.set(x, y, -d);
       ob.rotation.y = 0;
@@ -230,32 +291,40 @@ export function landscape(scene, treeMaps, materials, detail, nodes) {
       poles.setMatrixAt(i, ob.matrix);
       poles.setColorAt(i, new T.Color(c));
     });
+    uploadInstances(poles);
     chunk.add(poles);
-  }
-  const snow = streamSnow(chunks, ground);
-  function draw(d, weather, x, y, r, orbit) {
-    town(r);
-    rider.value.set(x, y + 0.83, -d);
-    windTime.value = r.time;
-    windStrength.value = r.wind;
-    ground.userData.storm.value = weather;
-    const far = scene.fog.far * 1.65 + 25;
-    const { reach, near } = snow.update(d, detail.value, r.sport === "wing");
-    for (const { start, chunk, ridge, forests } of chunks) {
-      ridge.visible = start + 128 > d - 660 && start < d + 660;
-      chunk.visible =
-        start + 128 > d - (r.travel === "ski" && !orbit ? 12 : reach) &&
-        start < d + reach;
-      if (!chunk.visible) continue;
-      const dz = Math.max(0, start - d, d - start - 128);
-      for (const { forest, geometry, distant } of forests) {
-        forest.visible = dz < far;
-        forest.geometry = dz < near ? geometry : distant;
-      }
-    }
+    return { forests, poles };
   }
 
-  draw.height = snow.height;
-  draw.firstCave = firstCave;
-  return draw;
+  return function update(chunks, d) {
+    for (const slot of chunks) {
+      const { start, strip, props, ridge } = slot;
+      if (!strip && props) {
+        for (const { forest } of props.forests) recycle(forest);
+        recycle(props.poles);
+        slot.props = null;
+      }
+      const distance = Math.max(0, start - d, d - start - 128);
+      if (ridge && distance > 756) {
+        scene.remove(ridge);
+        ridges.push(ridge);
+        slot.ridge = null;
+      }
+    }
+    for (const slot of chunks) {
+      const { start, strip, props } = slot;
+      if (strip && !props) slot.props = populate(slot);
+      // Rock silhouettes fade out at 660 m, well beyond the snow fog.
+      const distance = Math.max(0, start - d, d - start - 128);
+      if (!slot.ridge && distance < 724) {
+        slot.ridge = ridges.pop() ?? new T.Group();
+        cliffs(slot.ridge, start, rocks);
+        scene.add(slot.ridge);
+      }
+      if (slot.ridge) slot.ridge.visible = distance < 660;
+    }
+    for (const pool of spare.values()) while (pool.length) pool.pop().dispose();
+    while (ridges.length)
+      for (const face of ridges.pop().children) face.geometry.dispose();
+  };
 }

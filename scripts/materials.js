@@ -76,6 +76,9 @@ try {
       const r = game.newRun(false, game.skiers[0]);
       await view.firstFrame(r, {});
       const shots = {
+        approach: [line(2495.9), 2495.9, 0, 0.25, 6],
+        crossing: [line(2496.1), 2496.1, 0, 0.25, 6],
+        revisit: [line(2496.1), 2496.1, 0, 0.25, 6],
         piste: [line(180) + 8, 180, 0, 0.94, 4.5],
         forest: [-84, 162, 0, -0.12, 4],
         lake: [lake.x, lake.d - 10, 0, 0.14, 5],
@@ -106,12 +109,15 @@ try {
       const shots = {};
       const differences = {};
       for (const name of [
+        "approach",
+        "crossing",
         "piste",
         "forest",
         "gust",
         "storm",
         "lake",
         "frost",
+        "revisit",
       ]) {
         await page.evaluate((name) => window.drawShot(name), name);
         const key = preset + "-" + name;
@@ -132,6 +138,10 @@ try {
       assert.ok(
         (await difference(page, shots.forest, shots.gust)) > 1,
         "Missing wind movement",
+      );
+      assert.ok(
+        (await difference(page, shots.crossing, shots.revisit)) < 0.1,
+        "Scenery changed after returning to the same strip",
       );
       if (previousPiste)
         assert.ok(

@@ -1,4 +1,21 @@
-# Mountain performance in v0.9.9
+# Mountain performance
+
+## Alpha.2 dev.2 scenery streaming
+
+Run `npm run renderers -- --warm` for a first pass and a repeat in the same scene. On 29 December 2026, Chrome 158 on Windows with Intel UHD Graphics ran Auto with 225 riders. Each pass sampled 190 frames, including 48 large downhill steps and 24 replay seeks. The emulated phone shares the desktop GPU.
+
+| Viewport and renderer | Dev.1 repeat peak heap (MiB) | Dev.2 first / repeat peak heap (MiB) | Dev.2 first / repeat p95 (ms) | Dev.1 / dev.2 repeat seek work (ms) |
+| --- | ---: | ---: | ---: | ---: |
+| Desktop WebGL 2 | 96.8 | 78.4 / 105.4 | 13.9 / 13.9 | 127.0 / 159.8 |
+| Desktop WebGPU | 139.5 | 99.4 / 134.8 | 20.7 / 14.0 | 153.6 / 210.6 |
+| Emulated WebGL 2 | 110.1 | 74.6 / 108.6 | 13.9 / 13.9 | 125.7 / 164.8 |
+| Emulated WebGPU | 142.7 | 104.6 / 141.2 | 20.8 / 14.0 | 157.7 / 206.3 |
+
+Both builds had zero intervals above 33.4 ms across 1,520 samples each. An intermediate version hit that threshold twice per WebGPU pass. Dev.2 reuses departing scenery buffers and defers hidden rear snow after a large forward-camera jump. The final version still spent more CPU time across the 24 seeks than dev.1. Peak JavaScript heap varies with garbage collection. Two passes cannot establish long-term stability or measure total GPU memory.
+
+Run `npm run materials` to compare both renderers across three presets. The camera crosses the 2,496 m boundary, travels away and returns. All six return comparisons stayed below 0.1 mean absolute RGB channel difference on a 0-255 scale.
+
+## v0.9.9
 
 ## Release check · 28 December 2026
 
