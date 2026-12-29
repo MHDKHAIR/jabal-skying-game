@@ -4,9 +4,9 @@ A browser game prototype for skiing, snowboarding and wingsuit flying set on a f
 
 See the [release roadmap](ROADMAP.md) for upcoming milestones and the [game design](GAME_DESIGN.md) for the planned v1.0 experience.
 
-## v1.0-alpha.2 · Streamed mountain terrain
+## v1.0-alpha.3 development · Streamed mountain terrain
 
-This branch contains **1.0.0-alpha.2**. Saved profiles from v0.9.9 remain compatible.
+This branch contains **1.0.0-alpha.3.dev.1**. The latest local release is **v1.0-alpha.2**. Saved profiles from v0.9.9 remain compatible.
 
 Snow, trees, markers and rock faces load as you move. Nearby snow keeps its full detail, and wingsuit flights prepare extra terrain ahead. Replay keeps your live location ready while you review a different part of the run.
 

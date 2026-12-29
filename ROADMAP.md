@@ -2,7 +2,7 @@
 
 **Last reviewed 29 December 2026** · [Game design](GAME_DESIGN.md) · [Playable build and controls](README.md) · [Benchmark results](docs/performance.md)
 
-**Current build** — v1.0-alpha.2 (`1.0.0-alpha.2`) is complete.
+**Current build** — v1.0-alpha.3 is in development (`1.0.0-alpha.3.dev.1`). The latest local release tag is v1.0-alpha.2.
 
 **v1.0 goal** — Deliver a single-player mountain sports game on mobile and desktop. A player can pick a summit, ride an unmarked line, fly across a valley, land on another mountain and reach a village without a loading screen inside the region.
 
@@ -42,7 +42,7 @@ The [terrain tests](tests/terrain.test.js) check all 38 shared borders, takeoffs
 
 **Release check** — All 174 tests, 27 visual comparisons and the production build passed. The [repeated routes](docs/performance.md#alpha2-release-check) recorded no intervals above 33.4 ms in 3,040 samples. The four [graphics recovery playtests](scripts/playtest.js) cleared all 24 gates with keyboard or emulated touch and preserved replay and profile progress.
 
-**Next** — Start v1.0-alpha.3 with unrestricted skiing and snowboarding on snow-covered terrain.
+**v1.0-alpha.3 in progress** — Enable unrestricted skiing and snowboarding across snow-covered terrain. Start with ridge traversals and unmarked descents, then test natural jumps and rejoining groomed trails on both types of gear.
 
 | Milestone    | Deliverable                                                             | Completion check                                                                                                                                                                                                |
 | ------------ | ----------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
