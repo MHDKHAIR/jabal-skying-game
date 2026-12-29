@@ -52,6 +52,7 @@ export function loadMountain(next) {
   trees = [];
   if (region === rockies) populateRockies();
   else populateZermatt();
+  populateUpperGlades();
   trees.sort((a, b) => a.d - b.d);
 }
 export function shore(x, d) {
@@ -275,6 +276,47 @@ function clearing(x, d) {
   );
 }
 const crownWidth = { fir: 0.39, pine: 0.66, larch: 0.45 };
+
+// Generate the upper saddle separately so its groves can change without
+// shifting the seeded forests farther down either mountain.
+function upperSaddle(x, d) {
+  return region === rockies
+    ? x > 118 && d < 410 + 38 * Math.sin(x / 20)
+    : x > 138 && d < 380 + 34 * Math.sin(x / 17);
+}
+
+function populateUpperGlades() {
+  const canadian = region === rockies;
+  const rand = random(canadian ? 1023 : 681);
+  const crossing = canadian ? 104 : 82;
+  const landingX = canadian ? 282 : 290;
+  const secondary = canadian ? "pine" : "larch";
+  // Leave the summit climb open above the first row.
+  for (let row = 12; row < 450; row += 7) {
+    for (let col = 124; col < eastLimit; col += 7) {
+      const x = col + 3 * rand();
+      const d = row + 3 * rand();
+      if (!upperSaddle(x, d) || clearing(x, d)) continue;
+      // Frame the summit banners, then open a traverse to the outer piste.
+      if (Math.abs(x - eastPeak.x) < 15 + 3 * Math.sin(d / 32)) continue;
+      if (x < eastPeak.x && Math.abs(d - crossing) < 32 + 5 * Math.sin(x / 19))
+        continue;
+      // Leave space for the East Cliff approach, touchdown and runout.
+      if (
+        d > 135 &&
+        d < 350 &&
+        Math.abs(x - Math.min(landingX, 107 + 0.8 * d)) < 22
+      )
+        continue;
+      const stand = Math.cos(x / 15 + d / 24) + Math.sin(x / 27 - d / 17);
+      if (rand() > 0.47 + 0.22 * stand) continue;
+      const kind = rand() < (canadian ? 0.72 : 0.55) ? "fir" : secondary;
+      const h = (canadian ? 7 : 5) + 8 * rand();
+      trees.push({ x, d, h, kind, width: crownWidth[kind] });
+    }
+  }
+}
+
 function populateZermatt() {
   const rand = random(153);
   for (let d = -10; d < finish + 70; d += 6) {
@@ -391,7 +433,7 @@ function populateZermatt() {
   const easternForest = random(418);
   for (let i = trees.length - 1; i >= 0; i--) {
     const { x, d } = trees[i];
-    if (x > 138 && d < 380 + 34 * Math.sin(x / 17)) trees.splice(i, 1);
+    if (upperSaddle(x, d)) trees.splice(i, 1);
   }
   for (let row = 350; row < finish; row += 8) {
     for (let col = 240; col < eastLimit + 12; col += 8) {
@@ -423,7 +465,7 @@ function populateRockies() {
         d = row + 2 * rand();
       // Keep the crossing, landings and the line down from Elk Peak open.
       if (
-        (x > 118 && d < 410 + 38 * Math.sin(x / 20)) ||
+        upperSaddle(x, d) ||
         Math.abs(x - eastPeak.x) < 15 + 5 * Math.sin(d / 63) ||
         (x < -136 && d > shoulder.d - 32 && d < shoulder.d + 286) ||
         clearing(x, d)

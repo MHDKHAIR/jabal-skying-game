@@ -4,9 +4,9 @@ A browser game prototype for skiing, snowboarding and wingsuit flying in Zermatt
 
 See the [release roadmap](ROADMAP.md) for upcoming milestones and the [game design](GAME_DESIGN.md) for the planned v1.0 experience.
 
-## v1.0-alpha.4 development · Canadian Rockies
+## v1.0-alpha.4 · Connected peaks and the Canadian Rockies
 
-This branch contains **1.0.0-alpha.4.dev.2**. The latest release is **v1.0-alpha.3**. Saved profiles from v0.9.9 remain compatible.
+The latest release is **v1.0-alpha.4**. Saved profiles from v0.9.9 remain compatible. Trees now frame the upper slopes from the first turn in both regions. The upper edge of the snow can be visible when looking across the mountain during a sharp turn.
 
 Select the location at the bottom of the main menu, choose **Canadian Rockies** and press **Play** for a timed run on Timber Run. While grounded, open **Map → Change region** to travel. Choosing another region ends your session and replay and puts you in boots at the new summit. Close the picker to keep your current run.
 

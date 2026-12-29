@@ -2,7 +2,7 @@
 
 **Last reviewed 29 December 2026** · [Game design](GAME_DESIGN.md) · [Playable build and controls](README.md) · [Benchmark results](docs/performance.md)
 
-**Current build** — v1.0-alpha.4 is in development (`1.0.0-alpha.4.dev.2`). The latest release is v1.0-alpha.3.
+**Current build** — v1.0-alpha.4 is the latest release.
 
 **v1.0 goal** — Deliver a single-player mountain sports game on mobile and desktop. A player can pick a summit, ride an unmarked line, fly across a valley, land on another mountain and reach a village without a loading screen inside the region.
 
@@ -50,13 +50,15 @@ The rider now has shaped boots, revised outerwear and [snow accumulation that re
 
 The project owner approved Alpha.3 after playing it. The playtest device was unspecified, and physical phone performance remains unverified for this release.
 
-**v1.0-alpha.4 in progress** — Dev.1 connects Kestrel Peak to Eagle Ridge in the Zermatt region. The playable width expands from 412 m to 604 m. The [crossing tests](tests/kestrel.test.js) cover the climb, ski and snowboard traverses, landing from East Cliff, board recovery and an untimed 4.8 km descent. The [terrain tests](tests/terrain.test.js) check the eastern snow surface and keep active snow geometry below 4 MiB on repeated trips.
+**v1.0-alpha.4 complete** — Dev.1 connects Kestrel Peak to Eagle Ridge in the Zermatt region. The playable width expands from 412 m to 604 m. The [crossing tests](tests/kestrel.test.js) cover the climb, ski and snowboard traverses, landing from East Cliff, board recovery and an untimed 4.8 km descent. The [terrain tests](tests/terrain.test.js) check the eastern snow surface and keep active snow geometry below 4 MiB on repeated trips.
 
 All 190 tests and the production build passed. The [Chrome playtest](scripts/playtest.js) completed both crossings and the existing resort route on WebGL 2 and WebGPU with keyboard and emulated touch. Physical phone performance remains unverified.
 
 **Dev.2** — The Canadian Rockies connect Timber Peak to Elk Peak via Wolf Ridge. Players can choose a region from the menu or change regions from the mountain map. The [region tests](tests/regions.test.js) cover the climb, ski and snowboard crossings, flight back, the Elk glade, all 24 Timber Run gates and separate records on a legacy profile.
 
 All 201 tests and the production build passed. The [Chrome playtest](scripts/playtest.js) crossed from Elk Peak to Wolf Ridge, returned to Zermatt with settings and records intact and verified region selection after reload. WebGL 2 and WebGPU passed with keyboard and emulated touch. Physical phone performance remains unverified.
+
+**Release check** — The upper slopes gained 1,248 trees across the two regions. All 203 tests and the production build passed. Both summit crossings were checked in Chromium and the project owner accepted the playtest. The uphill edge of the snow can show during sharp turns in both regions. Physical phone performance remains unmeasured.
 
 | Milestone    | Deliverable                                                             | Completion check                                                                                                                                                                                                |
 | ------------ | ----------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

@@ -38,6 +38,23 @@ function visit(name, sport = "ski") {
 
 test.afterEach(() => selectRegion(zermatt));
 
+for (const region of [zermatt, rockies]) {
+  test(`${region.name} has trees between the upper ridge and the peak from the start`, () => {
+    selectRegion(region);
+    const glade = trees.filter(
+      ({ x, d }) => d >= 0 && d < 350 && x > line(d, 2) && x < eastPeak.x,
+    );
+    const start = glade.filter(({ d }) => d < 50);
+    assert.ok(start.some(({ x, d }) => x < line(d, 2) + 40));
+    assert.ok(start.some(({ x }) => x > eastPeak.x - 40));
+    assert.ok(glade.some(({ x, d }) => x > saddleX && d > 150));
+    for (const { x, d } of glade) {
+      assert.ok(x - line(d, 2) >= 12.5);
+      assert.ok(eastPeak.x - x >= 12);
+    }
+  });
+}
+
 test("a round trip restores the original terrain, traffic routes and wildlife", () => {
   const original = { trees, gates, destinations, sites: habitats() };
   const samples = () =>
@@ -107,6 +124,9 @@ for (const snow of [0, 1]) {
     assert.equal(r.landing.grade, "Touchdown");
     assert.ok(r.x > saddleX + 50 && r.x < eastPeak.x);
     assert.equal(r.bags, 1);
+    const d = r.d;
+    for (let i = 0; i < 270; i++) step(r, {}, snow, dt);
+    assert.ok(r.d > d + 15 && !r.hits);
   });
 }
 
