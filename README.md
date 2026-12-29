@@ -4,9 +4,11 @@ A browser game prototype for skiing, snowboarding and wingsuit flying in Zermatt
 
 See the [release roadmap](ROADMAP.md) for upcoming milestones and the [game design](GAME_DESIGN.md) for the planned v1.0 experience.
 
-## v1.0-alpha.5 development · 3D mountain map
+## v1.0-alpha.5 · 3D mountain map and discoveries
 
-This branch contains **1.0.0-alpha.5.dev.2**. Open **Map** or press **M** while grounded. Drag to rotate and tilt the terrain. Zoom with the wheel or pinch, then pan with Shift-drag or two fingers. With the terrain focused, use the arrows, **+**, **−** and **Home**. The orange dot marks the rider. **Find rider** centres the view there.
+The latest release is **v1.0-alpha.5**. Explore 14 hidden locations across two regions and unlock fast travel by visiting them on the ground. Saved profiles from v0.9.9 remain compatible.
+
+Open **Map** or press **M** while grounded. Drag to rotate and tilt the terrain. Zoom with the wheel or pinch, then pan with Shift-drag or two fingers. With the terrain focused, use the arrows, **+**, **−** and **Home**. The orange dot marks the rider. **Find rider** centres the view there.
 
 Select a pin or the magnifier next to a destination to inspect its elevation and surroundings. Choose **Fast travel** to go there. Selecting a name in the list travels immediately. Both summits and previous destinations are available from the start.
 
@@ -32,7 +34,7 @@ Ride through the ice passage to discover it. Approach the first jump on snow to 
 
 ## v1.0-alpha.4 · Connected peaks and the Canadian Rockies
 
-The latest release is **v1.0-alpha.4**. Saved profiles from v0.9.9 remain compatible. Trees frame the upper slopes from the first turn in both regions. Alpha.5 dev.2 adds a ridge behind the upper edge of the snow that was visible on sharp turns in Alpha.4.
+Trees frame the upper slopes from the first turn in both regions. Alpha.5 adds a ridge behind the upper edge of the snow that was visible on sharp turns in Alpha.4.
 
 Select the location at the bottom of the main menu, choose **Canadian Rockies** and press **Play** for a timed run on Timber Run. While grounded, open **Map → Change region** to travel. Choosing another region ends your session and replay and puts you in boots at the new summit. Close the picker to keep your current run.
 
