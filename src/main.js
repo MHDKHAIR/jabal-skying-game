@@ -32,6 +32,7 @@ import {
   goals,
   xp,
   check,
+  discover,
   recordResults,
 } from "./progress.js";
 import { displayTrick } from "./freestyle.js";
@@ -194,7 +195,10 @@ function menu() {
       ${weather()}
     </footer>`;
 }
+let detachMap;
 function close() {
+  detachMap?.();
+  detachMap = null;
   if (panel === "skier") {
     screen.before(canvas);
     canvas.hidden = true;
@@ -203,6 +207,8 @@ function close() {
   panel = "";
 }
 function dialog(title, content, id, canClose = true) {
+  detachMap?.();
+  detachMap = null;
   panel = id;
   modal.className = id;
   modal.innerHTML = `<div class="heading"><h2 id="heading">${title}</h2>${canClose ? circle("close", "X", "Close") : ""}</div>${content}`;
@@ -669,7 +675,8 @@ function openMap() {
     silence();
     mode = "map";
   }
-  dialog("Mountain map", resortMap(run), "mountain-map");
+  dialog("Mountain map", resortMap(run, profile), "mountain-map");
+  detachMap = game.mountMap(modal, run, profile);
 }
 function changeGear() {
   if (mode !== "run" || !swapGear(run)) return;
@@ -1098,10 +1105,12 @@ function frame(t) {
       bests.record = run.bestTrick;
       save(profile);
     }
+    const site = discover(run, profile);
     const results = recordResults(profile, previousResults ?? run, run);
     const rewards = check(run, profile);
     const now = forecast(profile.weather, run.time);
-    if (results.length) notify(results.join(" / "));
+    if (site) notify(`${site.name} discovered · Fast travel unlocked`);
+    else if (results.length) notify(results.join(" / "));
     else if (rewards.length) notify(rewards.join("  /  "));
     else if (now !== before) notify("Weather · " + now.label);
     else if (passed < run.passed && !$("#toast").textContent)
@@ -1196,8 +1205,7 @@ document.addEventListener("click", async (e) => {
       return openMap();
     case "visit": {
       const id = Number(e.target.closest("button").dataset.place);
-      if (mode === "map") {
-        travelTo(run, id);
+      if (mode === "map" && travelTo(run, id, profile)) {
         return resume();
       }
       return;

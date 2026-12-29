@@ -39,6 +39,8 @@ Players choose a region from the main menu or the mountain map. Browsing preserv
 - Save discoveries locally by region and location. Changing regions or starting a new ride preserves discoveries.
 - Browsing the map preserves a timed attempt. Travelling to a destination ends the attempt, consistent with the current game.
 
+In Alpha.5 dev.1, the list keeps all Alpha.4 destinations available. Each region adds an eastern glade and a frozen lake crossing. A grounded visit within 12 m unlocks the site. Flying over it or passing it on a lift leaves it locked. The map shows a clue until discovery, then offers fast travel to the site.
+
 ## Movement and snow
 
 Keep skiing, snowboarding, switch riding, walking, tricks, wingsuit flight and parachuting connected in one session. Preserve momentum through launches and use landing speed, orientation and surface conditions to determine whether the player rides away or falls. Keep the existing equipment recovery and replay features.

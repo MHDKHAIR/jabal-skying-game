@@ -7,6 +7,7 @@ import {
   board,
   cable,
   destinations,
+  discoverySites,
   nearby,
   routes,
   setTravel,
@@ -188,9 +189,10 @@ test("gondolas travel only between adjacent stations and never score descent dis
   assert.equal(r.travel, "boots");
 });
 test("all map destinations are accessible and the cabin clears the terrain", () => {
+  const profile = { discoveries: { zermatt: discoverySites.map((p) => p.id) } };
   for (const [i, p] of destinations.entries()) {
     const r = newRun();
-    assert.ok(travelTo(r, i));
+    assert.ok(travelTo(r, i, profile));
     assert.ok(!blocked(p.x, p.d));
     assert.ok(!trees.some((t) => Math.hypot(t.x - p.x, t.d - p.d) < 1));
     assert.equal(r.travel, "boots");

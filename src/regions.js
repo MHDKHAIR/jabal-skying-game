@@ -12,6 +12,8 @@ export const zermatt = {
   wave: -7,
   banner: "#007c86",
   eastPeak: { name: "Kestrel Peak", x: 348, d: 0 },
+  glade: "Kestrel Glade",
+  crossing: "Crystal Crossing",
   lake: { name: "Crystal Lake", x: -150, d: 3190, rx: 36, rd: 23 },
   caves: [
     { name: "Blue Ice Cave", x: -142, d: 2656 },
@@ -36,6 +38,8 @@ export const rockies = {
   wave: 6,
   banner: "#b6283a",
   eastPeak: { name: "Elk Peak", x: 326, d: 0 },
+  glade: "Elk Glade",
+  crossing: "Bow Crossing",
   lake: { name: "Bow Lake", x: -148, d: 1870, rx: 38, rd: 25 },
   caves: [
     { name: "Frost Cave", x: -159, d: 998 },

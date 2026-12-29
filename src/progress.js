@@ -1,6 +1,7 @@
 import { weatherChoice } from "./weather.js";
-import { regionById, zermatt } from "./regions.js";
-import { eastPeak } from "./mountain.js";
+import { regionById, regions, zermatt } from "./regions.js";
+import { eastPeak, region } from "./mountain.js";
+import { discoverySites, unlocked } from "./resort.js";
 export const goals = [
   ["First tracks", "Ride 100 m in one run", 100, (r) => r.distance >= 100],
   ["Air time", "Land a jump", 100, (r) => r.bestAir > 0],
@@ -84,6 +85,21 @@ export function save(profile) {
     localStorage.setItem("jabal-v1", JSON.stringify(profile));
   } catch {}
 }
+export function discover(r, profile) {
+  if (r.air || r.ride || r.stun || r.sport === "wing") return;
+  for (const site of discoverySites) {
+    if (
+      Math.abs(site.d - r.d) > 12 ||
+      Math.hypot(site.x - r.x, site.d - r.d) > 12 ||
+      unlocked(site, profile)
+    )
+      continue;
+    profile.discoveries ??= {};
+    (profile.discoveries[region.id] ??= []).push(site.id);
+    save(profile);
+    return site;
+  }
+}
 // Leave legacy Zermatt scores in place so old profiles remain readable.
 const emptyRecords = {
   boardTime4800: 0,
@@ -106,6 +122,7 @@ export function load() {
     showFps: false,
     activity: "normal",
     region: zermatt.id,
+    discoveries: {},
     ...emptyRecords,
     weather: "sunny",
     sound: true,
@@ -122,6 +139,14 @@ export function load() {
         delete saved[key];
     }
     saved.region = regionById(saved.region).id;
+    const found = saved.discoveries;
+    saved.discoveries = {};
+    for (const { id } of regions) {
+      if (Array.isArray(found?.[id]))
+        saved.discoveries[id] = [
+          ...new Set(found[id].filter((key) => typeof key === "string")),
+        ];
+    }
     const records = saved.regionalRecords;
     if (records && typeof records === "object" && !Array.isArray(records)) {
       for (const id of Object.keys(records)) {

@@ -10,6 +10,7 @@ import { rideYaw } from "./freestyle.js";
 export { skiers };
 export { recorder } from "./replay.js";
 export { replayPlayer } from "./player.js";
+export { mountMap } from "./atlas.js";
 import { fps, sample } from "./replay.js";
 export { snapshot, interpolate } from "./suspension.js";
 import { previewPose } from "./motion.js";

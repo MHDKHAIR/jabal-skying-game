@@ -1336,99 +1336,287 @@ dialog.skier {
   font-weight: 650;
 }
 /* Resort navigation */
-.mountain-map {
-  width: min(760px, 94vw);
-  padding: 24px;
+
+dialog.mountain-map {
+  width: min(1110px, 96vw);
+  padding: 18px 22px;
+}
+.mountain-map .map-region {
+  margin-top: 8px;
 }
 .atlas {
-  margin-top: 16px;
   display: grid;
-  grid-template-columns: 1.26fr 1fr;
-  gap: 22px;
+  grid-template-columns: minmax(0, 1fr) clamp(254px, 28vw, 325px);
+  height: clamp(310px, calc(92dvh - 200px), 720px);
+  margin-top: 12px;
+  gap: 18px;
 }
 .atlas figure {
-  border-radius: 16px;
+  position: relative;
+  border-radius: 14px;
   overflow: hidden;
-  background: #dcecf4;
-  display: grid;
-  align-items: center;
   margin: 0;
+  background-color: #132f46;
+  background-image:
+    linear-gradient(#acd9ef0c 1px, transparent 1px),
+    linear-gradient(90deg, #acd9ef0c 1px, transparent 1px),
+    radial-gradient(ellipse, #39627c, #0d2338);
+  background-size:
+    32px 32px,
+    32px 32px,
+    cover;
 }
-.atlas figure svg {
+.relief {
+  position: absolute;
+  inset: 0;
+  cursor: grab;
+  touch-action: none;
+  overflow: hidden;
+}
+.relief:active {
+  cursor: grabbing;
+}
+.relief:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: -3px;
+}
+.relief canvas {
   width: 100%;
-  height: auto;
-  stroke: none;
-  font-family: Inter, sans-serif;
-  font-weight: 750;
-  font-size: 14px;
+  height: 100%;
+  display: block;
+}
+.map-tools {
+  display: grid;
+  position: absolute;
+  right: 10px;
+  top: 10px;
+  background: #061a2ce6;
+  border: 1px solid #9ec7e14a;
+  border-radius: 12px;
+}
+.map-tools button {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+}
+.map-tools button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.map-tools button:enabled:hover,
+.map-stop button:hover {
+  background: #ffffff1a;
+}
+.map-pin {
+  position: absolute;
+  top: 0;
+  left: 0;
+  white-space: nowrap;
+  background: #0b2238ed;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 6px 9px;
+  box-shadow: 0 2px 6px #102e4855;
+  border: 1px solid #ffffffa1;
+  transition: background 0.15s;
+}
+.map-pin::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  height: 8px;
+  border-left: 2px solid white;
+  box-shadow: 0 0 2px #123;
+}
+.map-pin[hidden] {
+  display: none;
+}
+.map-pin:hover {
+  background: #175581;
+}
+.map-rider {
+  position: absolute;
+  left: -7px;
+  top: -7px;
+  width: 15px;
+  height: 15px;
+  border: 3px solid white;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow:
+    0 0 0 5px #fa42244a,
+    0 1px 5px #031727;
+  pointer-events: none;
+}
+.atlas figcaption {
+  position: absolute;
+  bottom: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+  font-weight: 650;
+  background: #061a2ceb;
+  white-space: nowrap;
+  padding: 7px 12px;
+  border-radius: 9px;
+  pointer-events: none;
+}
+.atlas figcaption button {
+  background: #d8361c;
+  border-radius: 7px;
+  padding: 10px;
+  margin: -3px -7px -3px 0;
+  pointer-events: auto;
 }
 .destinations {
-  display: grid;
-  gap: 5px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 8px 6px 3px;
+  scrollbar-color: #91b3c97a transparent;
+  scrollbar-width: thin;
 }
 .destinations h3 {
-  margin: 4px 0;
+  margin: 20px 0 6px;
   color: #a6c5e1;
   text-transform: uppercase;
   font-size: 11px;
   letter-spacing: 0.13em;
 }
-.destinations button {
-  padding: 8px 11px;
-  background: #ffffff0c;
-  border: 1px solid #ffffff25;
-  border-radius: 9px;
-  font-weight: 650;
+.destinations h3:first-child {
+  margin-top: 4px;
+}
+.map-stop,
+.map-clue {
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid #ffffff1a;
+}
+.map-stop button,
+.map-clue {
   font-size: 14px;
-  gap: 10px;
+  font-weight: 650;
+  height: 44px;
+  padding: 0 8px;
+  gap: 9px;
+}
+.map-clue {
+  height: auto;
+  min-height: 44px;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.45;
+  color: #bfd6e9;
+}
+.map-stop button:first-child {
+  flex: 1;
   justify-content: start;
+  text-align: left;
 }
-@media (min-width: 760px) {
-  .mountain-map {
-    width: min(920px, 94vw);
-  }
-  .atlas {
-    grid-template-columns: 1fr 1.14fr;
-    align-items: start;
-  }
-  .destinations {
-    grid-template-columns: 1fr 1fr;
-  }
-  .destinations h3 {
-    grid-column: span 2;
-  }
-  .destinations button {
-    gap: 6px;
-    padding: 7px;
-    font-size: 13px;
-  }
-  .destinations small {
-    font-size: 11px;
-  }
+.map-stop button:last-child {
+  width: 42px;
+  color: #bfddf6;
 }
-@media (min-width: 760px) and (max-width: 880px) {
-  .destinations small {
-    display: none;
-  }
-}
-.destinations button:hover {
-  background: #ffffff25;
+.destinations svg {
+  width: 18px;
+  height: 18px;
 }
 .destinations small {
-  margin: 0 0 0 auto;
-  font-size: 12px;
+  margin-left: auto;
+  font-size: 11px;
+  white-space: nowrap;
+  color: #c5d7e4;
 }
 .destinations b {
   border-radius: 50%;
-  width: 21px;
-  height: 21px;
+  width: 20px;
+  height: 20px;
   display: grid;
   place-items: center;
   font-size: 12px;
 }
 .mountain-map p {
-  margin-bottom: 0;
-  font-size: 14px;
+  margin: 10px 0 0;
+  font-size: 13px;
+}
+@media (max-width: 760px) {
+  .map-stop small {
+    display: none;
+  }
+  .atlas figcaption {
+    font-size: 11px;
+    white-space: normal;
+    width: max-content;
+    max-width: 96%;
+  }
+}
+@media (max-width: 620px) {
+  dialog.mountain-map {
+    padding: 12px;
+  }
+  .atlas {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(210px, 45%) 1fr;
+    height: calc(92dvh - 180px);
+    gap: 10px;
+  }
+  .map-stop small {
+    display: block;
+  }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  dialog.mountain-map {
+    padding: 8px 12px;
+    max-height: 98dvh;
+  }
+  .mountain-map .map-region {
+    position: absolute;
+    top: 6px;
+    right: 64px;
+    width: auto;
+    margin: 0;
+    border: 0;
+    padding: 7px 4px;
+  }
+  .mountain-map .heading {
+    height: 36px;
+  }
+  .mountain-map .heading h2 {
+    font-size: 26px;
+  }
+  .mountain-map .circle {
+    width: 36px;
+    height: 36px;
+  }
+  .mountain-map .atlas {
+    height: calc(98dvh - 96px);
+    grid-template-columns: minmax(0, 1fr) 244px;
+    grid-template-rows: 1fr;
+    margin-top: 8px;
+    gap: 8px;
+  }
+  .mountain-map p {
+    font-size: 11px;
+    margin-top: 6px;
+  }
+  .destinations small,
+  .map-region svg:first-child {
+    display: none;
+  }
+  .map-stop button {
+    font-size: 13px;
+  }
+}
+.mountain-map.map-unavailable .atlas {
+  grid-template-columns: 1fr;
+  grid-template-rows: 1fr;
+}
+.map-unavailable figure,
+.map-unavailable [data-inspect] {
+  display: none;
 }
 .hud:has([data-action="map"]) .score {
   right: calc(var(--side) + 116px);
@@ -1589,38 +1777,6 @@ dialog.skier {
   }
 }
 @media (max-width: 650px) {
-  .mountain-map {
-    padding: 16px;
-  }
-  .atlas {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    margin-top: 12px;
-  }
-  .atlas figure svg {
-    height: min(44dvh, 420px);
-    max-width: 100%;
-  }
-  .destinations {
-    grid-template-columns: 1fr 1fr;
-    gap: 5px;
-  }
-  .destinations h3 {
-    grid-column: span 2;
-  }
-  .destinations small {
-    display: none;
-  }
-  .destinations button {
-    font-size: 13px;
-    padding: 8px;
-    gap: 6px;
-  }
-  .mountain-map p {
-    font-size: 12px;
-    margin: 10px 0 0;
-  }
   .hud:has([data-action="map"]) .score {
     right: calc(var(--side) + 91px);
   }

@@ -2,7 +2,7 @@
 
 **Last reviewed 29 December 2026** · [Game design](GAME_DESIGN.md) · [Playable build and controls](README.md) · [Benchmark results](docs/performance.md)
 
-**Current build** — v1.0-alpha.4 is the latest release.
+**Current build** — v1.0-alpha.5 is in development (`1.0.0-alpha.5.dev.1`). The latest release is v1.0-alpha.4.
 
 **v1.0 goal** — Deliver a single-player mountain sports game on mobile and desktop. A player can pick a summit, ride an unmarked line, fly across a valley, land on another mountain and reach a village without a loading screen inside the region.
 
@@ -59,6 +59,10 @@ All 190 tests and the production build passed. The [Chrome playtest](scripts/pla
 All 201 tests and the production build passed. The [Chrome playtest](scripts/playtest.js) crossed from Elk Peak to Wolf Ridge, returned to Zermatt with settings and records intact and verified region selection after reload. WebGL 2 and WebGPU passed with keyboard and emulated touch. Physical phone performance remains unverified.
 
 **Release check** — The upper slopes gained 1,248 trees across the two regions. All 203 tests and the production build passed. Both summit crossings were checked in Chromium and the project owner accepted the playtest. The uphill edge of the snow can show during sharp turns in both regions. Physical phone performance remains unmeasured.
+
+**v1.0-alpha.5 in progress** — Dev.1 replaces the schematic with a rotatable 3D model of each region. Players can inspect summits and trails, find their rider and unlock two new fast-travel locations per region. The [map tests](tests/map.test.js) check terrain projection, ground visits, persistence and regional isolation.
+
+All 208 tests and the production build passed. The [map playtest](scripts/playtest.js) in Chromium checked desktop and emulated touch controls, preserving the run timer, discovering Crystal Crossing, travelling back after a reload and switching to the Rockies. Both WebGL 2 and WebGPU gameplay passed. The map uses WebGL 2 in both cases. Physical phone interaction and memory use with the additional map canvas remain unverified.
 
 | Milestone    | Deliverable                                                             | Completion check                                                                                                                                                                                                |
 | ------------ | ----------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

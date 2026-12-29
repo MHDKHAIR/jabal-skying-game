@@ -22,7 +22,7 @@ import {
   lips,
 } from "./mountain.js";
 
-export let routes, stations, destinations;
+export let routes, stations, destinations, discoverySites;
 export function selectRegion(next) {
   if (region !== next) loadMountain(next);
   const colors = ["#855ded", "#16867d", "#e33f25", "#1971ce", "#9d4c86"];
@@ -36,6 +36,22 @@ export function selectRegion(next) {
     x: 36,
     d: 18 + i * stationGap,
   }));
+  discoverySites = [
+    {
+      id: "glade",
+      name: region.glade,
+      x: eastPeak.x,
+      d: 480,
+      clue: `Ride straight for 480 m from ${eastPeak.name}.`,
+    },
+    {
+      id: "crossing",
+      name: region.crossing,
+      x: lake.x,
+      d: lake.d,
+      clue: `Reach the centre of ${lake.name}.`,
+    },
+  ];
   destinations = [
     ...stations.map(({ name, x, d }) => ({ name, x: x - 2, d: d - 10 })),
     ...routes.map(({ name, lane }) => ({ name, x: line(0, lane), d: 0 })),
@@ -46,6 +62,7 @@ export function selectRegion(next) {
     ...cornices.map((c) => ({ ...c, d: c.d - 58 })),
     shoulder,
     eastPeak,
+    ...discoverySites,
   ];
 }
 selectRegion(region);
@@ -139,9 +156,20 @@ export function swapGear(r) {
   r.resets++;
   return true;
 }
-export function travelTo(r, index) {
+export function unlocked(point, profile) {
+  return !point.id || !!profile?.discoveries?.[region.id]?.includes(point.id);
+}
+export function travelTo(r, index, profile) {
   const point = destinations[index];
-  if (r.sport === "wing" || !point || r.air || r.stun || r.ride || r.dropped)
+  if (
+    r.sport === "wing" ||
+    !point ||
+    !unlocked(point, profile) ||
+    r.air ||
+    r.stun ||
+    r.ride ||
+    r.dropped
+  )
     return false;
   setTravel(r, "boots");
   Object.assign(r, {

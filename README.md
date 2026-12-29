@@ -4,6 +4,14 @@ A browser game prototype for skiing, snowboarding and wingsuit flying in Zermatt
 
 See the [release roadmap](ROADMAP.md) for upcoming milestones and the [game design](GAME_DESIGN.md) for the planned v1.0 experience.
 
+## v1.0-alpha.5 development · 3D mountain map
+
+This branch contains **1.0.0-alpha.5.dev.1**. Open **Map** or press **M** while grounded. Drag to rotate and tilt the terrain. Zoom with the wheel or pinch, then pan with Shift-drag or two fingers. With the terrain focused, use the arrows, **+**, **−** and **Home**. The orange dot marks the rider. **Find rider** centres the view there.
+
+Select a pin or the magnifier next to a destination to inspect its elevation and surroundings. Choose **Fast travel** to go there. Selecting a name in the list travels immediately. Both summits and previous destinations are available from the start.
+
+Each region has two more places to discover. Ride straight for 480 m from Kestrel Peak or Elk Peak to find the glade. From Crystal Lake or Bow Lake, ride onto the centre of the ice. Visit on the ground to unlock fast travel. The browser remembers discoveries separately for each region.
+
 ## v1.0-alpha.4 · Connected peaks and the Canadian Rockies
 
 The latest release is **v1.0-alpha.4**. Saved profiles from v0.9.9 remain compatible. Trees now frame the upper slopes from the first turn in both regions. The upper edge of the snow can be visible when looking across the mountain during a sharp turn.
@@ -160,6 +168,7 @@ Open the URL Vite prints. For a production build, run `npm run build` and serve 
 ### Release checks
 
 - Run `npm test` for the simulation, rendering and progression checks.
+- Run `npm run playtest -- --map` for rotation, zoom, discovery, travel after a reload and changing regions. Add `--webgpu` to run with WebGPU gameplay. The map uses a separate WebGL 2 canvas. The destination list remains available if the map renderer cannot start.
 - Run `npm run playtest` with Chrome installed to build and play through the production game using keyboard and emulated touch controls. Each run uses a fresh browser profile, Performance graphics and Private activity. It checks the full descent, gondola, flight, gear changes, recovery, replay and saved progress. Snowy runs cover West Shoulder, Kestrel Peak and Elk Peak. The test travels back to Zermatt and checks the saved region after a reload. It controls the game clock for repeatable inputs.
 - Run `npm run playtest -- --webgpu` to repeat the production playtest with native WebGPU. The check fails if the browser falls back to WebGL 2.
 - Run `npm run playtest -- --loss` and `npm run playtest -- --webgpu --loss` to interrupt graphics while offline and verify that play and replay recover on WebGL 2.
@@ -277,7 +286,7 @@ The browser remembers your region. Character, settings and 21 one-time achieveme
 
 ## Scope and implementation
 
-The game has one alpine resort with about 1,400 metres of vertical drop. All sports share the same terrain. The map uses a wider cross-slope scale for readability. The chalet buildings have exteriors only. Travel and gear changes are simplified. Additional mountains, multiplayer and full-body motion capture remain future work.
+The game has two regions with about 1,400 metres of vertical drop each. All sports share the same terrain. The 3D map compresses the length of the descent to separate the trails and exaggerates local relief. The chalet buildings have exteriors only. Travel and gear changes are simplified.
 
 - Vanilla JavaScript and Three.js render the scene. The scene loads on demand after opening the character picker or starting a run.
 - The custom articulated skier uses two-bone inverse kinematics to position knees and elbows. Pole strokes, edging, braking, grab reach and landing compression respond to the simulation. The character viewer runs the same pose solver. Each outfit combines shaped fabric panels, a curved reflective visor, ski boots and bindings into 20 meshes, with a separate strap mesh when carrying skis. The visor shader approximates a mountain reflection.

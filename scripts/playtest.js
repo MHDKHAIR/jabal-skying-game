@@ -178,10 +178,79 @@ async function play(page, url, touch, route, webgpu) {
   await action("close");
   await action("start");
   await find("#gates").waitFor();
-  assert.equal(
-    await find("#world").getAttribute("data-renderer"),
-    webgpu ? "webgpu" : "webgl2",
-  );
+  const renderer = await find("#world").getAttribute("data-renderer");
+  assert.equal(renderer, webgpu ? "webgpu" : "webgl2");
+  if (process.argv.includes("--map")) {
+    await advance(10);
+    const time = await find("#time").textContent();
+    await action("map");
+    const area = await find(".relief canvas").boundingBox();
+    assert.ok(area?.height > 150);
+    assert.equal(await find(".map-clue").count(), 2);
+    const x = area.x + area.width / 2,
+      y = area.y + area.height / 2;
+    const location = () => find(".map-rider").getAttribute("style");
+    const start = await location();
+    if (touch) {
+      const contact = (type, gap) =>
+        session.send("Input.dispatchTouchEvent", {
+          type: "touch" + type,
+          touchPoints: gap
+            ? [
+                { x: x - gap, y, id: 0 },
+                { x: x + gap, y, id: 1 },
+              ]
+            : [],
+        });
+      await contact("Start", 40);
+      await contact("Move", 80);
+      await contact("End");
+    } else {
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x + 55, y + 20);
+      await page.mouse.up();
+      assert.notEqual(await location(), start);
+      await page.mouse.wheel(0, -300);
+    }
+    await page.waitForFunction(
+      () => !document.querySelector('[data-map="out"]').disabled,
+      null,
+      { polling: 50, timeout: 3000 },
+    );
+    assert.notEqual(await location(), start);
+    await hit(find('[data-map="reset"]'));
+    assert.equal(await location(), start);
+    await hit(find(".map-pin").filter({ hasText: "Kestrel Peak" }));
+    assert.match(await find("figcaption").textContent(), /Kestrel Peak/);
+    await advance(12);
+    await action("close");
+    assert.equal(await find("#time").textContent(), time);
+    await visit("Crystal Lake");
+    await hit(find("[data-travel=ski]"));
+    await advance(36);
+    assert.deepEqual((await saved()).discoveries.zermatt, ["crossing"]);
+    await page.reload();
+    await action("start");
+    await find("#gates").waitFor();
+    await advance();
+    await action("map");
+    await hit(find('.destinations [aria-label="Inspect Crystal Crossing"]'));
+    await hit(find("figcaption button"));
+    await advance();
+    assert.ok(await find("[data-action=swap]").isVisible());
+    await travel("rockies");
+    await action("map");
+    assert.equal(await find(".map-clue").count(), 2);
+    assert.ok(
+      await find('.destinations [aria-label="Inspect Elk Peak"]').isVisible(),
+    );
+    assert.deepEqual(errors, []);
+    console.log(
+      "3D map, discovery, fast travel after reload and region isolation passed",
+    );
+    return;
+  }
   let elapsed = 0;
   for (const { direction, frames } of route.inputs) {
     await hold(direction, frames);
@@ -396,7 +465,6 @@ async function play(page, url, touch, route, webgpu) {
   console.log("Kestrel Peak to Eagle Ridge and East Cliff flight back passed");
 
   const original = await saved();
-  const renderer = await find("#world").getAttribute("data-renderer");
   const beforePicker = await find("#time").textContent();
   await action("map");
   await action("regions");
