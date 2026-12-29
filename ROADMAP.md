@@ -2,7 +2,7 @@
 
 **Last reviewed 29 December 2026** · [Game design](GAME_DESIGN.md) · [Playable build and controls](README.md) · [Benchmark results](docs/performance.md)
 
-**Current build** - v1.0-alpha.2 is in development (`1.0.0-alpha.2.dev.3`). The latest local release tag is v1.0-alpha.1.
+**Current build** — v1.0-alpha.2 (`1.0.0-alpha.2`) is complete.
 
 **v1.0 goal** — Deliver a single-player mountain sports game on mobile and desktop. A player can pick a summit, ride an unmarked line, fly across a valley, land on another mountain and reach a village without a loading screen inside the region.
 
@@ -32,7 +32,7 @@ The current build has one 4.8 km descent with five connected trails, optional ch
 
 **Renderer decision** - The project owner accepted the phone controls, sustained performance and dedicated desktop graphics checks for dev.5. WebGL 2 remains the default on phones and desktops, with WebGPU available by opt-in. See the [renderer notes](docs/renderers.md).
 
-**v1.0-alpha.2 in progress** — Dev.1 streams 128 m snow sections at three levels of detail and prepares an extra section ahead in flight. Physics continues to sample the same mountain surface.
+**v1.0-alpha.2 complete** — Dev.1 streams 128 m snow sections at three levels of detail and prepares an extra section ahead in flight. Physics continues to sample the same mountain surface.
 
 The [terrain tests](tests/terrain.test.js) check all 38 shared borders, takeoffs after a seek and two round trips sampled every 64 m on High with flight prefetch. Both trips had identical active geometry sizes at corresponding samples. Peak residency was 10 of 39 snow meshes and 3.54 MiB of vertex and index buffers. These figures exclude cached index patterns, browser heap overhead and other scene objects.
 
@@ -40,7 +40,9 @@ The [terrain tests](tests/terrain.test.js) check all 38 shared borders, takeoffs
 
 **Dev.3** — Fixed WebGPU retention of retired snow and ridge meshes. Replay keeps the live window available, and terrain detail changes reuse matching snow rows. The [eight-pass comparison](docs/performance.md#alpha2-dev3-repeated-routes) recorded stable backing storage after warmup and lower replay seek times on both renderers.
 
-**Next** — Review the two WebGPU slow frames during rapid travel and verify Alpha.2 release readiness.
+**Release check** — All 174 tests, 27 visual comparisons and the production build passed. The [repeated routes](docs/performance.md#alpha2-release-check) recorded no intervals above 33.4 ms in 3,040 samples. The four [graphics recovery playtests](scripts/playtest.js) cleared all 24 gates with keyboard or emulated touch and preserved replay and profile progress.
+
+**Next** — Start v1.0-alpha.3 with unrestricted skiing and snowboarding on snow-covered terrain.
 
 | Milestone    | Deliverable                                                             | Completion check                                                                                                                                                                                                |
 | ------------ | ----------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

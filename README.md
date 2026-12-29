@@ -4,9 +4,11 @@ A browser game prototype for skiing, snowboarding and wingsuit flying set on a f
 
 See the [release roadmap](ROADMAP.md) for upcoming milestones and the [game design](GAME_DESIGN.md) for the planned v1.0 experience.
 
-## v1.0-alpha.2 development · Mobile controls and renderer preview
+## v1.0-alpha.2 · Streamed mountain terrain
 
-This branch contains **1.0.0-alpha.2.dev.3**. The latest tagged release is **v1.0-alpha.1**. Saved profiles from v0.9.9 remain compatible.
+This branch contains **1.0.0-alpha.2**. Saved profiles from v0.9.9 remain compatible.
+
+Snow, trees, markers and rock faces load as you move. Nearby snow keeps its full detail, and wingsuit flights prepare extra terrain ahead. Replay keeps your live location ready while you review a different part of the run.
 
 Run `npm run dev` and open the printed URL for WebGL 2. To try WebGPU, append `?renderer=webgpu` to the URL on localhost or HTTPS. Open **Character**, close it and open **Graphics** to see which renderer started. The game uses WebGL 2 if WebGPU is unavailable or fails to initialize. Reload without the query to return to the default.
 
@@ -14,7 +16,7 @@ WebGPU shows groomer seams and snow crystals, scales tree sway with height and r
 
 Losing the graphics device pauses your run or replay. The game rebuilds the scene with WebGL 2 and keeps your position and camera settings. Select **Resume** to continue riding or press **Play** in replay. If graphics are still unavailable, select **Try again** to keep your run. Reloading the page ends the current run.
 
-Dev.4 shares rider mesh data and prepares cave and flight shaders before the run clock starts. The loading screen can stay up a little longer, particularly on WebGPU. Run `npm run renderers -- --warm` to compare first visits with a repeat of the same route.
+The game shares rider mesh data and prepares cave and flight shaders before the run clock starts. The loading screen can stay up a little longer, particularly on WebGPU. Run `npm run renderers -- --warm` to compare first visits with a repeat of the same route.
 
 Run `npm run renderers` to compare both paths and simulate WebGPU startup failure. On a WebGPU device, run `npm run materials` to compare the same views across graphics presets. See the [results and limitations](docs/renderers.md).
 

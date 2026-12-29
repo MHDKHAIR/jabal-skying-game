@@ -125,7 +125,7 @@ function buildStrip(start, stride, indices, previous) {
 
 export function streamSnow(chunks, material) {
   const indices = new Map();
-  function update(d, detail, flying, deferBehind = false) {
+  function update(d, detail, flying, seek = null) {
     const reach = [280, 370, 430][detail];
     const near = [52, 80, 128][detail];
     for (const slot of chunks) {
@@ -133,9 +133,12 @@ export function streamSnow(chunks, material) {
       const distance = Math.max(0, start - d, d - start - 128);
       // Prefetch downhill, including an extra strip at wingsuit speeds.
       // Keep a small margin on retreat to avoid rebuilding at a threshold.
-      // A forward-facing chase camera hides snow more than 12 m behind.
-      // On a large seek, defer the unused rear window until the next draw.
-      if (deferBehind && !strip && start + 128 < d - 12) continue;
+      // On a teleport or replay jump, build the visible range first.
+      // Resume normal prefetch on the next nearby draw, including in flight.
+      if (seek && !strip) {
+        const behind = seek.forward ? 12 : reach;
+        if (start + 128 <= d - behind || start >= d + reach) continue;
+      }
       const ahead = start > d && flying ? 128 : 0;
       const keep = strip ? 24 : 0;
       if (distance > reach + 64 + ahead + keep) {

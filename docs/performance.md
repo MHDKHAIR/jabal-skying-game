@@ -1,5 +1,11 @@
 # Mountain performance
 
+## Alpha.2 release check
+
+On 29 December 2026, the [eight-pass benchmark](#alpha2-dev3-repeated-routes) repeated the same desktop route on WebGL 2 and WebGPU. No interval exceeded 33.4 ms across 3,040 samples. After warmup, Chrome reported 20.29 MiB of backing storage on WebGL 2 and 21.25 MiB on WebGPU through pass eight.
+
+The valley-to-West Cliff jump used to build hidden snow ahead of the flight on the first frame. A jump over 128 m now loads visible snow first, then resumes prefetching on the next nearby draw. The longest WebGPU flight frame's CPU work in each pass ranged from 28.4 to 30.5 ms, compared with 28.8 to 49.2 ms in dev.3. The earlier slow downhill interval did not recur. Its cause remains uncertain. These results cover one desktop computer.
+
 ## Alpha.2 dev.3 repeated routes
 
 Run `npm run benchmark -- --soak` to repeat the 190-frame route eight times in one desktop scene per renderer. Chrome collects garbage between passes before measuring retained JavaScript heap and backing storage. The latter includes array buffers and external strings. It does not measure total GPU memory. The test fails if backing storage grows by more than 4 MiB above pass two, roughly one extra window of snow buffers.

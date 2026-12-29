@@ -102,7 +102,7 @@ test("a forward seek defers only hidden rear strips and an orbit immediately fil
   const { chunks, update } = mountain();
   update(0, 1, false);
   const d = 2497;
-  update(d, 1, false, true);
+  update(d, 1, false, { forward: true });
   for (const { start, strip } of chunks)
     if (start + 128 > d - 12 && start < d + 370) assert.ok(strip);
   const rear = chunks.find((c) => c.start === 2240);
@@ -132,5 +132,22 @@ test("refining and simplifying snow reproduces freshly sampled takeoff geometry"
         strip.geometry.attributes[name].array,
         fresh.attributes[name].array,
       );
+  }
+});
+
+test("a jump to West Cliff loads visible snow before flight prefetch at every preset", () => {
+  for (const [detail, reach] of [280, 370, 430].entries()) {
+    const { chunks, update } = mountain();
+    update(finish, detail, false);
+    update(12, detail, true, { forward: true });
+    for (const { start, strip } of chunks)
+      assert.equal(!!strip, start < 12 + reach);
+    update(13, detail, true);
+    assert.ok(
+      chunks.some(({ start, strip }) => strip && start >= 13 + reach + 64),
+    );
+    update(2496, detail, true, { forward: false });
+    for (const { start, strip } of chunks)
+      assert.equal(!!strip, start + 128 > 2496 - reach && start < 2496 + reach);
   }
 });

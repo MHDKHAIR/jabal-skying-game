@@ -162,7 +162,7 @@ export function landscape(scene, treeMaps, materials, detail, nodes) {
       d,
       detail.value,
       r.sport === "wing",
-      forward && seek,
+      seek ? { forward } : null,
     );
     scenery(chunks, d);
     for (const slot of chunks) {
