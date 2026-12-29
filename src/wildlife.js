@@ -5,7 +5,8 @@ import {
   finish,
   firstTree,
   height,
-  limit,
+  westLimit,
+  eastLimit,
   line,
   random,
   shore,
@@ -35,7 +36,8 @@ function trunkClear(x, d, radius) {
 
 export function habitat({ x, d }, margin = 0) {
   return (
-    Math.abs(x) < limit - margin &&
+    x > westLimit + margin &&
+    x < eastLimit - margin &&
     d > 2 &&
     d < finish - 2 &&
     Math.abs(trailOffset(x, d)) > 12 + margin &&

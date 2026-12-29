@@ -2,6 +2,7 @@ import * as T from "three";
 import {
   surface,
   shadeLength,
+  shadeWidth,
   park,
   lips,
   cornices,
@@ -88,7 +89,7 @@ export function snowGrid(xs, ds, indices, previous) {
       const x = xs[i],
         k = j * width + i;
       position.setXYZ(k, x, surface(x, d), -d);
-      uv.setXY(k, (x + 256) / 512, (d + 64) / shadeLength);
+      uv.setXY(k, (x + 256) / shadeWidth, (d + 64) / shadeLength);
     }
   }
   grid.computeVertexNormals();
@@ -99,7 +100,12 @@ export function snowGrid(xs, ds, indices, previous) {
 // park edges. Only thin rows along the descent so neighbours never form T-junctions.
 const xs = [
   ...new Set([
-    ...Array.from({ length: 193 }, (_, i) => ((i - 96) * 512) / 192),
+    // Keep fine samples through the saddle. The broad eastern face and
+    // snow behind the western rocks need only half as many columns.
+    ...Array.from(
+      { length: (shadeWidth * 3) / 8 + 1 },
+      (_, i) => (i * 8) / 3 - 256,
+    ).filter((x, i) => i % 2 === 0 || (x > -216 && x < 216)),
     park.x - 5,
     park.x + 5,
   ]),

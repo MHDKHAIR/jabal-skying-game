@@ -27,6 +27,8 @@ Use real-world landscapes as inspiration and shape the terrain for play. Combine
 
 Within the playable region, the player can ski or snowboard on snow-covered faces in any direction the terrain allows. Leaving a marked run never triggers a reset by itself. Cliffs, exposed rock, trees and loss of traction still matter. A distant scenic peak outside the playable region should be distinguishable from a peak the player can reach.
 
+The Alpha.4 prototype connects the resort to Kestrel Peak across a snowy saddle. A player can climb from Eagle Ridge on walking skis, ride back across the saddle or fly from East Cliff onto Kestrel’s west face. Starting on Kestrel leaves the resort timer idle. The “Into the trees” achievement measures 70 m of lateral separation from the nearer summit line. The prototype name and 604 m playable width are provisional.
+
 ### Map and discovery
 
 - Rotate and zoom the 3D map to inspect slopes, peaks, stations and routes. Support both touch gestures and mouse input.

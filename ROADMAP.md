@@ -2,7 +2,7 @@
 
 **Last reviewed 29 December 2026** · [Game design](GAME_DESIGN.md) · [Playable build and controls](README.md) · [Benchmark results](docs/performance.md)
 
-**Current release** — v1.0-alpha.3 (`1.0.0-alpha.3`). Next is v1.0-alpha.4, with connected mountains and travel between regions.
+**Current build** — v1.0-alpha.4 is in development (`1.0.0-alpha.4.dev.1`). The latest release is v1.0-alpha.3.
 
 **v1.0 goal** — Deliver a single-player mountain sports game on mobile and desktop. A player can pick a summit, ride an unmarked line, fly across a valley, land on another mountain and reach a village without a loading screen inside the region.
 
@@ -49,6 +49,12 @@ The rider now has shaped boots, revised outerwear and [snow accumulation that re
 **Release check** — All 180 tests, 27 [visual comparisons](scripts/materials.js) and the production build passed. The [Chrome playtest](scripts/playtest.js) cleared all 24 gates and completed a separate snowy West Shoulder run on WebGL 2 and WebGPU, using keyboard for skis and emulated touch for the board. Four additional runs recovered from graphics interruptions on WebGL 2 and preserved replay and saved progress.
 
 The project owner approved Alpha.3 after playing it. The playtest device was unspecified, and physical phone performance remains unverified for this release.
+
+**v1.0-alpha.4 in progress** — Dev.1 connects Kestrel Peak to Eagle Ridge in the Zermatt region. The playable width expands from 412 m to 604 m. The [crossing tests](tests/kestrel.test.js) cover the climb, ski and snowboard traverses, landing from East Cliff, board recovery and an untimed 4.8 km descent. The [terrain tests](tests/terrain.test.js) check the eastern snow surface and keep active snow geometry below 4 MiB on repeated trips.
+
+All 190 tests and the production build passed. The [Chrome playtest](scripts/playtest.js) completed both crossings and the existing resort route on WebGL 2 and WebGPU with keyboard and emulated touch. Physical phone performance remains unverified.
+
+**Next** — Build a second region with connected peaks. Add deliberate region selection and verify a round trip back to Zermatt with saved settings and records intact.
 
 | Milestone    | Deliverable                                                             | Completion check                                                                                                                                                                                                |
 | ------------ | ----------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

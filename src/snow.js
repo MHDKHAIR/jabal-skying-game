@@ -9,6 +9,7 @@ import {
   park,
   parkEnd,
   shadeLength,
+  shadeWidth,
   stationGap,
   lips,
   trees,
@@ -62,7 +63,7 @@ export function snowTile(size = 256) {
 // but the shader varies the amount of direct light blocked as clouds roll in.
 function shadeMap(treeMaps) {
   const canvas = document.createElement("canvas");
-  canvas.width = 1024;
+  canvas.width = shadeWidth * 2;
   canvas.height = 4096;
   const c = canvas.getContext("2d");
   c.fillStyle = "white";
@@ -218,7 +219,7 @@ export function snowSurface(
         .replace(
           "#include <map_fragment>",
           `
-        vec2 p=vMapUv*vec2(512.,${shadeLength}.)-vec2(256.,64.);
+        vec2 p=vMapUv*vec2(${shadeWidth}.,${shadeLength}.)-vec2(256.,64.);
         vec3 mask=texture2D(map,vMapUv).rgb;
         float shade=1.-max(max(mask.r,mask.g),mask.b);
         vec3 paint=mask/max(.02,1.-shade);

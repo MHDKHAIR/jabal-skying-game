@@ -1,7 +1,16 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Group, MeshBasicMaterial } from "three";
-import { finish, surface, park, lips } from "../src/mountain.js";
+import {
+  finish,
+  surface,
+  park,
+  lips,
+  eastLimit,
+  kestrel,
+  saddleX,
+  shadeWidth,
+} from "../src/mountain.js";
 import { snowGrid, streamSnow } from "../src/terrain.js";
 
 function mountain() {
@@ -30,7 +39,7 @@ test("all strip borders match vertex for vertex across mixed detail and rider cr
       if (Math.abs(offset) < 1) {
         assert.equal(a.stride, 1);
         assert.equal(b.stride, 1);
-        for (const x of [-153, park.x, 0, 61]) {
+        for (const x of [-153, park.x, 0, 61, saddleX, kestrel.x, eastLimit]) {
           assert.ok(
             Math.abs(height(x, d - 0.001) - height(x, d + 0.001)) < 0.01,
           );
@@ -40,6 +49,23 @@ test("all strip borders match vertex for vertex across mixed detail and rider cr
     }
   }
   assert.ok(pairs.has("1/2") && pairs.has("2/4"));
+});
+
+test("the eastern face has continuous snow, shadows and close ground contacts", () => {
+  const { chunks, update, height } = mountain();
+  for (const chunk of chunks) {
+    const d = chunk.start + 64;
+    update(d, 0, false);
+    const { xs, geometry } = chunk.strip;
+    assert.ok(xs.at(-1) > eastLimit);
+    for (const [i, x] of xs.entries()) {
+      const u = geometry.attributes.uv.getX(i);
+      assert.ok(u >= 0 && u <= 1);
+      assert.ok(Math.abs(u * shadeWidth - 256 - x) < 0.0001);
+    }
+    for (let x = saddleX; x <= eastLimit; x += 2)
+      assert.ok(Math.abs(height(x, d) - surface(x, d)) < 0.12);
+  }
 });
 
 test("flight prefetch, seek and return preserve takeoffs and release old buffers", () => {

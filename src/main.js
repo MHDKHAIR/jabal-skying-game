@@ -33,6 +33,10 @@ import {
   ice,
   finish,
   altitude,
+  westLimit,
+  eastLimit,
+  saddleX,
+  kestrel,
   surface,
   gates,
   lips,
@@ -911,7 +915,9 @@ function updateRunHud() {
           : "A / D  Turn toward your gear    ·    W  Walk";
   else if (atCliff(run))
     hint = run.bags
-      ? "Wingsuit · Aim for the orange rings"
+      ? run.x > 0
+        ? "Wingsuit · Bank right toward " + kestrel.name
+        : "Wingsuit · Aim for the orange rings"
       : "Refill at Summit by lift from High Pass";
   else if (run.travel !== "ski")
     hint = touch ? "" : "W / S  Walk    ·    A / D  Turn    ·    Shift  Faster";
@@ -921,7 +927,10 @@ function updateRunHud() {
       (cornices.includes(feature)
         ? " · " + Math.ceil(feature.d - run.d) + " m · Ride straight"
         : " · Stay between the walls");
-  else if (Math.abs(run.x) > 199) hint = "Turn back toward the trails";
+  else if (run.x < westLimit + 7 || run.x > eastLimit - 7)
+    hint = "Turn back toward the trails";
+  else if (run.x > saddleX && run.d < 350)
+    hint = kestrel.name + " · Steer left toward Eagle Ridge";
   else if (spot)
     hint =
       "Ramp in " +

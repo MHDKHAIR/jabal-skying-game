@@ -5,7 +5,8 @@ import {
   firstTree,
   gates,
   ledgeHeight,
-  limit,
+  westLimit,
+  eastLimit,
   lips,
   surface,
 } from "./mountain.js";
@@ -157,7 +158,7 @@ export function fly(r, k, snow, dt) {
     r.speed += ((glide ? glideSpeed : 0) - r.speed) * (1 - Math.exp(-dt * 1.8));
     if (glide) {
       const travel = r.speed * dt;
-      r.x = clamp(r.x + travel * Math.sin(r.turn), -limit, limit);
+      r.x = clamp(r.x + travel * Math.sin(r.turn), westLimit, eastLimit);
       r.d = Math.min(finish, r.d + travel * Math.cos(r.turn));
       r.flightDistance += travel;
       while (rings[r.ringIndex]?.d <= r.d) r.ringIndex++;
@@ -195,7 +196,7 @@ export function fly(r, k, snow, dt) {
   const advance = r.speed * Math.cos(r.pitch) * dt;
   const prevD = r.d,
     prevX = r.x;
-  r.x = clamp(r.x + advance * Math.sin(r.turn), -limit, limit);
+  r.x = clamp(r.x + advance * Math.sin(r.turn), westLimit, eastLimit);
   r.d = Math.min(finish, r.d + advance * Math.cos(r.turn));
   const floor = surface(r.x, r.d);
   const boost = r.cliff

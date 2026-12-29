@@ -1,12 +1,20 @@
 # JABAL · Alpine Sports
 
-A browser game prototype for skiing, snowboarding and wingsuit flying set on a fictional mountain inspired by Zermatt, Switzerland. Ride 4.8 km from summit to valley across five connected trails. The 24 red gates, 12 park ramps and 12 aerial rings are optional. Change sports on the mountain and keep exploring after each challenge.
+A browser game prototype for skiing, snowboarding and wingsuit flying across two connected peaks inspired by Zermatt, Switzerland. Ride 4.8 km to the valley on one of five resort trails or through the powder below Kestrel Peak. The 24 red gates, 12 park ramps and 12 aerial rings are optional. Change sports on the mountain and keep exploring after each challenge.
 
 See the [release roadmap](ROADMAP.md) for upcoming milestones and the [game design](GAME_DESIGN.md) for the planned v1.0 experience.
 
-## v1.0-alpha.3 · West Shoulder
+## v1.0-alpha.4 development · Kestrel Peak
 
-This release is **1.0.0-alpha.3**. Saved profiles from v0.9.9 remain compatible.
+This branch contains **1.0.0-alpha.4.dev.1**. The latest release is **v1.0-alpha.3**. Saved profiles from v0.9.9 remain compatible.
+
+Open **Map → Kestrel Peak** to start between the teal banners at 3,848 m. Both peaks share one continuous snow surface. Only the Zermatt region is playable in this build.
+
+- **Cross to Eagle Ridge.** Choose skis or press **G** for a snowboard, then press **1** to ride. Coast for about 12 seconds. Hold **A** or the left arrow for about 12 seconds in sun or 16 seconds in snow. Release as you reach the blue trail markers.
+- **Fly the other way.** Choose **Map → East Cliff** with a parachute available. Press **L** or tap **Wingsuit** and hold right through automatic deployment. After about ten seconds you should touch down on Kestrel’s west face.
+- **Ride the glade.** From Kestrel Peak, go straight through the banners and keep the trees on either side. This free ride reaches the valley without starting the resort timer.
+
+### West Shoulder
 
 Choose **Snowy**, start playing and open **Map → West Shoulder**. You arrive in boots. Walk with **W** and press **B** to hide the skis for a better look. After about ten seconds, look for snow on your helmet, hood, pack, sleeves and trousers. Switch to **Sunny** in Pause to watch it shed. Drag and scroll to inspect the new boot buckles, tread and raised rims around each print. Try the same walk on Slalom for shallower prints.
 
@@ -69,7 +77,7 @@ Select **Play** to start on skis. Weather, traffic, achievements and the replay 
 4. Ride on from the landing point. To try the park, head left of Slalom near **Midway** or use **Map → Freestyle Park**. In boots, choose **Get board** or press **G**, then **1** to ride. Queue a backflip with **F** or tap **Backflip** before the blue arrows.
 5. Ride the lift back to **Summit** to refill. Hold **Shift** or **Tuck** on a groomed slope. **Above 80 km/h**, press **L** or tap **Wingsuit** to launch from snow. **Space** or **Jump** still makes an ordinary jump.
 
-A result appears as you finish each challenge. A timed descent starts on skis or snowboard at the top. Gates are optional. Walking, swapping equipment, recovering to a trail, fast travel, taking a lift or launching a wingsuit ends that timed attempt. Return to a summit trailhead to start another. Park points count tricks off the marked ramps. A mixed-gear park attempt displays a score without setting a sport record. Flight points are tracked separately and a valley landing qualifies for a flight best. The new 4.8 km times have their own save fields so earlier 2.4 km times stay separate.
+A result appears as you finish each challenge. A timed descent starts on skis or snowboard at the resort summit. Gates are optional. Walking, swapping equipment, recovering to a trail, fast travel, taking a lift or launching a wingsuit ends that timed attempt. Return to a summit trailhead to start another. Park points count tricks off the marked ramps. A mixed-gear park attempt displays a score without setting a sport record. Flight points are tracked separately and a valley landing qualifies for a flight best. The new 4.8 km times have their own save fields so earlier 2.4 km times stay separate.
 
 Design reference — [Ubisoft’s overview of Steep](https://www.ubisoft.com/en-us/games/steep) describes free route choice across several sports and optional challenges. The speed threshold and two-bag flight rules are specific to JABAL.
 

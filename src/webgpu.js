@@ -57,7 +57,7 @@ import {
   reflect,
   normalize,
 } from "three/tsl";
-import { lake, park, parkEnd, shadeLength } from "./mountain.js";
+import { lake, park, parkEnd, shadeLength, shadeWidth } from "./mountain.js";
 export { WebGPURenderer } from "three/webgpu";
 
 // Feed the same live or replay state to both material systems.
@@ -360,7 +360,7 @@ export function snow(
   mat.userData.storm = { value: 0 };
   const storm = live(mat.userData.storm);
   const quality = live(detail);
-  const p = uv().mul(vec2(512, shadeLength)).sub(vec2(256, 64));
+  const p = uv().mul(vec2(shadeWidth, shadeLength)).sub(vec2(256, 64));
   const { lateral, width } = trail(p);
   const mask = texture(map).rgb;
   const light = max(max(mask.r, mask.g), mask.b);

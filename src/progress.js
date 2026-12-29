@@ -1,12 +1,13 @@
 import { weatherChoice } from "./weather.js";
+import { kestrel } from "./mountain.js";
 export const goals = [
   ["First tracks", "Ride 100 m in one run", 100, (r) => r.distance >= 100],
   ["Air time", "Land a jump", 100, (r) => r.bestAir > 0],
   [
     "Into the trees",
-    "Venture 70 m from the centre",
+    "Venture 70 m from either summit line",
     150,
-    (r) => Math.abs(r.x) >= 70,
+    (r) => Math.min(Math.abs(r.x), Math.abs(r.x - kestrel.x)) >= 70,
   ],
   [
     "Gate keeper",

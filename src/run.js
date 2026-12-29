@@ -9,7 +9,10 @@ import {
   powderDepth,
   clamp,
   finish,
-  limit,
+  westLimit,
+  eastLimit,
+  saddleX,
+  kestrel,
   gates,
   line,
   surface,
@@ -119,6 +122,7 @@ export function recover(run) {
     return;
   }
   const centres = lanes.map((n) => line(run.d, n));
+  centres.push(kestrel.x);
   if (inPark(run.x, run.d, 20)) centres.push(park.x);
   run.downhillStart = null;
   run.x = centres.sort((a, b) => Math.abs(a - run.x) - Math.abs(b - run.x))[0];
@@ -364,7 +368,7 @@ function advanceRun(r, k, snow, dt) {
   // Ease from the upright walking stance to the downhill tuck over a few beats.
   r.stance += (Number(r.travel === "ski") - r.stance) * (1 - Math.exp(-dt * 8));
   if (r.travel !== "ski") return walk(r, k, snow, dt);
-  if (r.downhillStart === null && r.d <= 18) {
+  if (r.downhillStart === null && r.d <= 18 && r.x < saddleX) {
     r.downhillStart = r.time - dt;
     r.startHits = r.hits;
     r.passed = r.gateIndex = 0;
@@ -391,8 +395,8 @@ function advanceRun(r, k, snow, dt) {
     oldX = r.x;
   r.x += Math.sin(r.turn) * r.speed * dt;
   r.d = Math.min(finish, r.d + Math.cos(r.turn) * r.speed * dt);
-  if (Math.abs(r.x) > limit) {
-    r.x = clamp(r.x, -limit, limit);
+  if (r.x < westLimit || r.x > eastLimit) {
+    r.x = clamp(r.x, westLimit, eastLimit);
     r.turn = 0;
     r.speed *= 0.97;
   }

@@ -9,7 +9,9 @@ import {
   caveWall,
   clamp,
   finish,
-  limit,
+  westLimit,
+  eastLimit,
+  kestrel,
   line,
   powderDepth,
   surface,
@@ -41,6 +43,7 @@ export const destinations = [
   ...caves.map((c) => ({ ...c, d: c.d - 54 })),
   ...cornices.map((c) => ({ ...c, d: c.d - 58 })),
   shoulder,
+  kestrel,
 ];
 export const chalets = stations.flatMap(({ x, d }, i) =>
   [
@@ -244,7 +247,7 @@ export function walk(r, k, snow, dt) {
     (1 + Math.max(0, forward * slope));
   r.walkSpeed += (target - r.walkSpeed) * (1 - Math.exp(-13 * dt));
   if (Math.abs(r.walkSpeed) < 0.008) r.walkSpeed = 0;
-  const x = clamp(r.x + dx * r.walkSpeed * dt, -limit, limit),
+  const x = clamp(r.x + dx * r.walkSpeed * dt, westLimit, eastLimit),
     d = clamp(r.d + dd * r.walkSpeed * dt, 0, finish);
   while (r.treeIndex > 0 && trees[r.treeIndex - 1].d > d - 2) r.treeIndex--;
   while (trees[r.treeIndex]?.d < d - 2) r.treeIndex++;

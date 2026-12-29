@@ -1,4 +1,11 @@
-import { clamp, finish, limit, surface, trees } from "./mountain.js";
+import {
+  clamp,
+  finish,
+  westLimit,
+  eastLimit,
+  surface,
+  trees,
+} from "./mountain.js";
 import { walkable } from "./resort.js";
 
 export const riseSeconds = 1.4;
@@ -26,12 +33,16 @@ export function collectGear(r) {
 // walkable snow near the hips, then keep every pickup reachable on foot.
 function site(r, hips) {
   const probe = { treeIndex: 0 };
-  const x = clamp(hips.x, -limit, limit),
+  const x = clamp(hips.x, westLimit, eastLimit),
     d = clamp(-hips.z, 0, finish - 0.1);
   while (trees[probe.treeIndex]?.d < d - 32) probe.treeIndex++;
   function clear(x, d) {
     return (
-      Math.abs(x) <= limit && d >= 0 && d < finish && walkable(probe, x, d)
+      x >= westLimit &&
+      x <= eastLimit &&
+      d >= 0 &&
+      d < finish &&
+      walkable(probe, x, d)
     );
   }
   for (let radius = 0; radius <= 18; radius += 0.4) {

@@ -10,7 +10,8 @@ import {
   ice,
   lake,
   park,
-  limit,
+  westLimit,
+  eastLimit,
   shoulder,
   powderDepth,
   trailOffset,
@@ -137,7 +138,8 @@ test("cliff faces stay outside the playable corridor on both sides of every chun
     for (let i = 0; i <= 32; i++)
       for (const side of [-1, 1]) {
         const [x, y, z] = ridgePoint(side, d, i / 32);
-        assert.ok(x * side > limit && Number.isFinite(y));
+        assert.ok(side === 1 ? x > eastLimit : x < westLimit);
+        assert.ok(Number.isFinite(y));
         assert.equal(z, -d);
       }
 });

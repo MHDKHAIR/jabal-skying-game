@@ -373,6 +373,27 @@ async function play(page, url, touch, route, webgpu) {
   assert.ok(Number(await find("#speed").textContent()) > 10);
   assert.deepEqual(errors, []);
   console.log("Snowy West Shoulder traverse and Glacier Drop landing passed");
+
+  await visit("Kestrel Peak");
+  if (touch) await hit(find("[data-travel=ski]"));
+  else await press("1");
+  await advance(90);
+  assert.match(await find("#hint").textContent(), /Kestrel Peak/);
+  await hold("left", 120);
+  await advance(24);
+  assert.ok(await find("#depth").isHidden());
+  assert.equal(await find(".hud.recovering").count(), 0);
+  assert.ok(Number(await find("#speed").textContent()) > 10);
+
+  await visit("East Cliff");
+  if (touch) await action("launch");
+  else await press("l");
+  await hold("right", 80);
+  assert.equal(await find(".hud.wing").count(), 0);
+  await advance(16);
+  assert.match(await find("#hint").textContent(), /Kestrel Peak/);
+  assert.deepEqual(errors, []);
+  console.log("Kestrel Peak to Eagle Ridge and East Cliff flight back passed");
 }
 
 const route = descent();

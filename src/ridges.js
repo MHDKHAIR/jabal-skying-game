@@ -1,11 +1,12 @@
 import * as T from "three";
-import { surface } from "./mountain.js";
+import { surface, westLimit, eastLimit } from "./mountain.js";
 
 // Continuous in world coordinates, including where adjacent terrain chunks meet.
 // A broad glacial valley, buttresses and fractured strata at progressively smaller scales.
 function ridgeRow(side, d) {
   const a = d + side * 323;
-  const toe = 216 + 6 * Math.sin(a * 0.031) + 4 * Math.sin(a * 0.09);
+  const edge = side === 1 ? eastLimit : -westLimit;
+  const toe = edge + 10 + 6 * Math.sin(a * 0.031) + 4 * Math.sin(a * 0.09);
   const crag =
     0.5 +
     0.26 * Math.cos(0.032 * a) +

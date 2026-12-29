@@ -5,6 +5,7 @@ import {
   parkEnd,
   cornices,
   shoulder,
+  kestrel,
   lake,
   altitude,
   line,
@@ -16,7 +17,7 @@ import { icon } from "./icons.js";
 
 // Schematic scale stretches the cross-slope axis to separate the five runs.
 export function resortMap(r) {
-  const x = (v) => 184 + v * 0.88,
+  const x = (v) => 146 + v * 0.59,
     y = (d) => 58 + (398 * d) / finish;
   const trails = routes
     .map(({ lane, color }, i) => {
@@ -47,22 +48,44 @@ export function resortMap(r) {
     ? `<circle cx="${x(r.x)}" cy="${y(r.d)}" r="13" fill="#fa422458"/><circle cx="${x(r.x)}" cy="${y(r.d)}" r="7" fill="#ff4529" stroke="white" stroke-width="3"/>`
     : "";
   const stops = stations.length;
-  const pick = (p, i) =>
-    `<button data-action="visit" data-place="${i}">${i < stops ? icon("CableCar") : i >= stops + routes.length ? icon(p === park ? "Wind" : p.name.endsWith("Cliff") ? "Mountain" : "Snowflake") : '<b style="background:' + routes[i - stops].color + '">' + (i + 1 - stops) + "</b>"}${p.name}<small>${Math.round(altitude + height(p.x, p.d))} m</small></button>`;
-  return `<div class="atlas"><figure><svg viewBox="0 0 368 490" aria-label="4.8 km descent with five trails, five lift stops, two cliffs and a freestyle park" role="img">
- <rect width="368" height="490" fill="#dcecf4"/>${contour}${trails}
+  function pick(p) {
+    const i = destinations.indexOf(p);
+    const route = routes[i - stops];
+    let symbol = "Snowflake";
+    if (i < stops) symbol = "CableCar";
+    else if (p === park) symbol = "Wind";
+    else if (p === kestrel || p.name.endsWith("Cliff")) symbol = "Mountain";
+    const badge = route
+      ? `<b style="background:${route.color}">${i + 1 - stops}</b>`
+      : icon(symbol);
+    return `<button data-action="visit" data-place="${i}">${badge}${p.name}<small>${Math.round(altitude + height(p.x, p.d))} m</small></button>`;
+  }
+  return `<div class="atlas"><figure><svg viewBox="0 0 400 490" aria-label="Kestrel Peak connects to Eagle Ridge above the five resort trails and lift stops" role="img">
+ <rect width="400" height="490" fill="#dcecf4"/>${contour}
+ <g transform="translate(${x(kestrel.x)} ${y(kestrel.d)})">
+   <path d="M0 0 Q-75 38 -83 112 T-55 235 T-68 348 L-34 398 H52 V68 Z" fill="#c1dce9" opacity=".65"/>
+   <path d="M0 0 C-35 57 -6 92 -37 146 S-6 267 -47 338 Q-14 283 -12 246 T0 170 Q-8 113 6 79 Z" fill="#9dbfd3" opacity=".65"/>
+   <path d="M0 0 Q-60 -12 ${x(line(100, 2)) - x(kestrel.x)} 9" fill="none" stroke="#286581" stroke-width="3" stroke-dasharray="5 4"/>
+   <path d="M-14 8L0 -14L14 8Z" fill="#007c86" stroke="white" stroke-width="2"/>
+   <text x="-5" y="-25" text-anchor="middle" fill="#102642">${kestrel.name}</text>
+ </g>${trails}
  <g transform="translate(${x(lake.x)} ${y(lake.d)})"><ellipse rx="27" ry="10" fill="#6ecce6" stroke="#fff" stroke-width="2"/><rect x="9" y="-11" width="96" height="22" rx="7" fill="#095976"/><text x="17" y="4" fill="white" font-size="12">${lake.name}</text></g>
  <path d="M${x(36)} ${y(stations[0].d)}V${y(stations.at(-1).d)}" stroke="#203b53" stroke-width="3" stroke-dasharray="4 4"/>${lift}
  <path d="M${x(park.x)} ${y(park.d)}V${y(parkEnd)}" stroke="#126597" stroke-width="6" stroke-dasharray="9 3" />
  <g transform="translate(${x(park.x)} ${y(park.d)})"><rect x="-105" y="-15" width="105" height="21" rx="6" fill="#126597"/><text font-size="12" fill="white" x="-98" y="0">Freestyle Park</text></g>
  ${cliffs.map((p) => `<g transform="translate(${x(p.x)} ${y(p.d)})"><path d="M-7 5L0 -7L7 5Z" fill="#eb4922" stroke="white" stroke-width="2"/><text y="19" font-size="12" text-anchor="middle" fill="#102642" stroke="#edf7ff" stroke-width="3" paint-order="stroke">${p.name}</text></g>`).join("")}
- ${[...caves, ...cornices, shoulder].map((p) => `<g transform="translate(${x(p.x)} ${y(p.d)})"><circle r="9" fill="#102642" stroke="white" stroke-width="2"/><path d="${caves.includes(p) ? "M-4 4V0a4 4 0 0 1 8 0V4" : "M-5 3L0 -3L5 3"}" fill="none" stroke="white" stroke-width="2"/><text x="${p.x < 0 ? 13 : -13}" text-anchor="${p.x < 0 ? "start" : "end"}" y="4" font-size="12" fill="#102642" stroke="#edf7ff" stroke-width="3" paint-order="stroke">${p.name}</text></g>`).join("")}${pin}
- </svg></figure><div class="destinations"><h3>Lift stations</h3>${destinations.slice(0, stops).map(pick).join("")}<h3>Trailheads</h3>${destinations
+ ${[...caves, ...cornices, shoulder].map((p) => `<g transform="translate(${x(p.x)} ${y(p.d)})"><circle r="9" fill="#102642" stroke="white" stroke-width="2"/><path d="${caves.includes(p) ? "M-4 4V0a4 4 0 0 1 8 0V4" : "M-5 3L0 -3L5 3"}" fill="none" stroke="white" stroke-width="2"/><text x="13" y="4" font-size="12" fill="#102642" stroke="#edf7ff" stroke-width="3" paint-order="stroke">${p.name}</text></g>`).join("")}${pin}
+ </svg></figure><div class="destinations">
+ <h3>Summits</h3>${pick(destinations[0])}${pick(kestrel)}
+ <h3>Lift stations</h3>${destinations.slice(1, stops).map(pick).join("")}
+ <h3>Trailheads</h3>${destinations
    .slice(stops, stops + routes.length)
-   .map((p, i) => pick(p, i + stops))
-   .join("")}<h3>Landmarks</h3>${destinations
+   .map(pick)
+   .join("")}
+ <h3>Landmarks</h3>${destinations
    .slice(stops + routes.length)
-   .map((p, i) => pick(p, i + stops + routes.length))
+   .filter((p) => p !== kestrel)
+   .map(pick)
    .join("")}</div></div>
  <p>Fast travel ends the attempt. Arrive in boots. ${r.bags ? "Use Wingsuit at either cliff." : "Refill bags on the lift from High Pass to Summit."}</p>`;
 }

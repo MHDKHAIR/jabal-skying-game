@@ -13,7 +13,11 @@ export const parkEnd = lips.at(-1) + 100;
 export function inPark(x, d, width = 13) {
   return d >= park.d && d <= parkEnd && Math.abs(x - park.x) <= width;
 }
-export const limit = 206;
+export const westLimit = -206;
+export const eastLimit = 398;
+export const shadeWidth = eastLimit - westLimit + 100;
+export const kestrel = { name: "Kestrel Peak", x: 348, d: 0 };
+export const saddleX = 212;
 export const altitude = 3100 + 0.29 * upper;
 export const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 export function random(seed) {
@@ -120,7 +124,24 @@ export function height(x, d) {
     smooth((parkEnd + 40 - d) / 40);
   return natural + (parkBase(x - park.x, d) + ramp(x, d) - natural) * blend;
 }
+// A broad west face above Eagle Ridge. The crest winds away from the
+// summit and flattens into a wooded basin near the valley floor.
+function kestrelFace(x, d) {
+  const crest = kestrel.x + 8 + 14 * Math.sin(d / 133) - 9 * Math.sin(d / 69);
+  const flank = (x - crest) / (x < crest ? 166 : 95);
+  const rise = 12 + 40 * smooth(1 - d / 1050) + 6 * Math.sin(d / 195);
+  const folds =
+    3.2 * Math.sin(x / 23 + d / 53) + 1.6 * Math.cos(x / 16 - d / 34);
+  return (
+    -0.29 * d +
+    2.4 * Math.sin(d / 39) +
+    smooth((finish - d) / 550) *
+      (rise * smooth(1 - Math.abs(flank)) + folds * smooth(d / 360)) +
+    0.003 * Math.max(0, x - eastLimit + 12) ** 2
+  );
+}
 function terrain(x, d) {
+  if (x >= saddleX) return kestrelFace(x, d);
   const base = slope(x, d) + drift(x, d) + shoulderRise(x, d);
   // Rounded snow banks break up the valley between runs. Taper them to
   // zero at the piste, around the cable and in the station plazas.
@@ -139,6 +160,10 @@ function terrain(x, d) {
     (2.6 +
       1.65 * Math.sin(x * 0.13 + d * 0.057) +
       1.28 * Math.sin(x * 0.088 - d * 0.107));
+  if (x > 180) {
+    const blend = smooth((x - 180) / (saddleX - 180));
+    return (base + bank) * (1 - blend) + kestrelFace(x, d) * blend;
+  }
   if (Math.abs(d - lake.d) > 64 || Math.abs(x - lake.x) > 93)
     return base + bank;
   const land = smooth((shore(x, d) - 1.1) / 1.42);
@@ -330,6 +355,35 @@ for (const tree of trees) {
         : "fir";
   tree.width = crownWidth[tree.kind] + 0.065 * Math.cos(d * 7);
 }
+
+// Clear the upper saddle after assigning species so existing tree models
+// elsewhere stay deterministic. Farther down, leave a glade below the peak.
+const easternForest = random(418);
+for (let i = trees.length - 1; i >= 0; i--) {
+  const { x, d } = trees[i];
+  if (x > 138 && d < 380 + 34 * Math.sin(x / 17)) trees.splice(i, 1);
+}
+for (let row = 350; row < finish; row += 8) {
+  for (let col = 240; col < eastLimit + 12; col += 8) {
+    const x = col + 4 * easternForest(),
+      d = row + 4 * easternForest();
+    const density = 0.31 + 0.19 * Math.cos(x / 20 + d / 43);
+    if (
+      easternForest() > density * smooth((d - 350) / 330) ||
+      Math.abs(x - kestrel.x) < 14 + 5 * Math.sin(d / 41)
+    )
+      continue;
+    const kind = easternForest() < 0.68 ? "larch" : "fir";
+    trees.push({
+      x,
+      d,
+      h: 4 + 8 * easternForest(),
+      kind,
+      width: crownWidth[kind],
+    });
+  }
+}
+trees.sort((a, b) => a.d - b.d);
 
 // A straight park line with space on either side to bypass the jumps.
 // The same surface is sampled by the ski contacts and the visible snow mesh.
