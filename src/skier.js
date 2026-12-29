@@ -132,6 +132,18 @@ function limbs(parent, style, s) {
   );
   const shin = segment(
     clothing("Gaiter", ({ loft, cord, oval }) => {
+      // The cuff pivots about the ankle inside the shell and overlaps
+      // the trouser hem even when the sole is pitched up a steep slope.
+      loft(black, [
+        [-0.018, 0.057, 0.063],
+        [0.028, 0.066, 0.074],
+        [0.064, 0.07, 0.08],
+        [0.112, 0.07, 0.079],
+      ]);
+      loft(accent, [
+        [0.054, 0.071, 0.081],
+        [0.067, 0.072, 0.082],
+      ]);
       loft(
         (t, a) =>
           t < 0.12 || (Math.cos(a) < -0.58 && t < 0.44) ? black : pants,

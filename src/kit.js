@@ -494,31 +494,14 @@ export function boot(parent, style, s) {
         ],
         along,
       );
-      loft(
-        black,
-        [
-          [0.141, 0.062, 0.085],
-          [0.204, 0.065, 0.077, -0.009],
-          [0.268, 0.069, 0.078, -0.026],
-          [0.307, 0.071, 0.077, -0.039],
-        ],
-        { power: 0.82 },
-      );
-      // Hinged ankle cuff, heel counter and buckles over the instep.
+      // Round off the heel at the ankle hinge. The cuff moves with the shin.
       loft(
         trim,
         [
           [0.15, 0.063, 0.084],
           [0.188, 0.069, 0.086, -0.004],
-          [0.24, 0.07, 0.079, -0.018],
-        ],
-        { power: 0.8 },
-      );
-      loft(
-        accent,
-        [
-          [0.213, 0.071, 0.082, -0.011],
-          [0.226, 0.071, 0.081, -0.014],
+          [0.207, 0.058, 0.068, -0.011],
+          [0.218, 0.042, 0.048, -0.018],
         ],
         { power: 0.8 },
       );

@@ -580,13 +580,8 @@ export async function createView(target, initialQuality, requested) {
     const motion = player.pose(r, controls, dt, body, recorded?.motion);
     const root = player.root;
     root.visible = !r.ride;
-    root.rotation.set(
-      wing ? body.pitch : r.stance * body.pitch,
-      -turn,
-      wing ? body.bank : r.stance * body.bank,
-      "YXZ",
-    );
-    root.position.set(x, body.y + 0.017 - r.sink, -d);
+    root.quaternion.copy(body.rotation);
+    root.position.set(x, body.rootY, -d);
     if (air) {
       // Rotate the rigid skier and skis about the hips while keeping the camera upright.
       pivot
@@ -605,7 +600,7 @@ export async function createView(target, initialQuality, requested) {
     } else if (r.fall) {
       root.quaternion.identity();
       root.position.copy(r.fall.points.hips);
-    } else if (r.switchRide) root.rotateY(Math.PI);
+    }
     if (recorded) playbackFx.update(r, 0, motion.brake, cameraControl.active);
     else fx.update(r, dt, motion.brake, cameraControl.active);
     const { back, cameraY } = body;

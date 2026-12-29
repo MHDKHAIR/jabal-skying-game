@@ -2,6 +2,7 @@ import { Vector3, Euler, Quaternion } from "three";
 import { clamp } from "./mountain.js";
 import { idleMotion, warmAfter } from "./idle.js";
 import { rideYaw } from "./freestyle.js";
+import { strideLength } from "./resort.js";
 
 const vec = (...a) => new Vector3(...a);
 const unit = (v) => clamp(v, 0, 1);
@@ -168,6 +169,8 @@ function walkingPose(style, r, support) {
   const transfer = Math.sin(stride) * weight;
   const slope = Math.tan(r.pitch),
     cross = Math.tan(r.bank);
+  const climb = unit((r.pitch - 0.18) / 0.7);
+  const strideSpan = strideLength(r);
   const low = boots ? 0.056 : 0;
   const stance = r.stance ?? 0;
   const twist = r.sport === "board" ? stance : 0;
@@ -185,28 +188,34 @@ function walkingPose(style, r, support) {
           0.065 * Math.abs(slope) +
           rush * 0.028) +
       0.006 * idle.breath -
-      idle.flex,
-    0.02 + 0.012 * idle.shift,
+      idle.flex +
+      0.18 * climb,
+    0.02 + 0.012 * idle.shift + climb * (boots ? 0.06 : 0.13),
   );
   const feet = [-1, 1].map((s) => {
     const phase = footCycle(stride, s);
     const lift = phase.lift * weight;
-    const z = (phase.travel * (boots ? 1.3 : 1.58) * gait) / style.scale;
+    const z = (phase.travel * strideSpan * gait) / style.scale;
     const x = s * ((boots ? 0.113 : 0.155) + 0.024 * lift + 0.02 * pivot);
-    const roll = phase.roll * weight * (boots ? 0.36 : 0.055);
-    const floor =
-      support?.walkFloor && stance < 0.01
-        ? support.walkFloor(x, z, style.scale)
-        : x * cross - slope * z;
-    const foot = vec(
-      x,
-      floor -
-        low +
-        lift * (boots ? 0.135 + 0.035 * rush : 0.05) +
-        Math.abs(roll) * 0.11,
-      z,
-    );
-    const orient = q(r.pitch + roll, -s * (boots ? 0.072 : 0.009), r.bank);
+    const roll =
+      phase.roll * weight * (boots ? 0.36 : 0.055) * (1 - 0.7 * climb);
+    const rise = lift * (boots ? 0.135 + 0.035 * rush : 0.05);
+    const toeOut = -s * (boots ? 0.072 : 0.009);
+    const foot = vec(x, 0, z);
+    const orient = q(r.pitch + roll, toeOut, r.bank);
+    if (support?.plant && !r.stun)
+      support.plant(foot, orient, style.scale, 0, toeOut, rise, roll);
+    else foot.y = x * cross - slope * z - low + rise + Math.abs(roll) * 0.11;
+    // A touring binding holds the toe and lets the heel lift independently.
+    let board, boardRotation;
+    if (!boots && climb) {
+      board = foot.clone();
+      boardRotation = orient.clone();
+      const toe = vec(0, 0.056, -0.18);
+      foot.add(toe.clone().applyQuaternion(orient));
+      orient.multiply(q(-0.72 * climb, 0, 0));
+      foot.sub(toe.applyQuaternion(orient));
+    }
     const ankle = vec(0, 0.154, -0.02).applyQuaternion(orient).add(foot);
     const socket = vec(
       s * 0.102 * style.build,
@@ -222,7 +231,7 @@ function walkingPose(style, r, support) {
       hips.y,
       ankle.y - socket.y + Math.sqrt(Math.max(0.1, reach2)),
     );
-    return { s, foot, orient, ankle, socket };
+    return { s, foot, orient, ankle, socket, board, boardRotation };
   });
   const spine = q(
     -0.07 -
@@ -240,8 +249,10 @@ function walkingPose(style, r, support) {
     0.1 * swing + 0.92 * twist + idle.glance,
     0.03 * transfer,
   );
-  const sides = feet.map(({ s, foot, orient, ankle, socket }) => {
-    const leg = bend(ankle, socket.add(hips), vec(0.1 * s, 0, -1), 0.43, 0.452);
+  const sides = feet.map((side) => {
+    const { s, ankle, socket } = side;
+    const guide = vec((0.1 + 0.32 * climb) * s, 0, -1);
+    const leg = bend(ankle, socket.add(hips), guide, 0.43, 0.452);
     const shoulder = vec(
       s * 0.196 * style.build,
       0.472 + 0.045 * idle.squeeze + 0.009 * idle.breath,
@@ -271,8 +282,10 @@ function walkingPose(style, r, support) {
     const poleDrop = wrist.y - 0.024 - Math.max(0, -arc) * 0.11 + 0.39 * slope;
     return {
       s,
-      foot,
-      orient,
+      foot: side.foot,
+      orient: side.orient,
+      board: side.board,
+      boardRotation: side.boardRotation,
       ankle,
       knee: leg.joint,
       hip: leg.end,
@@ -493,7 +506,8 @@ function snowboardPose(style, r, m, support) {
   const board = vec(0, 0.01, 0),
     boardRotation = q(0, -skid, -edge * 0.47);
   support?.plant(board, boardRotation, style.scale, edge, -skid);
-  board.y += 0.068 * Math.abs(edge) + 0.07 * m.compact;
+  if (!support || r.air) board.y += 0.068 * Math.abs(edge);
+  board.y += 0.07 * m.compact;
   const deckYaw = q(0, -skid, 0);
   const pressure = 0.04 * glide + 0.038 * toe - 0.058 * m.brake * glide;
   const hips = vec(

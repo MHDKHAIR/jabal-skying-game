@@ -311,6 +311,13 @@ export function pivotSteps(r, turning, dt) {
   if (turning) r.stride += dt * 7.4;
 }
 
+// Shorten uphill steps in horizontal space as the vertical climb grows.
+// The animation and bootprint cadence use the same distance per cycle.
+export function strideLength(r) {
+  const grade = Math.abs(Math.tan(r.pitch));
+  return (r.travel === "tour" ? 1.58 : 1.3) / (1 + 0.85 * grade);
+}
+
 export function walk(r, k, snow, dt) {
   const tour = r.travel === "tour";
   const steer = k.steer ?? Number(!!k.right) - Number(!!k.left);
@@ -344,7 +351,7 @@ export function walk(r, k, snow, dt) {
   const dist = Math.hypot(r.x - ox, r.d - od);
   r.speed = dist / dt;
   r.walked += dist;
-  r.stride += (dist * Math.sign(r.walkSpeed) * Math.PI) / (tour ? 0.79 : 0.65);
+  r.stride += (dist * Math.sign(r.walkSpeed) * 2 * Math.PI) / strideLength(r);
   pivotSteps(r, !!steer && r.speed < 0.12, dt);
   r.gait += (Math.min(1, r.speed * 1.1) - r.gait) * (1 - Math.exp(-dt * 12));
   // Passing a gate or lip on foot cannot earn a point or block the next one.

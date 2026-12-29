@@ -1,5 +1,5 @@
 import { interpolateFall } from "./fall.js";
-import { Euler, Quaternion } from "three";
+import { Euler, Quaternion, Vector3 } from "three";
 import { clamp, surface } from "./mountain.js";
 
 // The display can receive zero, one or several simulation ticks per frame.
@@ -116,8 +116,40 @@ export function bodyFilter() {
   };
 }
 
+// Running surfaces in model space [distance towards nose, half width, rise].
+// The upturned tips can clear the snow without lifting the whole binding.
+const skiBase = [
+  [-0.78, 0.055, 0.025],
+  [-0.65, 0.057, 0.004],
+  [-0.3, 0.048, 0],
+  [0, 0.043, 0],
+  [0.3, 0.05, 0],
+  [0.55, 0.054, 0],
+  [0.795, 0.061, 0.009],
+  [0.95, 0.063, 0.043],
+  [1.05, 0.03, 0.11],
+];
+const boardBase = [
+  [-0.77, 0.12, 0.054],
+  [-0.69, 0.153, 0.013],
+  [-0.59, 0.15, -0.002],
+  [-0.3, 0.14, 0],
+  [0, 0.127, 0],
+  [0.3, 0.14, 0],
+  [0.59, 0.15, -0.002],
+  [0.69, 0.153, 0.013],
+  [0.77, 0.12, 0.054],
+];
+const sole = [
+  [-0.094, 0.05, 0.056],
+  [0.04, 0.05, 0.056],
+  [0.18, 0.05, 0.056],
+  [0.207, 0.03, 0.078],
+];
+
 export function suspension() {
   const filter = bodyFilter();
+  const point = new Vector3();
   return (r, dt, height, recorded) => {
     const {
       pitch: bodyPitch,
@@ -126,16 +158,16 @@ export function suspension() {
       cameraY,
       back,
     } = recorded ?? filter(r, dt);
-    const planted =
-      r.sport !== "wing" && !r.air && !r.stun && r.travel === "ski";
+    const planted = r.sport !== "wing" && !r.air && !r.stun && !r.ride;
+    const stance = r.sport === "wing" ? 1 : r.stance;
     const rotation = new Quaternion().setFromEuler(
-      new Euler(bodyPitch, -r.turn, bodyBank, "YXZ"),
+      new Euler(stance * bodyPitch, -r.turn, stance * bodyBank, "YXZ"),
     );
-    const facing = r.switchRide ? Math.PI : 0;
+    const facing = r.switchRide && !r.air ? Math.PI : 0;
     if (facing) rotation.multiply(new Quaternion(0, 1, 0, 0));
     const inverse = rotation.clone().invert();
 
-    function plant(foot, orient, scale, edge, brakeYaw) {
+    function plant(foot, orient, scale, edge, yawOffset, lift = 0, swing = 0) {
       if (!planted) return;
       // Transform each binding to world space. Read its own height, fore/aft
       // slope and camber from the same triangles that receive the tracks.
@@ -145,20 +177,38 @@ export function suspension() {
         .applyQuaternion(rotation);
       const x = r.x + offset.x,
         d = r.d - offset.z;
-      const yaw = r.turn - facing - brakeYaw;
+      const boots = r.travel === "boots";
+      const base = boots ? sole : r.sport === "board" ? boardBase : skiBase;
+      const yaw = r.turn - facing - yawOffset;
       const sx = Math.sin(yaw),
         sd = Math.cos(yaw);
       const sample = (f, b) => height(x + sx * f + sd * b, d + sd * f - sx * b);
-      const slope = Math.atan((sample(0.67, 0) - sample(-0.67, 0)) / 1.34);
+      const span = (boots ? 0.14 : 0.67) * scale;
+      const slope = Math.atan(
+        (sample(span, 0) - sample(-span, 0)) / (2 * span),
+      );
       const roll = Math.atan(
         ((sample(0, 0.17) - sample(0, -0.17)) * Math.cos(slope)) / 0.34,
       );
-      // Project along world up, leaving horizontal stance and edge lift intact.
-      offset.y = sample(0, 0) - y + 0.019 * Math.abs(edge);
+      // Rise onto the toe on steep climbs instead of forcing the ankle
+      // through the shin. Touring skis keep their full running length.
+      const pitch = (boots ? clamp(slope, -0.55, 0.35) : slope) + swing;
+      orient.setFromEuler(new Euler(pitch, -yaw, roll - 0.46 * edge, "YXZ"));
+      // Seat both edges against the rendered triangles. An edged deck,
+      // even on level ground, needs more clearance than a flat one.
+      let floor = -Infinity;
+      for (const [forward, width, rise] of base) {
+        for (let side = -1; side <= 1; side += 2) {
+          point
+            .set(side * width, rise, -forward)
+            .multiplyScalar(scale)
+            .applyQuaternion(orient);
+          floor = Math.max(floor, height(x + point.x, d - point.z) - point.y);
+        }
+      }
+      offset.y = floor - y + lift * scale;
       foot.copy(offset.applyQuaternion(inverse).divideScalar(scale));
-      orient
-        .setFromEuler(new Euler(slope, -yaw, roll - 0.46 * edge, "YXZ"))
-        .premultiply(inverse);
+      orient.premultiply(inverse);
     }
     function walkFloor(x, z, scale) {
       const sn = Math.sin(r.turn),
@@ -176,6 +226,9 @@ export function suspension() {
       pitch: bodyPitch,
       bank: bodyBank,
       y,
+      rotation,
+      // Powder depth affects travel, but the opaque snow mesh stays put.
+      rootY: y + 0.017 - Math.min(r.sink, 0.014),
       cameraY,
       back,
       plant,
