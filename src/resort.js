@@ -1,4 +1,6 @@
 import {
+  region,
+  loadMountain,
   cliffs,
   park,
   stationGap,
@@ -11,7 +13,7 @@ import {
   finish,
   westLimit,
   eastLimit,
-  kestrel,
+  eastPeak,
   line,
   powderDepth,
   surface,
@@ -20,31 +22,33 @@ import {
   lips,
 } from "./mountain.js";
 
-export const routes = [
-  { lane: -2, name: "Glacier", color: "#855ded" },
-  { lane: -1, name: "Larch Forest", color: "#16867d" },
-  { lane: 0, name: "Slalom", color: "#e33f25" },
-  { lane: 1, name: "Sun Bowl", color: "#1971ce" },
-  { lane: 2, name: "Eagle Ridge", color: "#9d4c86" },
-];
-export const stations = [
-  "Summit",
-  "High Pass",
-  "Midway",
-  "Alpine Village",
-  "Valley",
-].map((name, i) => ({ name, x: 36, d: 18 + i * stationGap }));
-export const destinations = [
-  ...stations.map(({ name, x, d }) => ({ name, x: x - 2, d: d - 10 })),
-  ...routes.map(({ name, lane }) => ({ name, x: line(0, lane), d: 0 })),
-  ...cliffs.map((c) => ({ ...c, d: c.d - 1 })),
-  park,
-  { name: lake.name, x: lake.x, d: lake.d - 43 },
-  ...caves.map((c) => ({ ...c, d: c.d - 54 })),
-  ...cornices.map((c) => ({ ...c, d: c.d - 58 })),
-  shoulder,
-  kestrel,
-];
+export let routes, stations, destinations;
+export function selectRegion(next) {
+  if (region !== next) loadMountain(next);
+  const colors = ["#855ded", "#16867d", "#e33f25", "#1971ce", "#9d4c86"];
+  routes = region.trails.map((name, i) => ({
+    lane: i - 2,
+    name,
+    color: colors[i],
+  }));
+  stations = region.stations.map((name, i) => ({
+    name,
+    x: 36,
+    d: 18 + i * stationGap,
+  }));
+  destinations = [
+    ...stations.map(({ name, x, d }) => ({ name, x: x - 2, d: d - 10 })),
+    ...routes.map(({ name, lane }) => ({ name, x: line(0, lane), d: 0 })),
+    ...cliffs.map((c) => ({ ...c, d: c.d - 1 })),
+    park,
+    { name: lake.name, x: lake.x, d: lake.d - 43 },
+    ...caves.map((c) => ({ ...c, d: c.d - 54 })),
+    ...cornices.map((c) => ({ ...c, d: c.d - 58 })),
+    shoulder,
+    eastPeak,
+  ];
+}
+selectRegion(region);
 export const chalets = stations.flatMap(({ x, d }, i) =>
   [
     [-12, 7],

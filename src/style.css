@@ -288,10 +288,15 @@ nav .primary[data-action="resume"] svg:first-child {
 }
 .location {
   gap: 16px;
+  padding: 0;
+  min-height: 44px;
+  text-align: left;
+  border-radius: 6px;
   text-shadow: 0 2px 5px #1235;
 }
 .flag {
   display: grid;
+  flex: none;
   place-items: center;
   background: #ef2e23;
   width: 37px;
@@ -305,6 +310,113 @@ nav .primary[data-action="resume"] svg:first-child {
   background:
     linear-gradient(white, white) center/30% 100% no-repeat,
     linear-gradient(white, white) center/100% 30% no-repeat;
+}
+.flag.rockies {
+  background: linear-gradient(90deg, #ed302a 20%, white 20% 80%, #ed302a 80%);
+}
+.flag.rockies:after {
+  background: #d82c24;
+  clip-path: polygon(
+    50% 0,
+    60% 23%,
+    72% 17%,
+    67% 50%,
+    83% 32%,
+    86% 41%,
+    100% 38%,
+    94% 57%,
+    100% 60%,
+    73% 77%,
+    76% 84%,
+    53% 81%,
+    54% 100%,
+    46% 100%,
+    47% 81%,
+    24% 84%,
+    27% 77%,
+    0 60%,
+    6% 57%,
+    0 38%,
+    14% 41%,
+    17% 32%,
+    33% 50%,
+    28% 17%,
+    40% 23%
+  );
+}
+.location svg,
+.map-region svg:last-child,
+.region-choice svg {
+  transition: transform 160ms ease;
+}
+.location:hover svg,
+.map-region:hover svg:last-child,
+.region-choice:enabled:hover svg {
+  transform: translateX(3px);
+}
+.region-choice,
+.map-region {
+  width: 100%;
+  border-top: 1px solid #ffffff25;
+  padding: 16px 4px;
+  text-align: left;
+  justify-content: flex-start;
+}
+.region-choice small {
+  line-height: 1.4;
+}
+.region-choice svg,
+.map-region span {
+  margin-left: auto;
+}
+.region-choice:disabled {
+  cursor: default;
+}
+.region-choice:disabled svg {
+  color: #74e9c3;
+}
+.region-choice:enabled:hover,
+.map-region:hover {
+  background: #ffffff0d;
+}
+.map-region {
+  margin-top: 10px;
+  border-bottom: 1px solid #ffffff25;
+  font-size: 14px;
+  gap: 8px;
+  padding: 10px 4px;
+}
+.map-region span {
+  color: #bfddf6;
+}
+@media (max-height: 460px) {
+  dialog.regions {
+    padding: 14px 20px;
+    width: min(540px, 94vw);
+  }
+  .regions p {
+    margin: 8px 0;
+    font-size: 13px;
+  }
+  .regions .region-choice {
+    padding: 10px 4px;
+  }
+  .regions .region-choice small {
+    font-size: 12px;
+    margin-top: 2px;
+  }
+}
+@media (max-width: 430px) {
+  .map-region {
+    font-size: 12px;
+    gap: 4px;
+  }
+  .map-region svg:first-child {
+    display: none;
+  }
+  .location {
+    font-size: 12px;
+  }
 }
 .location strong {
   font-size: 17px;

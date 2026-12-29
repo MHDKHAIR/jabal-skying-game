@@ -5,7 +5,7 @@ import {
   finish,
   ice,
   line,
-  caves,
+  features,
   cornices,
   random,
 } from "./mountain.js";
@@ -24,7 +24,6 @@ const levels = [
   { speed: 23, width: 3.2, wave: 23 },
 ];
 const lanes = [0, -1, 1, -2, 2];
-const hazards = [...caves, ...cornices];
 const jackets = ["#4676df", "#aaeb38", "#ab65c9", "#f5eee4"];
 const outfits = skiers.concat(
   skiers.map((base, i) => ({
@@ -54,7 +53,7 @@ export function riderProfile(id) {
 function corridor(lane, d) {
   const x = line(d, lane);
   if (Math.abs(lane) === 2)
-    for (const h of hazards) {
+    for (const h of features) {
       if (Math.sign(h.x) !== Math.sign(lane)) continue;
       const u = clamp((Math.abs(d - h.d) - 30) / 42, 0, 1);
       if (u < 1)

@@ -394,6 +394,63 @@ async function play(page, url, touch, route, webgpu) {
   assert.match(await find("#hint").textContent(), /Kestrel Peak/);
   assert.deepEqual(errors, []);
   console.log("Kestrel Peak to Eagle Ridge and East Cliff flight back passed");
+
+  const original = await saved();
+  const renderer = await find("#world").getAttribute("data-renderer");
+  const beforePicker = await find("#time").textContent();
+  await action("map");
+  await action("regions");
+  assert.ok(await find('[data-region="zermatt"]').isDisabled());
+  await action("close");
+  assert.ok(await find(".atlas").isVisible());
+  await action("close");
+  assert.equal(await find("#time").textContent(), beforePicker);
+  assert.deepEqual(await saved(), original);
+  async function travel(id) {
+    await action("map");
+    await action("regions");
+    await hit(find(`[data-region="${id}"]`));
+    await find("dialog").waitFor({ state: "hidden" });
+    await find("#gates").waitFor();
+    await advance();
+    assert.equal((await saved()).region, id);
+    assert.equal(await find("#world").getAttribute("data-renderer"), renderer);
+    assert.ok(await find("[data-action=swap]").isVisible());
+  }
+  await travel("rockies");
+  await visit("Elk Peak");
+  if (touch) {
+    await action("swap");
+    await advance();
+    await hit(find("[data-travel=ski]"));
+  } else await press("1");
+  await advance(90);
+  assert.match(await find("#hint").textContent(), /Elk Peak.*Wolf Ridge/);
+  await hold("left", 90);
+  await advance(23);
+  assert.ok(await find("#depth").isHidden());
+  assert.equal(await find(".hud.recovering").count(), 0);
+  assert.ok(Number(await find("#speed").textContent()) > 10);
+  await travel("zermatt");
+  await visit("Kestrel Peak");
+  const returned = await saved();
+  for (const key of Object.keys(original)) {
+    if (key === "earned") {
+      for (const id of original.earned) assert.ok(returned.earned.includes(id));
+    } else assert.deepEqual(returned[key], original[key], key);
+  }
+  await page.reload();
+  assert.match(await find(".location").textContent(), /Zermatt/);
+  await action("regions");
+  await hit(find('[data-region="rockies"]'));
+  await find("dialog").waitFor({ state: "hidden" });
+  await page.reload();
+  assert.match(await find(".location").textContent(), /Canadian Rockies/);
+  await action("goals");
+  assert.match(await find("dialog h3").textContent(), /Canadian Rockies/);
+  assert.equal((await saved()).skiTime4800, original.skiTime4800);
+  assert.deepEqual(errors, []);
+  console.log("Rockies crossing, return to Zermatt and saved region passed");
 }
 
 const route = descent();

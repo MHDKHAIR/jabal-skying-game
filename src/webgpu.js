@@ -57,7 +57,14 @@ import {
   reflect,
   normalize,
 } from "three/tsl";
-import { lake, park, parkEnd, shadeLength, shadeWidth } from "./mountain.js";
+import {
+  region,
+  lake,
+  park,
+  parkEnd,
+  shadeLength,
+  shadeWidth,
+} from "./mountain.js";
 export { WebGPURenderer } from "three/webgpu";
 
 // Feed the same live or replay state to both material systems.
@@ -311,7 +318,9 @@ export function stone({ rockColor, rockNormal }, detail, storm, fog) {
 // Match the centre lines used for terrain grooming and the park approach.
 function trail(p) {
   const span = cos(p.y.div(50)).mul(11).add(88);
-  const centre = p.x.sub(sin(p.y.div(68)).mul(12)).add(sin(p.y.div(39)).mul(7));
+  const centre = p.x
+    .sub(sin(p.y.div(68)).mul(region.bend))
+    .sub(sin(p.y.div(39)).mul(region.wave));
   const inner = centre.sub(
     span.mul(clamp(floor(centre.div(span).add(0.5)), -1, 1)),
   );

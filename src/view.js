@@ -437,6 +437,7 @@ export async function createView(target, initialQuality, requested) {
       for (const material of used) material.dispose();
     } finally {
       await renderer.dispose();
+      if (!device.lost && !nodes) renderer.forceContextLoss();
     }
   }
 

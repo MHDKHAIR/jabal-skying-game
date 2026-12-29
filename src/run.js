@@ -12,7 +12,7 @@ import {
   westLimit,
   eastLimit,
   saddleX,
-  kestrel,
+  eastPeak,
   gates,
   line,
   surface,
@@ -122,7 +122,7 @@ export function recover(run) {
     return;
   }
   const centres = lanes.map((n) => line(run.d, n));
-  centres.push(kestrel.x);
+  centres.push(eastPeak.x);
   if (inPark(run.x, run.d, 20)) centres.push(park.x);
   run.downhillStart = null;
   run.x = centres.sort((a, b) => Math.abs(a - run.x) - Math.abs(b - run.x))[0];

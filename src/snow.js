@@ -2,6 +2,7 @@ import { alpsShader } from "./sky.js";
 import { chalets, towers } from "./resort.js";
 import * as T from "three";
 import {
+  region,
   caves,
   caveLength,
   caveRadius,
@@ -225,7 +226,7 @@ export function snowSurface(
         vec3 paint=mask/max(.02,1.-shade);
         // Keep the piste stripes tangent to the curving centre of each trail.
         float span=88.+11.*cos(p.y/50.);
-        float u=p.x-12.*sin(p.y/68.)+7.*sin(p.y/39.);
+        float u=p.x-(${region.bend}.*sin(p.y/68.)+${region.wave}.*sin(p.y/39.));
         u=u-span*clamp(floor(u/span+.5),-1.,1.);
         float outerLane=p.x-sign(p.x)*(154.+9.*sin(p.y/73.)+5.*sin(p.y/39.));
         if(abs(outerLane)<abs(u))u=outerLane;

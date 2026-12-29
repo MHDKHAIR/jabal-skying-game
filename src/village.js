@@ -1,6 +1,7 @@
 import * as T from "three";
 import { stations, towers, towerGap, cable, chalets } from "./resort.js";
-import { height } from "./mountain.js";
+import { height, region } from "./mountain.js";
+import { rockies } from "./regions.js";
 
 // Batch the wooden buildings, window frames, snow caps and lift hardware.
 function batch(parent, build) {
@@ -39,8 +40,13 @@ function cabin(box) {
   box(dark, 0, 3.2, 0, 0.36, 0.25, 0.68);
   for (const s of [-1, 1]) {
     for (const x of [-1.12, 0, 1.12]) box(dark, x, 1.09, s, 0.086, 1.39, 0.11);
-    box(snow, 0, 0, s * 1.03, 0.47, 0.12, 0.028);
-    box(snow, 0, 0, s * 1.03, 0.12, 0.47, 0.028);
+    if (region === rockies) {
+      box(snow, 0, 0, s * 1.03, 0.83, 0.83, 0.028);
+      box(red, 0, 0, s * 1.05, 0.32, 0.32, 0.028, Math.PI / 4);
+    } else {
+      box(snow, 0, 0, s * 1.03, 0.47, 0.12, 0.028);
+      box(snow, 0, 0, s * 1.03, 0.12, 0.47, 0.028);
+    }
     box(dark, 1.15 * s, 1.08, 0, 0.12, 1.44, 0.1);
   }
 }
@@ -50,7 +56,20 @@ export function village(group) {
       const y = height(x, d);
       const timber = [wood, 0x985732, 0x684437, 0x8c4a26][i % 4];
       const accent = [0xbd341e, 0x235151, 0x355880][i % 3];
-      box(0xd7d3c7, x, y - 0.3, d, 8, 5.6, 7);
+      if (region === rockies) {
+        // Stacked logs with alternating ends above the stone foundation.
+        box(0x5d6266, x, y - 1.4, d, 8, 3.4, 7);
+        for (let j = 0; j < 8; j++)
+          box(
+            j % 2 ? timber : wood,
+            x,
+            y + 0.42 + j * 0.28,
+            d,
+            j % 2 ? 8.4 : 8,
+            0.29,
+            j % 2 ? 7 : 7.24,
+          );
+      } else box(0xd7d3c7, x, y - 0.3, d, 8, 5.6, 7);
       box(timber, x, y + 3.75, d, 8, 3.1, 7);
       for (let j = 0; j < 7; j++)
         box(timber, x, y + 5.33 + 0.25 * j, d, 8 - 0.99 * j, 0.26, 7);

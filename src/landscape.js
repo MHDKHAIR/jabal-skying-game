@@ -3,11 +3,13 @@ import { uploadInstances } from "./instances.js";
 import { buildLandmarks } from "./landmarks.js";
 import { cliffs, stone } from "./ridges.js";
 import { village } from "./village.js";
+import { rockies } from "./regions.js";
 import {
+  region,
   finish,
   westLimit,
   eastLimit,
-  kestrel,
+  eastPeak,
   park,
   parkEnd,
   cliffs as launches,
@@ -256,13 +258,13 @@ export function streamScenery(scene, models, rocks) {
     const posts = [];
     const post = (x, d, y, w, h, depth, c) =>
       posts.push({ x, d, y: height(x, d) + y, w, h, depth, c });
-    // A pair of teal summit banners mark the start of the open face.
-    const summitD = kestrel.d + 9;
+    // Paired summit banners mark the start of the open face.
+    const summitD = eastPeak.d + 9;
     if (summitD >= start && summitD < start + 128) {
       for (const side of [-1, 1]) {
-        const x = kestrel.x + side * 5;
+        const x = eastPeak.x + side * 5;
         post(x, summitD, 1.65, 0.1, 3.7, 0.1, 0x203951);
-        post(x + side * 0.42, summitD, 2.25, 0.84, 2.25, 0.06, 0x007c86);
+        post(x + side * 0.42, summitD, 2.25, 0.84, 2.25, 0.06, region.banner);
         post(x + side * 0.42, summitD, 1.45, 0.85, 0.19, 0.07, 0xffffff);
       }
     }
@@ -289,8 +291,13 @@ export function streamScenery(scene, models, rocks) {
       for (const s of [-1, 1]) {
         post(x + s * 6, d, 1.25, 0.085, 2.85, 0.085, 0xfa3216);
         post(x + s * 6.72, d, 2.12, 1.42, 0.84, 0.05, 0xff3816);
-        post(x + s * 6.72, d, 2.12, 0.51, 0.133, 0.066, 0xffffff);
-        post(x + s * 6.72, d, 2.12, 0.133, 0.51, 0.066, 0xffffff);
+        if (region === rockies) {
+          post(x + s * 6.72, d, 2.12, 0.58, 0.84, 0.066, 0xffffff);
+          post(x + s * 6.72, d, 2.12, 0.27, 0.29, 0.08, 0xb6283a);
+        } else {
+          post(x + s * 6.72, d, 2.12, 0.51, 0.133, 0.066, 0xffffff);
+          post(x + s * 6.72, d, 2.12, 0.133, 0.51, 0.066, 0xffffff);
+        }
       }
     }
     for (let d = start + 16; d < start + 128; d += 32) {

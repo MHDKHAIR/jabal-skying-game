@@ -1,3 +1,4 @@
+import { regions, regionById } from "./regions.js";
 import { version } from "../package.json";
 import { cameraGesture, padInput, swipeTrick } from "./touch.js";
 import { presets, qualityKey, activityLevels, activityKey } from "./quality.js";
@@ -13,6 +14,7 @@ import { rings, canLaunch, atCliff } from "./flight.js";
 import "@fontsource/barlow-condensed/latin-900-italic.css";
 import "./style.css";
 import {
+  selectRegion,
   setTravel,
   swapGear,
   travelTo,
@@ -23,20 +25,30 @@ import {
 } from "./resort.js";
 import { resortMap } from "./map.js";
 import { icon } from "./icons.js";
-import { load, save, goals, xp, check, recordResults } from "./progress.js";
+import {
+  load,
+  save,
+  recordsFor,
+  goals,
+  xp,
+  check,
+  recordResults,
+} from "./progress.js";
 import { displayTrick } from "./freestyle.js";
 import {
   park,
   inPark,
   cornices,
-  caves,
+  features,
+  region,
+  lake,
   ice,
   finish,
   altitude,
   westLimit,
   eastLimit,
   saddleX,
-  kestrel,
+  eastPeak,
   surface,
   gates,
   lips,
@@ -53,7 +65,7 @@ const profile = load();
 const chaseScale = () => (matchMedia("(pointer: coarse)").matches ? 1.2 : 1);
 profile.quality = qualityKey(profile.quality);
 profile.activity = activityKey(profile.activity);
-const features = [...caves, ...cornices];
+selectRegion(regionById(profile.region));
 const sports = { ski: "Ski", board: "Snowboard", wing: "Wingsuit" };
 const num = (n) => Math.round(n).toLocaleString("en-US");
 const two = (n) => String(n).padStart(2, "0");
@@ -177,9 +189,8 @@ function menu() {
       </nav>
     </main>
     <footer>
-      <div class="location"><span class="flag"></span><div><strong>Zermatt, Switzerland</strong>
-        <small>${num(altitude)} m <span>•</span> ${conditions.snow ? "−8" : "−3"}°C</small></div>
-      </div>
+      <button class="location" data-action="regions" title="Change region" aria-label="Change region, ${region.name}"><span class="flag ${region.id}"></span><span><strong>${region.name}${region.id === "zermatt" ? ", " + region.country : ""}</strong>
+        <small>${num(altitude)} m <span>•</span> ${conditions.snow ? "−8" : "−3"}°C</small></span>${icon("ChevronRight")}</button>
       ${weather()}
     </footer>`;
 }
@@ -197,10 +208,49 @@ function dialog(title, content, id, canClose = true) {
   modal.innerHTML = `<div class="heading"><h2 id="heading">${title}</h2>${canClose ? circle("close", "X", "Close") : ""}</div>${content}`;
   if (!modal.open) modal.showModal();
 }
+function regionPicker() {
+  const traveling = mode === "map";
+  dialog(
+    "Choose region",
+    `<p>${traveling ? "Changing regions ends this session and its replay. Arrive in boots at the new summit." : "Choose where to start your next run."}</p>
+    ${regions
+      .map(
+        (
+          place,
+        ) => `<button class="region-choice" data-action="region" data-region="${place.id}" ${place === region ? 'aria-current="true" disabled' : ""}>
+      <span class="flag ${place.id}"></span>
+      <span><strong>${place.name}</strong><small>${place.country} · ${num(place.altitude)} m</small>
+      <small>${place.description}</small></span>
+      ${icon(place === region ? "Check" : "ArrowRight")}
+    </button>`,
+      )
+      .join("")}`,
+    "regions",
+  );
+}
+
+async function changeRegion(id) {
+  const next = regions.find((r) => r.id === id);
+  if (!next || next === region || panel !== "regions") return;
+  const traveling = mode === "map";
+  mode = "loading";
+  dialog(next.name, "<p>Preparing the mountain…</p>", "loading", false);
+  // Retire the scene before replacing terrain, so no frame can mix regions.
+  if (view) await retireView(view, true);
+  run = previousTick = recording = advanceWildlife = advanceTraffic = null;
+  selectRegion(next);
+  profile.region = next.id;
+  save(profile);
+  close();
+  menu();
+  if (traveling) return start(true);
+}
+
 function achievements() {
+  const bests = recordsFor(profile);
   dialog(
     "Achievements",
-    `<p>${profile.earned.length} of ${goals.length} unlocked · ${num(xp(profile))} XP earned</p><p>4.8 km ski · ${profile.skiTime4800 ? clock(profile.skiTime4800) : "—"}<br>4.8 km board · ${profile.boardTime4800 ? clock(profile.boardTime4800) : "—"}<br>Best trick · ${num(profile.record)} pts<br>Best ski park · ${num(profile.parkBest)} pts<br>Best flight · ${num(profile.flightBest)} pts<br>Best snowboard park · ${num(profile.boardPark)} pts</p>
+    `<p>${profile.earned.length} of ${goals.length} unlocked · ${num(xp(profile))} XP earned</p><h3>${region.name}</h3><p>4.8 km ski · ${bests.skiTime4800 ? clock(bests.skiTime4800) : "—"}<br>4.8 km board · ${bests.boardTime4800 ? clock(bests.boardTime4800) : "—"}<br>Best trick · ${num(bests.record)} pts<br>Best ski park · ${num(bests.parkBest)} pts<br>Best flight · ${num(bests.flightBest)} pts<br>Best snowboard park · ${num(bests.boardPark)} pts</p>
   ${goals
     .map(([title, desc, value], i) => {
       const done = profile.earned.includes(i);
@@ -260,7 +310,7 @@ function controls() {
         : ""
     }
     <p>Ride all 4.8 km for a downhill time. Follow red gates, take the blue arrows in Freestyle Park or fly through rings. Each challenge has its own result.</p>
-    <p>Use the map to visit West Cliff or East Cliff. Launch from a standstill, or ride above 80 km/h on snow. Each parachute uses one bag, including automatic openings at low altitude and the valley. Release the first canopy to fly again. The last stays open. Ride the lift to Summit to refill.</p>
+    <p>Use the map to visit West Cliff or East Cliff. Launch from a standstill, or ride above 80 km/h on snow. Each parachute uses one bag, including automatic openings at low altitude and the valley. Release the first canopy to fly again. The last stays open. Ride the lift to ${stations[0].name} to refill.</p>
     ${touch ? "<h3>Keyboard and mouse</h3>" : ""}${list.map(([text, key]) => `<div class="row">${text}<kbd>${key}</kbd></div>`).join("")}
     <p>On touchscreens, hold Tuck for speed, tap Backflip before a ramp and tap tricks in the air. After a crash, stand up and collect your gear before riding again.</p>
     <p>In replay, drag the timeline to rewind up to 20 seconds. Select a diamond for a jump or a red × for a crash.</p>`,
@@ -276,8 +326,8 @@ function useView(next) {
   });
 }
 
-async function retireView(old) {
-  requestedRenderer = "webgl2";
+async function retireView(old, changingRegion = false) {
+  if (!changingRegion) requestedRenderer = "webgl2";
   view = loadingView = null;
   const replacement = canvas.cloneNode(false);
   delete replacement.dataset.renderer;
@@ -484,7 +534,7 @@ function pause() {
   silence();
   dialog(
     "Paused",
-    `<p>${sports[run.sport]} · Zermatt · ${num(run.d)} m of ${num(finish)} m · ${run.bags} ${run.bags === 1 ? "bag" : "bags"}<br>Gates ${run.passed}/${gates.length} · Park ${num(run.parkScore)} pts · Flight ${num(run.flightScore)} pts</p>
+    `<p>${sports[run.sport]} · ${region.name} · ${num(run.d)} m of ${num(finish)} m · ${run.bags} ${run.bags === 1 ? "bag" : "bags"}<br>Gates ${run.passed}/${gates.length} · Park ${num(run.parkScore)} pts · Flight ${num(run.flightScore)} pts</p>
     ${weather()}
     ${activityOptions()}
     <h3 class="quality-label">Graphics</h3>${qualityOptions()}
@@ -503,11 +553,11 @@ function resume() {
   mode = "run";
   last = performance.now();
 }
-async function start() {
+async function start(arrival = false) {
   close();
   mode = "loading";
   clearInputs();
-  dialog("Zermatt", "<p>Preparing the mountain…</p>", "loading", false);
+  dialog(region.name, "<p>Preparing the mountain…</p>", "loading", false);
   if (!(await graphics())) {
     mode = "menu";
     return;
@@ -518,6 +568,7 @@ async function start() {
     current.start(profile.skier, chaseScale());
     stopOrbitDrag();
     run = game.newRun(false, game.skiers[profile.skier]);
+    if (arrival) travelTo(run, 0);
     previousTick = null;
     recording = game.recorder();
     updateWeather(run, forecast(profile.weather));
@@ -532,7 +583,7 @@ async function start() {
     if (current.device.lost) {
       const fallback = canvas.dataset.renderer === "webgpu";
       await retireView(current);
-      if (fallback) return start();
+      if (fallback) return start(arrival);
     } else console.error(error);
     mode = "menu";
     dialog(
@@ -630,7 +681,9 @@ function changeGear() {
 function requestLaunch() {
   if (mode !== "run" || run.sport === "wing") return;
   if (!run.bags)
-    return notify("No bags · Ride the lift from High Pass to Summit");
+    return notify(
+      `No bags · Ride the lift from ${stations[1].name} to ${stations[0].name}`,
+    );
   if (!canLaunch(run))
     return notify("Stand on a summit cliff or ride above 80 km/h");
   clearInputs();
@@ -807,7 +860,7 @@ function updateRunHud() {
     depth.textContent = "Powder · " + Math.round(run.depth * 100) + " cm";
   if (ice(run.x, run.d) && !run.air && run.sport !== "wing") {
     depth.hidden = false;
-    depth.textContent = "Crystal Lake · Ice";
+    depth.textContent = lake.name + " · Ice";
   }
   travelHud();
   const inLane = inPark(run.x, run.d, 18);
@@ -863,7 +916,7 @@ function updateRunHud() {
     if (run.canopy) {
       $("#hint").textContent =
         run.bags === 0
-          ? "Last canopy · Ride the lift to Summit to refill"
+          ? `Last canopy · Ride the lift to ${stations[0].name} to refill`
           : touch
             ? "Slide to steer · Hold Brake to slow"
             : "A / D  Steer    ·    W  Dive    ·    S  Brake";
@@ -889,7 +942,7 @@ function updateRunHud() {
   const spot = rampAhead();
   if (!run.bags && !run.ride) {
     depth.hidden = false;
-    depth.textContent = "0 bags · Lift to Summit";
+    depth.textContent = "0 bags · Lift to " + stations[0].name;
   }
   const queued = $(".queue");
   queued.hidden = !!air || !spot || !!run.stun;
@@ -916,9 +969,9 @@ function updateRunHud() {
   else if (atCliff(run))
     hint = run.bags
       ? run.x > 0
-        ? "Wingsuit · Bank right toward " + kestrel.name
+        ? "Wingsuit · Bank right toward " + eastPeak.name
         : "Wingsuit · Aim for the orange rings"
-      : "Refill at Summit by lift from High Pass";
+      : `Refill at ${stations[0].name} by lift from ${stations[1].name}`;
   else if (run.travel !== "ski")
     hint = touch ? "" : "W / S  Walk    ·    A / D  Turn    ·    Shift  Faster";
   else if (feature)
@@ -930,7 +983,7 @@ function updateRunHud() {
   else if (run.x < westLimit + 7 || run.x > eastLimit - 7)
     hint = "Turn back toward the trails";
   else if (run.x > saddleX && run.d < 350)
-    hint = kestrel.name + " · Steer left toward Eagle Ridge";
+    hint = eastPeak.name + " · Steer left toward " + region.trails.at(-1);
   else if (spot)
     hint =
       "Ramp in " +
@@ -1040,8 +1093,9 @@ function frame(t) {
       keys.trick = null;
       acc -= 1 / 90;
     }
-    if (run.bestTrick > profile.record) {
-      profile.record = run.bestTrick;
+    const bests = recordsFor(profile);
+    if (run.bestTrick > bests.record) {
+      bests.record = run.bestTrick;
       save(profile);
     }
     const results = recordResults(profile, previousResults ?? run, run);
@@ -1059,6 +1113,7 @@ function frame(t) {
   requestAnimationFrame(frame);
 }
 function dismiss() {
+  if (mode === "map" && panel === "regions") return openMap();
   if (mode === "map" || mode === "pause") resume();
   else if (mode !== "loading") close();
 }
@@ -1099,6 +1154,10 @@ document.addEventListener("click", async (e) => {
   if (!action) return;
   if (profile.sound) initSound();
   switch (action) {
+    case "regions":
+      return regionPicker();
+    case "region":
+      return changeRegion(e.target.closest("button").dataset.region);
     case "stand":
       return stand();
     case "pickup":

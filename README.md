@@ -1,14 +1,24 @@
 # JABAL · Alpine Sports
 
-A browser game prototype for skiing, snowboarding and wingsuit flying across two connected peaks inspired by Zermatt, Switzerland. Ride 4.8 km to the valley on one of five resort trails or through the powder below Kestrel Peak. The 24 red gates, 12 park ramps and 12 aerial rings are optional. Change sports on the mountain and keep exploring after each challenge.
+A browser game prototype for skiing, snowboarding and wingsuit flying in Zermatt and the Canadian Rockies. Each region has two connected peaks, five resort trails and a 4.8 km descent. The 24 red gates, 12 park ramps and 12 aerial rings are optional. Change sports on the mountain and keep exploring after each challenge.
 
 See the [release roadmap](ROADMAP.md) for upcoming milestones and the [game design](GAME_DESIGN.md) for the planned v1.0 experience.
 
-## v1.0-alpha.4 development · Kestrel Peak
+## v1.0-alpha.4 development · Canadian Rockies
 
-This branch contains **1.0.0-alpha.4.dev.1**. The latest release is **v1.0-alpha.3**. Saved profiles from v0.9.9 remain compatible.
+This branch contains **1.0.0-alpha.4.dev.2**. The latest release is **v1.0-alpha.3**. Saved profiles from v0.9.9 remain compatible.
 
-Open **Map → Kestrel Peak** to start between the teal banners at 3,848 m. Both peaks share one continuous snow surface. Only the Zermatt region is playable in this build.
+Select the location at the bottom of the main menu, choose **Canadian Rockies** and press **Play** for a timed run on Timber Run. While grounded, open **Map → Change region** to travel. Choosing another region ends your session and replay and puts you in boots at the new summit. Close the picker to keep your current run.
+
+### Elk Peak and Timber Peak
+
+- **Cross to Wolf Ridge.** Choose **Map → Elk Peak**. Start between the red banners at 3,248 m. Press **G** for a snowboard or keep your skis, then press **1** to ride. Coast for 12 seconds, hold left for about 10 seconds in sun or 12 seconds in snow, then release as you reach the blue markers.
+- **Fly back.** Choose **Map → East Cliff**, launch with **L** or **Wingsuit** and hold right through automatic deployment to land on Elk Peak.
+- **Explore the glades.** Ride straight down from Elk Peak for an untimed descent between the firs. Visit **Bow Lake** to try the ice. Ride the gondola from **Fir Pass** to **Timber Peak** to refill parachutes.
+
+### Zermatt and Kestrel Peak
+
+Choose **Zermatt** and open **Map → Kestrel Peak** to start between the teal banners at 3,848 m. Both peaks share one continuous snow surface.
 
 - **Cross to Eagle Ridge.** Choose skis or press **G** for a snowboard, then press **1** to ride. Coast for about 12 seconds. Hold **A** or the left arrow for about 12 seconds in sun or 16 seconds in snow. Release as you reach the blue trail markers.
 - **Fly the other way.** Choose **Map → East Cliff** with a parachute available. Press **L** or tap **Wingsuit** and hold right through automatic deployment. After about ten seconds you should touch down on Kestrel’s west face.
@@ -150,7 +160,7 @@ Open the URL Vite prints. For a production build, run `npm run build` and serve 
 ### Release checks
 
 - Run `npm test` for the simulation, rendering and progression checks.
-- Run `npm run playtest` with Chrome installed to build and play through the production game using keyboard and emulated touch controls. Each run uses a fresh browser profile, Performance graphics and Private activity. It checks the full descent, gondola, flight, gear changes, recovery, replay and saved progress. A separate snowy run crosses West Shoulder and lands on Glacier Drop. The test controls the game clock for repeatable inputs.
+- Run `npm run playtest` with Chrome installed to build and play through the production game using keyboard and emulated touch controls. Each run uses a fresh browser profile, Performance graphics and Private activity. It checks the full descent, gondola, flight, gear changes, recovery, replay and saved progress. Snowy runs cover West Shoulder, Kestrel Peak and Elk Peak. The test travels back to Zermatt and checks the saved region after a reload. It controls the game clock for repeatable inputs.
 - Run `npm run playtest -- --webgpu` to repeat the production playtest with native WebGPU. The check fails if the browser falls back to WebGL 2.
 - Run `npm run playtest -- --loss` and `npm run playtest -- --webgpu --loss` to interrupt graphics while offline and verify that play and replay recover on WebGL 2.
 - Run `npm run benchmark` for [frame pacing, load time and memory measurements](docs/performance.md). Set `CHROME_CHANNEL=msedge` to use Edge for either browser check.
@@ -169,7 +179,7 @@ Press **3 → G → 1** or tap **Boots → Get board → Snowboard**. Steer with
 
 Stand at either summit cliff or ride above 80 km/h. Press **L** or tap **Wingsuit** to launch. A moving launch keeps your heading and speed and gives you a short climb before low-altitude deployment can trigger. Let go of the controls to glide. Bank with **A / D**, dive with **W** to build speed and pull up with **S** to trade speed for height. On touchscreens use the steering pad, **Dive** and **Lift**. Bank briefly and release early to level out. Use the height indicator to stay clear of the snow.
 
-The orange ring is the current target. Blue marks the next one. Each ring earns 100 points, or 250 through its centre, for up to 3,000 points across 12 rings. Earn **Air corridor** for five rings, **Pinpoint** for six centres and **Safe descent** for finishing. Open the parachute manually with **Space** near the finish. Steer with **A / D**, dive with **W** or brake with **S**. Ring scoring pauses under canopy and resumes on release. Automatic deployment at the finish or at 16 m above snow uses a bag too. Landing restores your riding gear, with skis as the default from boots. Landing, changing gear and fast travel leave the bag count unchanged. If both bags are empty, take the **High Pass → Summit** lift or start a **New session**.
+The orange ring is the current target. Blue marks the next one. Each ring earns 100 points, or 250 through its centre, for up to 3,000 points across 12 rings. Earn **Air corridor** for five rings, **Pinpoint** for six centres and **Safe descent** for finishing. Open the parachute manually with **Space** near the finish. Steer with **A / D**, dive with **W** or brake with **S**. Ring scoring pauses under canopy and resumes on release. Automatic deployment at the finish or at 16 m above snow uses a bag too. Landing restores your riding gear, with skis as the default from boots. Landing, changing gear and fast travel within a region leave the bag count unchanged. Refill by taking **High Pass → Summit** in Zermatt or **Fir Pass → Timber Peak** in the Rockies. A new session also restores both bags.
 
 ### Camera
 
@@ -215,7 +225,7 @@ Open the map with **M** or the map button while grounded. Choose a lift station,
 
 On touchscreens, use the mode buttons and slide the steering pad to walk and turn. Change equipment while grounded. In boots, two straps hold the skis horizontally across the lower back. **Hide skis** removes them from view and **Carry skis** brings them back. Equipment dropped in a crash must be collected first. You can turn all the way around to walk uphill and leave bootprints. Walking 40 m earns **First hike**.
 
-The gondola connects Summit, High Pass, Midway, Alpine Village and Valley. Approach within 16 m of a station and choose a red destination button. Each leg takes 30 seconds and can be skipped. The first trip earns **Above the pines**. The skier stops in boots at the bottom and can keep walking. Walking and lifts do not add ski distance or gate points.
+The Zermatt gondola connects Summit, High Pass, Midway, Alpine Village and Valley. In the Rockies it connects Timber Peak, Fir Pass, Switchback, Pine Village and Valley. Approach within 16 m of a station and choose a red destination button. Each leg takes 30 seconds and can be skipped. The first trip earns **Above the pines**. The skier stops in boots at the bottom and can keep walking. Walking and lifts do not add ski distance or gate points.
 
 ### Powder and trails
 
@@ -263,7 +273,7 @@ A crash or manual reset forfeits **Clean line**. Sliding during a fall earns no 
 
 To try a crash replay, press **Space** on the downhill course, wait about three quarters of a second and then tap **W** for a late frontflip. After the fall, press **V**, then **I**. Select **0.25×** and press **Space** to see the bindings release in slow motion.
 
-The browser stores the selected character, sound, weather, best trick, best completed flight and 21 one-time achievements in local storage. Skis and snowboards have separate downhill times and park records. Existing ski saves keep their original achievement IDs. XP advances the player one level per 500 points. A reload ends the active run. Saves are local to the same browser and site.
+The browser remembers your region. Character, settings and 21 one-time achievements are shared across regions. **Achievements** shows the selected region’s best trick, completed flight, downhill times and park scores. Ski and snowboard times and park records are separate. Existing records stay with Zermatt. XP advances the player one level per 500 points. A reload ends the active run. Saves are local to the same browser and site.
 
 ## Scope and implementation
 
@@ -278,7 +288,7 @@ The game has one alpine resort with about 1,400 metres of vertical drop. All spo
 - A circular buffer keeps 1,801 samples at 90 Hz including both endpoints. Replay interpolates recorded motion and suspension, reconstructs joint positions on the snow and cuts across fast travel and recovery. Replaying a jump never calls the scoring logic.
 - Wildlife updates every sixth physics tick (15 Hz). Replay frames share immutable poses and up to 1,024 recent animal track events. Graphics settings limit the number of nearby ground animals and prints drawn. The population is the same on every preset.
 - The snow shader combines scanned color, normal and roughness maps and a procedural relief texture with curved grooming grooves and a baked shadow mask. Tree crowns use curved, crossed image planes. Branches between the skier and camera fade out. Tracks follow the visible terrain triangles, retaining up to 2,048 recent player track segments and 384 bootprints. They are visual and do not permanently deform the surface.
-- The snow model approximates flotation and resistance using local drift depth, edge load and speed. It is tuned for accessible play. Powder depth is simulated, independent of actual conditions at Zermatt.
+- The snow model approximates flotation and resistance using local drift depth, edge load and speed. It is tuned for accessible play. Powder depth is simulated, independent of actual conditions in either region.
 - Web Audio synthesizes the sounds locally from filtered noise and oscillators. The mix follows the live simulation and uses the camera orientation for stereo placement. The closest audible wildlife and the strongest passing rider on each side share a fixed sound budget.
 - The menu art, distant alpine panorama and tree cutouts are generated assets. See the [pine and larch texture prompts](docs/tree-textures.md). The panorama is projected on a fixed 6.2 km radius sphere, with a separate cloud layer sampled by world direction. The skier, terrain, markings and particles are procedural. Fonts come from Fontsource and icons from Lucide.
 - Run `npm run tokens -- --files` to reproduce the [phase counts](TOKENS.md).

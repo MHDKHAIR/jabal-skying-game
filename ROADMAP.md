@@ -2,7 +2,7 @@
 
 **Last reviewed 29 December 2026** · [Game design](GAME_DESIGN.md) · [Playable build and controls](README.md) · [Benchmark results](docs/performance.md)
 
-**Current build** — v1.0-alpha.4 is in development (`1.0.0-alpha.4.dev.1`). The latest release is v1.0-alpha.3.
+**Current build** — v1.0-alpha.4 is in development (`1.0.0-alpha.4.dev.2`). The latest release is v1.0-alpha.3.
 
 **v1.0 goal** — Deliver a single-player mountain sports game on mobile and desktop. A player can pick a summit, ride an unmarked line, fly across a valley, land on another mountain and reach a village without a loading screen inside the region.
 
@@ -54,7 +54,9 @@ The project owner approved Alpha.3 after playing it. The playtest device was uns
 
 All 190 tests and the production build passed. The [Chrome playtest](scripts/playtest.js) completed both crossings and the existing resort route on WebGL 2 and WebGPU with keyboard and emulated touch. Physical phone performance remains unverified.
 
-**Next** — Build a second region with connected peaks. Add deliberate region selection and verify a round trip back to Zermatt with saved settings and records intact.
+**Dev.2** — The Canadian Rockies connect Timber Peak to Elk Peak via Wolf Ridge. Players can choose a region from the menu or change regions from the mountain map. The [region tests](tests/regions.test.js) cover the climb, ski and snowboard crossings, flight back, the Elk glade, all 24 Timber Run gates and separate records on a legacy profile.
+
+All 201 tests and the production build passed. The [Chrome playtest](scripts/playtest.js) crossed from Elk Peak to Wolf Ridge, returned to Zermatt with settings and records intact and verified region selection after reload. WebGL 2 and WebGPU passed with keyboard and emulated touch. Physical phone performance remains unverified.
 
 | Milestone    | Deliverable                                                             | Completion check                                                                                                                                                                                                |
 | ------------ | ----------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

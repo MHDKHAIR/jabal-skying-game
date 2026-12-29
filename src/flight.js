@@ -1,4 +1,5 @@
 import {
+  region,
   clamp,
   cliffs,
   finish,
@@ -111,7 +112,7 @@ function land(r) {
     reason:
       (r.returnSport === "board" ? "Snowboard" : "Skis") +
       " · " +
-      (r.bags ? "1 bag left" : "Lift to Summit for bags"),
+      (r.bags ? "1 bag left" : "Lift to " + region.stations[0] + " for bags"),
   };
   Object.assign(r, {
     sport: r.returnSport,

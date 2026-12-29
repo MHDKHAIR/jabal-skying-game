@@ -1,7 +1,8 @@
 import {
+  region,
   caves,
   clamp,
-  cornices,
+  features,
   finish,
   firstTree,
   height,
@@ -24,7 +25,7 @@ const offset = (p, turn, length) => ({
 });
 const bearing = (a, b) => Math.atan2(b.x - a.x, b.d - a.d);
 const angle = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
-const landmarks = [...stations, ...caves, ...cornices];
+const near = (p, x, d) => Math.abs(x - p.x) < 19 && Math.abs(d - p.d) < 31;
 
 function trunkClear(x, d, radius) {
   for (let i = firstTree(d - radius); trees[i]?.d <= d + radius; i++) {
@@ -44,7 +45,8 @@ export function habitat({ x, d }, margin = 0) {
     shore(x, d) > 1.18 &&
     !blocked(x, d) &&
     Math.abs(x - 36) > 4 &&
-    !landmarks.some((p) => Math.abs(x - p.x) < 19 && Math.abs(d - p.d) < 31) &&
+    !stations.some((p) => near(p, x, d)) &&
+    !features.some((p) => near(p, x, d)) &&
     trunkClear(x, d, 1.05 + margin)
   );
 }
@@ -117,9 +119,10 @@ function makeHomes() {
   return homes;
 }
 
-let sites;
+const sites = new Map();
 export function habitats() {
-  return (sites ??= makeHomes());
+  if (!sites.has(region)) sites.set(region, makeHomes());
+  return sites.get(region);
 }
 
 const stride = { deer: 2.1, ibex: 1.75, hare: 1.05, fox: 1.25 };

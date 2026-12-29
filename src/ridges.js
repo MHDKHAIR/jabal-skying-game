@@ -1,5 +1,6 @@
 import * as T from "three";
-import { surface, westLimit, eastLimit } from "./mountain.js";
+import { rockies } from "./regions.js";
+import { region, surface, westLimit, eastLimit } from "./mountain.js";
 
 // Continuous in world coordinates, including where adjacent terrain chunks meet.
 // A broad glacial valley, buttresses and fractured strata at progressively smaller scales.
@@ -12,7 +13,10 @@ function ridgeRow(side, d) {
     0.26 * Math.cos(0.032 * a) +
     0.18 * Math.sin(0.053 * a + 1.1) +
     0.12 * Math.sin(0.11 * a);
-  const peak = 54 + 77 * crag + 18 * Math.sin(a * 0.017);
+  const peak =
+    region === rockies
+      ? 110 + 105 * crag + 32 * Math.cos(a * 0.009)
+      : 54 + 77 * crag + 18 * Math.sin(a * 0.017);
   const base = surface(side * toe, d) - 9;
   return (t) => {
     const x = toe + 8 + 92 * t;
@@ -23,7 +27,10 @@ function ridgeRow(side, d) {
       1.8 * Math.sin(1.67 * a + t * 59);
     const y =
       base +
-      peak * Math.sin(Math.PI * 0.72 * t) ** 1.38 +
+      peak *
+        (region === rockies
+          ? Math.min(1, t * 1.9) ** 0.72
+          : Math.sin(Math.PI * 0.72 * t) ** 1.38) +
       strata * Math.min(1, 10 * t);
     const face =
       x +

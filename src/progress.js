@@ -1,5 +1,6 @@
 import { weatherChoice } from "./weather.js";
-import { kestrel } from "./mountain.js";
+import { regionById, zermatt } from "./regions.js";
+import { eastPeak } from "./mountain.js";
 export const goals = [
   ["First tracks", "Ride 100 m in one run", 100, (r) => r.distance >= 100],
   ["Air time", "Land a jump", 100, (r) => r.bestAir > 0],
@@ -7,7 +8,7 @@ export const goals = [
     "Into the trees",
     "Venture 70 m from either summit line",
     150,
-    (r) => Math.min(Math.abs(r.x), Math.abs(r.x - kestrel.x)) >= 70,
+    (r) => Math.min(Math.abs(r.x), Math.abs(r.x - eastPeak.x)) >= 70,
   ],
   [
     "Gate keeper",
@@ -83,23 +84,34 @@ export function save(profile) {
     localStorage.setItem("jabal-v1", JSON.stringify(profile));
   } catch {}
 }
+// Leave legacy Zermatt scores in place so old profiles remain readable.
+const emptyRecords = {
+  boardTime4800: 0,
+  skiTime4800: 0,
+  boardPark: 0,
+  flightBest: 0,
+  record: 0,
+  parkBest: 0,
+};
+export function recordsFor(profile) {
+  const selected = regionById(profile.region);
+  if (selected === zermatt) return profile;
+  profile.regionalRecords ??= {};
+  return (profile.regionalRecords[selected.id] ??= { ...emptyRecords });
+}
 export function load() {
   const initial = {
     skier: 0,
     quality: "auto",
     showFps: false,
     activity: "normal",
-    boardTime4800: 0,
-    skiTime4800: 0,
-    boardPark: 0,
-    flightBest: 0,
+    region: zermatt.id,
+    ...emptyRecords,
     weather: "sunny",
     sound: true,
     ambience: 85,
     effects: 90,
     earned: [],
-    record: 0,
-    parkBest: 0,
   };
   try {
     const { snow, weather, ...saved } =
@@ -109,6 +121,18 @@ export function load() {
       if (!Number.isFinite(saved[key]) || saved[key] < 0 || saved[key] > 100)
         delete saved[key];
     }
+    saved.region = regionById(saved.region).id;
+    const records = saved.regionalRecords;
+    if (records && typeof records === "object" && !Array.isArray(records)) {
+      for (const id of Object.keys(records)) {
+        const best = records[id];
+        records[id] = { ...emptyRecords };
+        for (const key of Object.keys(emptyRecords)) {
+          if (Number.isFinite(best?.[key]) && best[key] >= 0)
+            records[id][key] = best[key];
+        }
+      }
+    } else delete saved.regionalRecords;
     return { ...initial, ...saved, weather: weatherChoice(weather, snow) };
   } catch {
     return initial;
@@ -134,14 +158,15 @@ function countLabel(n, noun) {
 // Results are immutable events. Consume each once in live play, even when
 // several simulation ticks run in the same display frame.
 export function recordResults(profile, before, r) {
+  const bests = recordsFor(profile);
   const messages = [];
   const downhill = r.downhillResult,
     park = r.parkResult,
     flight = r.flightResult;
   if (downhill && downhill !== before.downhillResult) {
     const key = downhill.sport === "board" ? "boardTime4800" : "skiTime4800";
-    const best = !profile[key] || downhill.elapsed < profile[key];
-    if (best) profile[key] = downhill.elapsed;
+    const best = !bests[key] || downhill.elapsed < bests[key];
+    if (best) bests[key] = downhill.elapsed;
     messages.push(
       "Downhill · " +
         downhill.elapsed.toFixed(1) +
@@ -156,8 +181,7 @@ export function recordResults(profile, before, r) {
     );
   if (park && park !== before.parkResult) {
     const key = park.sport === "board" ? "boardPark" : "parkBest";
-    if (park.sport !== "mixed")
-      profile[key] = Math.max(profile[key], park.score);
+    if (park.sport !== "mixed") bests[key] = Math.max(bests[key], park.score);
     messages.push(
       "Park · " +
         countLabel(park.jumps, "jump") +
@@ -169,7 +193,7 @@ export function recordResults(profile, before, r) {
   }
   if (flight && flight !== before.flightResult) {
     if (flight.complete)
-      profile.flightBest = Math.max(profile.flightBest, flight.score);
+      bests.flightBest = Math.max(bests.flightBest, flight.score);
     messages.push(
       "Flight · " +
         countLabel(flight.rings, "ring") +
