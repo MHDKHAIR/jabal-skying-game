@@ -567,6 +567,7 @@ export async function createView(target, initialQuality, requested) {
       fallen ? fallen.y - 0.83 : y + jump,
       r,
       cameraControl.active,
+      !!recorded,
     );
     animals(r, quality);
     drawTraffic(r, quality);

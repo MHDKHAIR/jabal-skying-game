@@ -2,7 +2,7 @@
 
 **Last reviewed 29 December 2026** · [Game design](GAME_DESIGN.md) · [Playable build and controls](README.md) · [Benchmark results](docs/performance.md)
 
-**Current build** - v1.0-alpha.2 is in development (`1.0.0-alpha.2.dev.2`). The latest local release tag is v1.0-alpha.1.
+**Current build** - v1.0-alpha.2 is in development (`1.0.0-alpha.2.dev.3`). The latest local release tag is v1.0-alpha.1.
 
 **v1.0 goal** — Deliver a single-player mountain sports game on mobile and desktop. A player can pick a summit, ride an unmarked line, fly across a valley, land on another mountain and reach a village without a loading screen inside the region.
 
@@ -38,7 +38,9 @@ The [terrain tests](tests/terrain.test.js) check all 38 shared borders, takeoffs
 
 **Dev.2** — Trees and course markers now stream with the snow. Rocky ridges load farther out to preserve their silhouettes. The [scenery test](tests/scenery.test.js) checks reuse, disposal and reconstruction. The [browser comparison](docs/performance.md#alpha2-dev2-scenery-streaming) covers repeated routes and replay seeks on both renderers.
 
-**Next** — Check sustained memory use over longer sessions and reduce the time spent rebuilding terrain during replay jumps.
+**Dev.3** — Fixed WebGPU retention of retired snow and ridge meshes. Replay keeps the live window available, and terrain detail changes reuse matching snow rows. The [eight-pass comparison](docs/performance.md#alpha2-dev3-repeated-routes) recorded stable backing storage after warmup and lower replay seek times on both renderers.
+
+**Next** — Review the two WebGPU slow frames during rapid travel and verify Alpha.2 release readiness.
 
 | Milestone    | Deliverable                                                             | Completion check                                                                                                                                                                                                |
 | ------------ | ----------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

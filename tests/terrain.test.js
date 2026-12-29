@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Group, MeshBasicMaterial } from "three";
 import { finish, surface, park, lips } from "../src/mountain.js";
-import { streamSnow } from "../src/terrain.js";
+import { snowGrid, streamSnow } from "../src/terrain.js";
 
 function mountain() {
   const chunks = [];
@@ -109,4 +109,28 @@ test("a forward seek defers only hidden rear strips and an orbit immediately fil
   assert.ok(!rear.strip);
   update(d, 1, false);
   assert.ok(rear.strip);
+});
+
+test("refining and simplifying snow reproduces freshly sampled takeoff geometry", () => {
+  const { chunks, update } = mountain();
+  const slot = chunks.find(
+    (c) => c.start <= lips[0] && c.start + 128 > lips[0],
+  );
+  for (const [offset, stride] of [
+    [260, 4],
+    [150, 2],
+    [0, 1],
+    [150, 2],
+    [260, 4],
+  ]) {
+    update(slot.start - offset, 0, false);
+    const strip = slot.strip;
+    assert.equal(strip.stride, stride);
+    const fresh = snowGrid(strip.xs, strip.ds, new Map());
+    for (const name of ["position", "uv", "normal"])
+      assert.deepEqual(
+        strip.geometry.attributes[name].array,
+        fresh.attributes[name].array,
+      );
+  }
 });

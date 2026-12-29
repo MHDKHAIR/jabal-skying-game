@@ -38,7 +38,7 @@ export function meshHeight({ xs, ds, position }, x, d) {
 
 // Each mesh owns its samples and normals. Chunks with the same dimensions
 // share the two-triangle pattern, including the denser takeoff rows.
-export function snowGrid(xs, ds, indices) {
+export function snowGrid(xs, ds, indices, previous) {
   const width = xs.length,
     rows = ds.length;
   const key = width + "x" + rows;
@@ -67,6 +67,23 @@ export function snowGrid(xs, ds, indices) {
   grid.setAttribute("uv", uv);
   for (let j = 0; j < rows; j++) {
     const d = ds[rows - 1 - j];
+    // All detail levels use the same columns. Reuse exact rows, including
+    // the extra takeoff samples, and recalculate normals for the new faces.
+    const source = previous ? previous.ds.indexOf(d) : -1;
+    if (source >= 0) {
+      const offset = (previous.ds.length - 1 - source) * width;
+      for (const [attr, old] of [
+        [position, previous.position],
+        [uv, previous.geometry.attributes.uv],
+      ]) {
+        const size = attr.itemSize;
+        attr.array.set(
+          old.array.subarray(offset * size, (offset + width) * size),
+          j * width * size,
+        );
+      }
+      continue;
+    }
     for (let i = 0; i < width; i++) {
       const x = xs[i],
         k = j * width + i;
@@ -88,7 +105,7 @@ const xs = [
   ]),
 ].sort((a, b) => a - b);
 
-function buildStrip(start, stride, indices) {
+function buildStrip(start, stride, indices, previous) {
   const rows = new Set();
   for (let i = 0; i <= 48; i += stride) rows.add(start + (i * 128) / 48);
   function refine(d, from, to) {
@@ -100,7 +117,7 @@ function buildStrip(start, stride, indices) {
   for (const d of lips) refine(d, -14, 5);
   for (const { d } of cliffs) refine(d, 0, 8);
   const ds = [...rows].sort((a, b) => a - b);
-  const geometry = snowGrid(xs, ds, indices);
+  const geometry = snowGrid(xs, ds, indices, previous);
   // Evicting a geometry disposes its GPU attributes. Share only the CPU array.
   geometry.setIndex(new T.BufferAttribute(geometry.index.array, 1));
   return { stride, geometry, xs, ds, position: geometry.attributes.position };
@@ -122,8 +139,10 @@ export function streamSnow(chunks, material) {
       const ahead = start > d && flying ? 128 : 0;
       const keep = strip ? 24 : 0;
       if (distance > reach + 64 + ahead + keep) {
-        if (strip) {
+        if (strip && !slot.liveSnow) {
           chunk.remove(slot.snow);
+          // WebGPU keeps render objects until the mesh itself is disposed.
+          slot.snow.dispose();
           strip.geometry.dispose();
           slot.strip = slot.snow = null;
         }
@@ -136,7 +155,7 @@ export function streamSnow(chunks, material) {
             ? 2
             : 4;
       if (strip?.stride === stride) continue;
-      slot.strip = buildStrip(start, stride, indices);
+      slot.strip = buildStrip(start, stride, indices, strip);
       if (strip) {
         slot.snow.geometry = slot.strip.geometry;
         strip.geometry.dispose();

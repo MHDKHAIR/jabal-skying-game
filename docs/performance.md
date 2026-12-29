@@ -1,5 +1,25 @@
 # Mountain performance
 
+## Alpha.2 dev.3 repeated routes
+
+Run `npm run benchmark -- --soak` to repeat the 190-frame route eight times in one desktop scene per renderer. Chrome collects garbage between passes before measuring retained JavaScript heap and backing storage. The latter includes array buffers and external strings. It does not measure total GPU memory. The test fails if backing storage grows by more than 4 MiB above pass two, roughly one extra window of snow buffers.
+
+On 29 December 2026, Chrome 158 on Windows with Intel UHD Graphics ran Auto with 225 riders. In dev.2, retiring a strip released its geometry but left the WebGPU render object holding the mesh. Dev.3 disposes of the mesh as well. The figures below compare the same eight-pass workload before and after the change.
+
+| Renderer | Dev.2 backing storage, passes 1 / 8 (MiB) | Dev.3 backing storage, passes 1 / 8 (MiB) | Dev.3 retained JS heap, passes 1 / 8 (MiB) |
+| --- | ---: | ---: | ---: |
+| WebGL 2 | 20.10 / 20.10 | 20.29 / 20.29 | 9.70 / 10.32 |
+| WebGPU | 44.90 / 212.09 | 21.20 / 21.25 | 13.98 / 14.80 |
+
+Replay keeps the live terrain available while the player scrubs through the clip. Changing detail levels copies matching snow rows and recalculates normals. Median total work per stage across passes 2-8 fell for both renderers.
+
+| Renderer | 24 seeks, dev.2 / dev.3 (ms) | 48 downhill steps, dev.2 / dev.3 (ms) |
+| --- | ---: | ---: |
+| WebGL 2 | 169.4 / 109.1 | 473.4 / 352.5 |
+| WebGPU | 208.7 / 141.3 | 558.0 / 423.7 |
+
+Two of 3,040 dev.3 frame intervals exceeded 33.4 ms, both on WebGPU. One measured 34.6 ms during descent and the other 48.6 ms on the first frame after jumping from the valley to West Cliff. No replay seek crossed that threshold. These accelerated desktop passes do not establish sustained phone performance.
+
 ## Alpha.2 dev.2 scenery streaming
 
 Run `npm run renderers -- --warm` for a first pass and a repeat in the same scene. On 29 December 2026, Chrome 158 on Windows with Intel UHD Graphics ran Auto with 225 riders. Each pass sampled 190 frames, including 48 large downhill steps and 24 replay seeks. The emulated phone shares the desktop GPU.

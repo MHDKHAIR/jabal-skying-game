@@ -1,7 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Group, MeshBasicMaterial } from "three";
-import { streamScenery, treeGeometry } from "../src/landscape.js";
+import {
+  holdLiveWindow,
+  streamScenery,
+  treeGeometry,
+} from "../src/landscape.js";
 import { finish } from "../src/mountain.js";
 import { streamSnow } from "../src/terrain.js";
 
@@ -23,15 +27,17 @@ test("scenery batches follow snow, refresh bounds on jumps and reconstruct the s
     snow.update(d, 1, false);
     update(chunks, d);
     const current = new Set();
-    for (const { start, chunk, props, strip, ridge } of chunks) {
+    for (const { start, chunk, props, strip, ridge, snow: mesh } of chunks) {
       assert.equal(!!props, !!strip);
       if (!strip) assert.equal(chunk.children.length, 0);
+      if (strip) current.add(mesh);
       if (ridge) {
         assert.equal(
           ridge.visible,
           Math.max(0, start - d, d - start - 128) < 660,
         );
         for (const face of ridge.children) {
+          current.add(face);
           current.add(face.geometry);
           if (!face.geometry.boundingSphere)
             face.geometry.computeBoundingSphere();
@@ -54,7 +60,9 @@ test("scenery batches follow snow, refresh bounds on jumps and reconstruct the s
         live.add(obj);
         obj.addEventListener("dispose", () => live.delete(obj));
       }
-    assert.ok(scene.children.length <= 13);
+    assert.ok(
+      scene.children.length <= (chunks.some((c) => c.liveRidge) ? 26 : 13),
+    );
   }
   visit(2496);
   const slot = chunks.find((c) => c.start === 2496);
@@ -62,7 +70,21 @@ test("scenery batches follow snow, refresh bounds on jumps and reconstruct the s
   const poles = slot.props.poles;
   const positions = face.attributes.position.array.slice();
   const matrices = poles.instanceMatrix.array.slice(0, poles.count * 16);
+  const snowMesh = slot.snow;
+  holdLiveWindow(chunks, true);
+  visit(0);
+  const summit = chunks[0].snow;
+  visit(finish);
+  assert.ok(!live.has(summit));
+  assert.equal(slot.snow, snowMesh);
+  assert.equal(slot.props.poles, poles);
+  assert.equal(slot.ridge.children[0].geometry, face);
+  assert.equal(slot.ridge.visible, false);
+  holdLiveWindow(chunks, false);
+  visit(2496);
+  assert.equal(slot.snow, snowMesh);
   visit(3800);
+  assert.ok(!live.has(snowMesh));
   assert.ok(!slot.props && !slot.ridge);
   assert.ok(live.has(face));
   assert.ok(face.boundingSphere.center.z < -3000);

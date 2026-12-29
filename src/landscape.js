@@ -142,8 +142,13 @@ export function landscape(scene, treeMaps, materials, detail, nodes) {
   }
   const scenery = streamScenery(scene, models, rocks);
   const snow = streamSnow(chunks, ground);
-  let lastD;
-  function draw(d, weather, x, y, r, orbit) {
+  let lastD,
+    replaying = false;
+  function draw(d, weather, x, y, r, orbit, replay) {
+    if (replaying !== replay) {
+      holdLiveWindow(chunks, replay);
+      replaying = replay;
+    }
     town(r);
     rider.value.set(x, y + 0.83, -d);
     windTime.value = r.time;
@@ -176,6 +181,15 @@ export function landscape(scene, treeMaps, materials, detail, nodes) {
   draw.height = snow.height;
   draw.firstCave = firstCave;
   return draw;
+}
+
+// Snapshot the live window only on entry. A seek cannot pin more terrain.
+// The first live draw after replay releases the hold before streaming.
+export function holdLiveWindow(chunks, hold) {
+  for (const slot of chunks) {
+    slot.liveSnow = hold && !!slot.strip;
+    slot.liveRidge = hold && !!slot.ridge;
+  }
 }
 
 export function streamScenery(scene, models, rocks) {
@@ -305,7 +319,7 @@ export function streamScenery(scene, models, rocks) {
         slot.props = null;
       }
       const distance = Math.max(0, start - d, d - start - 128);
-      if (ridge && distance > 756) {
+      if (ridge && !slot.liveRidge && distance > 756) {
         scene.remove(ridge);
         ridges.push(ridge);
         slot.ridge = null;
@@ -325,6 +339,9 @@ export function streamScenery(scene, models, rocks) {
     }
     for (const pool of spare.values()) while (pool.length) pool.pop().dispose();
     while (ridges.length)
-      for (const face of ridges.pop().children) face.geometry.dispose();
+      for (const face of ridges.pop().children) {
+        face.dispose();
+        face.geometry.dispose();
+      }
   };
 }

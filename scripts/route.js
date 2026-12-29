@@ -36,6 +36,8 @@ async function benchmark() {
     };
   }
   await view.prepare();
+  if (params.has("soak"))
+    window.repeatRoute = () => route(view, riders, counter, true);
   const first = await route(view, riders, counter);
   if (params.get("warm") === "1")
     first.warm = await route(view, riders, counter, true);
@@ -161,6 +163,7 @@ async function route(view, riders, counter, warm = false) {
 }
 
 window.result = benchmark().then((result) => {
-  document.body.innerText = JSON.stringify(result, null, 2);
+  if (!window.repeatRoute)
+    document.body.innerText = JSON.stringify(result, null, 2);
   return result;
 });
