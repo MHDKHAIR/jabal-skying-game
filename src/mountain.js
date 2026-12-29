@@ -8,6 +8,9 @@ export const cliffs = [
   { name: "East Cliff", x: 126, d: 12 },
 ];
 export const ledgeHeight = 43;
+export const crestD = -48;
+export const upperLimit = -54;
+export const jumpGap = 118;
 export const park = { name: "Freestyle Park", x: -43, d: upper };
 export const lips = Array.from({ length: 12 }, (_, i) => park.d + 45 + 200 * i);
 export const parkEnd = lips.at(-1) + 100;
@@ -53,6 +56,43 @@ export function loadMountain(next) {
   if (region === rockies) populateRockies();
   else populateZermatt();
   populateUpperGlades();
+  // Carve out the remote sites after planting so existing seeded forests
+  // and public routes keep their positions.
+  const { cabin, drop, cavern, jumps } = region;
+  caves = [...caves, cavern];
+  cornices = [...cornices, jumps, { ...jumps, d: jumps.d + jumpGap }];
+  features = [...caves, ...cornices];
+  trees = trees.filter(({ x, d }) => {
+    if (d < 0 && x > -90 && x < 166) return false;
+    if (
+      d < 30 &&
+      cliffs.some((p) => Math.abs(p.x - x) < 32) &&
+      height(x, d) > slope(x, d) + 4
+    )
+      return false;
+    if (x < saddleX) return true;
+    for (const point of [cabin, drop, cavern, jumps]) {
+      const u = d - point.d;
+      const approach = point === cavern || point === jumps ? -65 : -10;
+      if (
+        Math.abs(u - approach) < 11 &&
+        x >= Math.min(point.x, eastPeak.x) - 10 &&
+        x <= Math.max(point.x, eastPeak.x) + 10
+      )
+        return false;
+      if (
+        point === jumps &&
+        u >= -82 &&
+        u <= jumpGap + 78 &&
+        Math.abs(x - point.x) < 14
+      )
+        return false;
+      if (point === cavern && Math.abs(u) < 85 && Math.abs(x - point.x) < 19)
+        return false;
+      if (Math.hypot(x - point.x, u) < 21) return false;
+    }
+    return true;
+  });
   trees.sort((a, b) => a.d - b.d);
 }
 export function shore(x, d) {
@@ -123,22 +163,38 @@ function drift(x, d) {
   }
   return 0;
 }
+// Both launches grow out of the same high ridge. The climb starts behind
+// the top lift and levels off before the path forks along the crest.
+function summit(x, d, natural) {
+  const rim = ledgeHeight - 0.29 * cliffs[0].d;
+  const ridge = smooth((x + 120) / 62) * smooth((205 - x) / 57);
+  const high = rim + 2.8 + 1.4 * Math.sin(x / 16) + 0.65 * Math.cos(x / 7);
+  let y = natural + (high - natural) * ridge * smooth(d / crestD);
+  for (const cliff of cliffs) {
+    const u = x - cliff.x;
+    if (Math.abs(u) > 44) continue;
+    const rise = smooth((cliff.d - d) / 58);
+    const ledge = rim + (high - rim) * rise;
+    // Keep a flat launch lip between the flags, with offset ribs on the
+    // flanks and a longer apron of talus downslope.
+    const reach = cliff.x < 0 ? 30 : 20;
+    const flank = smooth(
+      (Math.abs(u) - 6) /
+        (reach - 6 + 10 * rise + 2.2 * Math.sin(d / 5 + cliff.x)),
+    );
+    const face = smooth(
+      (d - cliff.d - 1.6 * flank * Math.sin(u / 3)) / (10 + 5 * flank),
+    );
+    const rib =
+      Math.sin(u * 0.81 + d * 0.22) + 0.6 * Math.cos(d * 0.71 - u * 0.35);
+    const weight = (1 - flank) * (1 - face);
+    y += (ledge - y) * weight + 6 * weight * (1 - weight) * rib * (1 - rise);
+  }
+  return y;
+}
 export function height(x, d) {
   const natural = terrain(x, d);
-  // Both takeoffs are part of the snow mesh. Level out at the rim and
-  // drop steeply onto the open snow underneath the flight line.
-  if (d < 20) {
-    for (const cliff of cliffs) {
-      const width = smooth((17 - Math.abs(x - cliff.x)) / 10);
-      if (width)
-        return (
-          natural +
-          (ledgeHeight - 0.29 * cliff.d - natural) *
-            width *
-            (1 - smooth((d - cliff.d) / 8))
-        );
-    }
-  }
+  if (d < 30 && x > -120 && x < 205) return summit(x, d, natural);
   if (d < park.d - 40 || d > parkEnd + 40 || Math.abs(x - park.x) >= 20)
     return natural;
   const blend =
@@ -175,7 +231,15 @@ function eastFace(x, d) {
   );
 }
 function terrain(x, d) {
-  if (x >= saddleX) return eastFace(x, d);
+  if (x >= saddleX) {
+    const base = eastFace(x, d);
+    for (const p of [region.cabin, region.drop]) {
+      if (Math.abs(d - p.d) > 32 || Math.abs(x - p.x) > 32) continue;
+      const blend = smooth((32 - Math.hypot(x - p.x, d - p.d)) / 20);
+      return base + (eastFace(p.x, p.d) - base) * blend;
+    }
+    return base + drift(x, d);
+  }
   const base = slope(x, d) + drift(x, d) + shoulderRise(x, d);
   // Rounded snow banks break up the valley between runs. Taper them to
   // zero at the piste, around the cable and in the station plazas.

@@ -1,7 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { newRun, step } from "../src/run.js";
-import { caves, cornices, finish, powderDepth } from "../src/mountain.js";
+import {
+  caves,
+  cornices,
+  region,
+  finish,
+  powderDepth,
+} from "../src/mountain.js";
 import {
   blocked,
   destinations,
@@ -20,7 +26,7 @@ for (const sport of ["ski", "board"])
         " passes both caves and lands both natural jumps in " +
         (snow ? "snow" : "sun"),
       () => {
-        for (const feature of [...caves, ...cornices]) {
+        for (const feature of [...region.caves, ...region.cornices]) {
           const r = newRun(false, undefined, sport);
           assert.ok(
             travelTo(

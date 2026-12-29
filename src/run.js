@@ -368,7 +368,7 @@ function advanceRun(r, k, snow, dt) {
   // Ease from the upright walking stance to the downhill tuck over a few beats.
   r.stance += (Number(r.travel === "ski") - r.stance) * (1 - Math.exp(-dt * 8));
   if (r.travel !== "ski") return walk(r, k, snow, dt);
-  if (r.downhillStart === null && r.d <= 18 && r.x < saddleX) {
+  if (r.downhillStart === null && r.d >= 0 && r.d <= 18 && r.x < saddleX) {
     r.downhillStart = r.time - dt;
     r.startHits = r.hits;
     r.passed = r.gateIndex = 0;

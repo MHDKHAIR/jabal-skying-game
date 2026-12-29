@@ -1,12 +1,61 @@
 import * as T from "three";
 import {
   caves,
+  cliffs,
   caveLength,
   caveRadius,
   wallWidth,
   height,
   random,
 } from "./mountain.js";
+
+// Jointed outcrops only on the unwalkable portion of each launch. Bury
+// the centres in the slope and keep the upper edges below the takeoff.
+export function launchRocks(material) {
+  const rand = random(528);
+  const matrices = [];
+  const block = new T.Object3D();
+  for (const cliff of cliffs) {
+    for (let d = -18; d < 25; d += 3) {
+      for (let dx = -28; dx <= 28; dx += 3) {
+        const x = cliff.x + dx + rand() * 1.8,
+          z = d + rand() * 2;
+        const sx = height(x + 0.5, z) - height(x - 0.5, z);
+        const sd = height(x, z + 0.5) - height(x, z - 0.5);
+        const slope = Math.hypot(sx, sd);
+        if (slope < 2.4) continue;
+        const y = height(x, z);
+        const top = height(cliff.x, cliff.d) - y - 2;
+        if (top < 3) continue;
+        block.position.set(
+          x + (sx * 0.48) / slope,
+          y,
+          -z - (sd * 0.48) / slope,
+        );
+        block.scale.set(
+          1.7 + rand() * 2,
+          Math.min(top, 3 + rand() * 5),
+          1 + rand() * 1.6,
+        );
+        block.rotation.set(
+          -0.12 - rand() * 0.25,
+          Math.atan2(-sx, sd),
+          0.15 * (rand() - 0.5),
+          "YXZ",
+        );
+        block.updateMatrix();
+        matrices.push(block.matrix.clone());
+      }
+    }
+  }
+  const rocks = new T.InstancedMesh(
+    new T.DodecahedronGeometry(1),
+    material,
+    matrices.length,
+  );
+  matrices.forEach((m, i) => rocks.setMatrixAt(i, m));
+  return rocks;
+}
 
 // Sweep a closed horseshoe section downhill. The snow remains the floor,
 // so tracks, bindings and the side walls follow the same terrain.

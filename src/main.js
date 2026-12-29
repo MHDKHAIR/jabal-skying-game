@@ -15,6 +15,8 @@ import "@fontsource/barlow-condensed/latin-900-italic.css";
 import "./style.css";
 import {
   selectRegion,
+  discoverySites,
+  unlocked,
   setTravel,
   swapGear,
   travelTo,
@@ -38,6 +40,8 @@ import {
 import { displayTrick } from "./freestyle.js";
 import {
   park,
+  cliffs,
+  crestD,
   inPark,
   cornices,
   features,
@@ -875,7 +879,7 @@ function updateRunHud() {
     ? run.parkJumps + " / " + lips.length
     : run.passed + " / " + gates.length;
   $("#time").textContent = clock(run.time - (run.downhillStart ?? 0));
-  $(".progress i").style.width = (run.d / finish) * 100 + "%";
+  $(".progress i").style.width = (Math.max(0, run.d) / finish) * 100 + "%";
   const touch = matchMedia("(pointer:coarse)").matches;
   const launchButton = $(".launch"),
     deploy = $('[data-action="deploy"]');
@@ -961,6 +965,22 @@ function updateRunHud() {
   const feature = features.find(
     (p) => Math.abs(run.x - p.x) < 10 && run.d < p.d && p.d - run.d <= 60,
   );
+  const nearbySite =
+    run.x > saddleX &&
+    discoverySites.find(
+      (p) =>
+        p.visit &&
+        !unlocked(p, profile) &&
+        Math.abs(run.x - p.x) < 72 &&
+        p.d - run.d < 100 &&
+        p.d - run.d > -12,
+    );
+  const cliffTrail =
+    run.travel !== "ski" && run.d < 14 && run.x > -75 && run.x < 150;
+  $("#hint").classList.toggle(
+    "navigation",
+    !!(nearbySite || cliffTrail) && !run.dropped && !run.stun,
+  );
   if (air)
     hint = touch
       ? "Tap a trick · Finish upright"
@@ -979,7 +999,30 @@ function updateRunHud() {
         ? "Wingsuit · Bank right toward " + eastPeak.name
         : "Wingsuit · Aim for the orange rings"
       : `Refill at ${stations[0].name} by lift from ${stations[1].name}`;
-  else if (run.travel !== "ski")
+  else if (cliffTrail) {
+    const ledge = cliffs.find((c) => Math.abs(c.x - run.x) < 6);
+    if (ledge) hint = ledge.name + " · Follow the orange poles downhill";
+    else if (run.d <= crestD + 7)
+      hint =
+        Math.cos(run.turn) < 0
+          ? "← East Cliff    ·    West Cliff →"
+          : "← West Cliff    ·    East Cliff →";
+    else hint = "Cliff trail · Follow orange poles uphill";
+  } else if (nearbySite) {
+    const side = nearbySite.x - run.x;
+    const label = {
+      cabin: "Cabin",
+      cave: "Cave",
+      drop: "Landing zone",
+      jumps: "Twin jumps",
+    }[nearbySite.id];
+    hint =
+      label +
+      " · " +
+      Math.round(Math.hypot(side, nearbySite.d - run.d)) +
+      " m  " +
+      (Math.abs(side) < 8 ? "↑" : side < 0 ? "←" : "→");
+  } else if (run.travel !== "ski")
     hint = touch ? "" : "W / S  Walk    ·    A / D  Turn    ·    Shift  Faster";
   else if (feature)
     hint =

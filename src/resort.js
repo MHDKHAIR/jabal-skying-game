@@ -5,14 +5,14 @@ import {
   park,
   stationGap,
   lake,
-  caves,
-  cornices,
   shoulder,
   caveWall,
   clamp,
   finish,
   westLimit,
   eastLimit,
+  upperLimit,
+  crestD,
   eastPeak,
   line,
   powderDepth,
@@ -22,7 +22,7 @@ import {
   lips,
 } from "./mountain.js";
 
-export let routes, stations, destinations, discoverySites;
+export let routes, stations, destinations, discoverySites, chalets;
 export function selectRegion(next) {
   if (region !== next) loadMountain(next);
   const colors = ["#855ded", "#16867d", "#e33f25", "#1971ce", "#9d4c86"];
@@ -36,6 +36,11 @@ export function selectRegion(next) {
     x: 36,
     d: 18 + i * stationGap,
   }));
+  const { cabin, cavern, drop, jumps } = region;
+  const approach = (place, back) => {
+    const side = place.x < eastPeak.x ? "left" : "right";
+    return `From ${eastPeak.name}, ride ${place.d - back} m, then head ${side}.`;
+  };
   discoverySites = [
     {
       id: "glade",
@@ -51,6 +56,42 @@ export function selectRegion(next) {
       d: lake.d,
       clue: `Reach the centre of ${lake.name}.`,
     },
+    {
+      ...drop,
+      id: "drop",
+      d: drop.d - 11,
+      visit: drop,
+      clue: approach(drop, 11) + " Find the windsock.",
+    },
+    {
+      ...cabin,
+      id: "cabin",
+      x: cabin.x - 7,
+      d: cabin.d - 14,
+      visit: { x: cabin.x, d: cabin.d - 6 },
+      clue: approach(cabin, 14) + " Look for the cabin.",
+    },
+    {
+      ...cavern,
+      id: "cave",
+      d: cavern.d - 65,
+      visit: cavern,
+      clue: approach(cavern, 65) + " Enter the ice tunnel.",
+    },
+    {
+      ...jumps,
+      id: "jumps",
+      d: jumps.d - 65,
+      visit: { x: jumps.x, d: jumps.d - 17 },
+      clue: approach(jumps, 65) + " Follow the twin jumps.",
+    },
+    {
+      id: "lookout",
+      name: region.name + " Lookout",
+      x: 34,
+      d: crestD,
+      clue: `Climb uphill behind ${stations[0].name} to the ridge fork.`,
+    },
   ];
   destinations = [
     ...stations.map(({ name, x, d }) => ({ name, x: x - 2, d: d - 10 })),
@@ -58,29 +99,30 @@ export function selectRegion(next) {
     ...cliffs.map((c) => ({ ...c, d: c.d - 1 })),
     park,
     { name: lake.name, x: lake.x, d: lake.d - 43 },
-    ...caves.map((c) => ({ ...c, d: c.d - 54 })),
-    ...cornices.map((c) => ({ ...c, d: c.d - 58 })),
+    ...region.caves.map((c) => ({ ...c, d: c.d - 54 })),
+    ...region.cornices.map((c) => ({ ...c, d: c.d - 58 })),
     shoulder,
     eastPeak,
     ...discoverySites,
   ];
+  chalets = stations.flatMap(({ x, d }, i) =>
+    [
+      [-12, 7],
+      [12, 7],
+      [13, 22],
+      [-13, 23],
+      ...(i
+        ? [
+            [24, 18],
+            [25, 3],
+            [-13, -11],
+          ]
+        : []),
+    ].map(([a, b]) => ({ x: x + a, d: d + b })),
+  );
+  chalets.push(cabin);
 }
 selectRegion(region);
-export const chalets = stations.flatMap(({ x, d }, i) =>
-  [
-    [-12, 7],
-    [12, 7],
-    [13, 22],
-    [-13, 23],
-    ...(i
-      ? [
-          [24, 18],
-          [25, 3],
-          [-13, -11],
-        ]
-      : []),
-  ].map(([a, b]) => ({ x: x + a, d: d + b })),
-);
 export const towerGap = stationGap / 12;
 export const towers = Array.from(
   { length: 12 * (stations.length - 1) + 1 },
@@ -245,6 +287,18 @@ export function blocked(x, d) {
 }
 export function walkable(r, x, d) {
   if (blocked(x, d)) return false;
+  // Only the ridge between the cliff trails extends behind the start.
+  if (d < 0 && (x < -82 || x > 149)) return false;
+  if (d < 31 && x > -90 && x < 166) {
+    // Keep feet on the shelf even if the player holds forward at the lip.
+    if (cliffs.some((p) => Math.abs(p.x - x) < 6 && d > p.d && d < p.d + 4))
+      return false;
+    if (
+      Math.abs(surface(x + 0.5, d) - surface(x - 0.5, d)) > 1.55 ||
+      Math.abs(surface(x, d + 0.5) - surface(x, d - 0.5)) > 1.55
+    )
+      return false;
+  }
   for (let i = r.treeIndex; i < trees.length && trees[i].d < d + 1; i++) {
     const t = trees[i];
     if ((x - t.x) ** 2 + (d - t.d) ** 2 < 0.8) return false;
@@ -280,7 +334,7 @@ export function walk(r, k, snow, dt) {
   r.walkSpeed += (target - r.walkSpeed) * (1 - Math.exp(-13 * dt));
   if (Math.abs(r.walkSpeed) < 0.008) r.walkSpeed = 0;
   const x = clamp(r.x + dx * r.walkSpeed * dt, westLimit, eastLimit),
-    d = clamp(r.d + dd * r.walkSpeed * dt, 0, finish);
+    d = clamp(r.d + dd * r.walkSpeed * dt, upperLimit, finish);
   while (r.treeIndex > 0 && trees[r.treeIndex - 1].d > d - 2) r.treeIndex--;
   while (trees[r.treeIndex]?.d < d - 2) r.treeIndex++;
   const ox = r.x,

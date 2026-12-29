@@ -90,6 +90,34 @@ export function stone({ rockColor, rockNormal }, detail, storm) {
   };
   return mat;
 }
+// Continue beyond the uphill boundary with a folded ridge. The first
+// row tucks under the snow so turning across the saddle reveals no seam.
+export function summitBackdrop(material) {
+  const grid = new T.PlaneGeometry(1, 1, 160, 40);
+  const { position, uv } = grid.attributes;
+  for (let i = 0; i < position.count; i++) {
+    const x = (uv.getX(i) - 0.5) * 840 + 96;
+    const t = 1 - uv.getY(i);
+    const d = -60 - 206 * t;
+    const peak =
+      112 +
+      62 * Math.sin(x / 69) +
+      34 * Math.cos(x / 23) +
+      11 * Math.sin(x / 6);
+    const stone =
+      11 * Math.sin(x / 8 + d / 22) +
+      5 * Math.cos(x / 3 - d / 14) +
+      3 * Math.sin(x + d / 2);
+    const base = surface(Math.min(eastLimit, Math.max(westLimit, x)), -64);
+    const y =
+      base - 3 + (peak + stone) * t + Math.min(1, t * 4) * (8 + stone * 0.55);
+    position.setXYZ(i, x, y, -d);
+    uv.setXY(i, x / 29, (y - d * 0.4) / 24);
+  }
+  grid.computeVertexNormals();
+  return new T.Mesh(grid, material);
+}
+
 export function cliffs(chunk, start, material) {
   for (const side of [-1, 1]) {
     const face = chunk.children[side === -1 ? 0 : 1];

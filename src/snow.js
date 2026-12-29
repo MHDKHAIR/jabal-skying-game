@@ -177,7 +177,7 @@ function shadeMap(treeMaps) {
 
 export function snowSurface(
   treeMaps,
-  { snowColor, snowNormal, snowArm, photo },
+  { snowColor, snowNormal, snowArm, rockColor, photo },
   detailLevel,
   nodes,
 ) {
@@ -193,7 +193,7 @@ export function snowSurface(
     return nodes.snow(
       map,
       tile,
-      { snowColor, snowNormal, snowArm, photo },
+      { snowColor, snowNormal, snowArm, rockColor, photo },
       detailLevel,
     );
   const mat = new T.MeshStandardMaterial({
@@ -208,6 +208,7 @@ export function snowSurface(
       snowColor: { value: snowColor },
       snowNormal: { value: snowNormal },
       snowArm: { value: snowArm },
+      cliffRock: { value: rockColor },
       quality: detailLevel,
       basin: { value: basin },
     });
@@ -215,7 +216,7 @@ export function snowSurface(
     shader.uniforms.relief = { value: tile };
     shader.fragmentShader =
       alpsShader +
-      "uniform vec4 basin; uniform sampler2D snowColor,snowNormal,snowArm; uniform float quality; uniform sampler2D relief;\nuniform float storm;\n\n" +
+      "uniform vec4 basin; uniform sampler2D snowColor,snowNormal,snowArm,cliffRock; uniform float quality; uniform sampler2D relief;\nuniform float storm;\n\n" +
       shader.fragmentShader
         .replace(
           "#include <map_fragment>",
@@ -263,6 +264,13 @@ export function snowSurface(
         vec3 coat=mix(vec3(1.),texel*1.21,.32+loose*.39);
         float occlusion=mix(1.,arm.x,.47);
         diffuseColor.rgb=base*paint*paint*(1.+reliefLight)*coat*occlusion;
+        // Expose fractured rock on steep summit faces. Project vertically
+        // so the strata do not stretch into stripes down a near-vertical wall.
+        vec3 summitNormal=transformDirectionByInverseViewMatrix(normalize(vNormal),viewMatrix);
+        float rock=(1.-smoothstep(.48,.73,summitNormal.y+.14*drift.z+.09*detail.z))*(1.-smoothstep(27.,32.,p.y));
+        vec3 groundPos=cameraPosition-mat3(transpose(viewMatrix))*vViewPosition;
+        vec2 faceUV=vec2(p.x+.73*p.y,groundPos.y+.18*p.x)*.103;
+        diffuseColor.rgb=mix(diffuseColor.rgb,texture2D(cliffRock,faceUV).rgb*vec3(.76,.87,1.),rock);
         float shore=length((p-basin.xy)/basin.zw);
         float ice=1.-smoothstep(.92,1.04,shore+.043*drift.z+.038*detail.z);
         if(ice>0.){

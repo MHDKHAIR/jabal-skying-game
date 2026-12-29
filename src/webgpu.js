@@ -362,7 +362,7 @@ function snowRelief(quality, snowNormal, coords, p) {
 export function snow(
   map,
   tile,
-  { snowColor, snowNormal, snowArm, photo },
+  { snowColor, snowNormal, snowArm, rockColor, photo },
   detail,
 ) {
   const mat = new MeshStandardNodeMaterial();
@@ -456,7 +456,19 @@ export function snow(
     .mul(ice.oneMinus())
     .mul(storm.oneMinus())
     .mul(light);
-  mat.colorNode = mix(snow, surface, ice).add(sparkle);
+  const exposed = smoothstep(
+    0.48,
+    0.73,
+    normalWorldGeometry.y.add(drift.z.mul(0.14)).add(rough.z.mul(0.09)),
+  )
+    .oneMinus()
+    .mul(smoothstep(27, 32, p.y).oneMinus());
+  const faceUV = vec2(
+    p.x.add(p.y.mul(0.73)),
+    positionWorld.y.add(p.x.mul(0.18)),
+  ).mul(0.103);
+  const rock = texture(rockColor, faceUV).rgb.mul(vec3(0.76, 0.87, 1));
+  mat.colorNode = mix(mix(snow, rock, exposed), surface, ice).add(sparkle);
   mat.roughnessNode = mix(
     clamp(arm.y.mul(0.96), 0.56, 0.95),
     storm.mul(0.21).add(0.18),

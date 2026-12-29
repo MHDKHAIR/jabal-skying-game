@@ -14,6 +14,10 @@ export const zermatt = {
   eastPeak: { name: "Kestrel Peak", x: 348, d: 0 },
   glade: "Kestrel Glade",
   crossing: "Crystal Crossing",
+  cabin: { name: "Larch Hut", x: 379, d: 1030 },
+  cavern: { name: "Kestrel Grotto", x: 304, d: 1460 },
+  drop: { name: "Ibex Landing", x: 300, d: 720 },
+  jumps: { name: "Serac Doubles", x: 305, d: 2110 },
   lake: { name: "Crystal Lake", x: -150, d: 3190, rx: 36, rd: 23 },
   caves: [
     { name: "Blue Ice Cave", x: -142, d: 2656 },
@@ -40,6 +44,10 @@ export const rockies = {
   eastPeak: { name: "Elk Peak", x: 326, d: 0 },
   glade: "Elk Glade",
   crossing: "Bow Crossing",
+  cabin: { name: "Trapper's Cabin", x: 362, d: 1100 },
+  cavern: { name: "Lynx Hollow", x: 276, d: 1640 },
+  drop: { name: "Caribou Landing", x: 279, d: 780 },
+  jumps: { name: "Moraine Doubles", x: 278, d: 2260 },
   lake: { name: "Bow Lake", x: -148, d: 1870, rx: 38, rd: 25 },
   caves: [
     { name: "Frost Cave", x: -159, d: 998 },

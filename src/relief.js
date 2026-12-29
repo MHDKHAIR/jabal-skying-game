@@ -11,6 +11,9 @@ import {
   park,
   parkEnd,
   clamp,
+  crestD,
+  cliffs,
+  upperLimit,
 } from "./mountain.js";
 import { ridgePoint } from "./ridges.js";
 import { routes, stations } from "./resort.js";
@@ -26,7 +29,11 @@ export function mapPoint({ x, d }) {
   const snow = height(edge, d);
   const rock = t ? ridgePoint(Math.sign(x), d, t)[1] : snow;
   const y = snow + 0.29 * d + (rock - snow) * 0.72 - 0.055 * (d - finish / 2);
-  return new T.Vector3(x - (left + right) / 2, y, (d - finish / 2) * 0.2);
+  return new T.Vector3(
+    x - (left + right) / 2,
+    y,
+    (d - finish / 2) * 0.2 + Math.min(0, d) * 0.8,
+  );
 }
 
 function surfacePrint() {
@@ -35,7 +42,7 @@ function surfacePrint() {
   sheet.height = 2048;
   const ctx = sheet.getContext("2d");
   const u = (x) => ((x - left) * sheet.width) / (right - left);
-  const v = (d) => (d * sheet.height) / finish;
+  const v = (d) => ((d - upperLimit) * sheet.height) / (finish - upperLimit);
   ctx.fillStyle = "#bed7e7";
   ctx.fillRect(0, 0, sheet.width, sheet.height);
   ctx.fillStyle = "#f4fcff";
@@ -52,7 +59,7 @@ function surfacePrint() {
     u(lake.x),
     v(lake.d),
     u(lake.rx) - u(0),
-    v(lake.rd),
+    v(lake.rd) - v(0),
     0,
     0,
     Math.PI * 2,
@@ -72,6 +79,12 @@ function surfacePrint() {
     ctx.lineWidth = width;
     ctx.stroke();
   }
+  trace(() => 34, crestD, 8, "#f76321", 6);
+  for (const p of cliffs) trace(() => p.x, crestD, p.d, "#f76321", 6);
+  ctx.beginPath();
+  ctx.moveTo(u(cliffs[0].x), v(crestD));
+  ctx.lineTo(u(cliffs[1].x), v(crestD));
+  ctx.stroke();
   for (const { lane, color } of routes)
     trace((d) => line(d, lane), 0, finish, color, 9);
   trace(() => park.x, park.d, parkEnd, "#126597", 10, [18, 8]);
@@ -91,15 +104,19 @@ function surfacePrint() {
 export function reliefGeometry() {
   const cols = 128,
     rows = 320;
-  const grid = new T.PlaneGeometry(1, 1, cols, rows);
+  const approachRows = 18;
+  const grid = new T.PlaneGeometry(1, 1, cols, rows + approachRows);
   const positions = grid.attributes.position;
-  for (let j = 0; j <= rows; j++) {
+  for (let j = -approachRows; j <= rows; j++) {
+    const d = j < 0 ? (-upperLimit * j) / approachRows : (finish * j) / rows;
     for (let i = 0; i <= cols; i++) {
       const p = mapPoint({
         x: left + ((right - left) * i) / cols,
-        d: (finish * j) / rows,
+        d,
       });
-      positions.setXYZ(j * (cols + 1) + i, p.x, p.y, p.z);
+      const index = (j + approachRows) * (cols + 1) + i;
+      positions.setXYZ(index, p.x, p.y, p.z);
+      grid.attributes.uv.setY(index, (finish - d) / (finish - upperLimit));
     }
   }
   grid.computeVertexNormals();

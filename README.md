@@ -6,15 +6,33 @@ See the [release roadmap](ROADMAP.md) for upcoming milestones and the [game desi
 
 ## v1.0-alpha.5 development · 3D mountain map
 
-This branch contains **1.0.0-alpha.5.dev.1**. Open **Map** or press **M** while grounded. Drag to rotate and tilt the terrain. Zoom with the wheel or pinch, then pan with Shift-drag or two fingers. With the terrain focused, use the arrows, **+**, **−** and **Home**. The orange dot marks the rider. **Find rider** centres the view there.
+This branch contains **1.0.0-alpha.5.dev.2**. Open **Map** or press **M** while grounded. Drag to rotate and tilt the terrain. Zoom with the wheel or pinch, then pan with Shift-drag or two fingers. With the terrain focused, use the arrows, **+**, **−** and **Home**. The orange dot marks the rider. **Find rider** centres the view there.
 
 Select a pin or the magnifier next to a destination to inspect its elevation and surroundings. Choose **Fast travel** to go there. Selecting a name in the list travels immediately. Both summits and previous destinations are available from the start.
 
-Each region has two more places to discover. Ride straight for 480 m from Kestrel Peak or Elk Peak to find the glade. From Crystal Lake or Bow Lake, ride onto the centre of the ice. Visit on the ground to unlock fast travel. The browser remembers discoveries separately for each region.
+### Walk to the wingsuit cliffs
+
+Start at **Summit** in Zermatt or **Timber Peak** in the Rockies. In boots or on walking skis, turn uphill and follow the orange poles behind the top lift. At the lookout, follow the crest toward West Cliff or East Cliff, then turn downhill along the poles. Stop between the orange flags and press **L** or tap **Wingsuit**. The lookout unlocks as a return point.
+
+### Find the hidden locations
+
+Each region has seven discoveries. The map shows clues until you visit on the ground. Fast travel then unlocks locally for that region. From the eastern summit, follow the open glade downhill and watch for distance and direction hints. You can switch to boots to cross the slope.
+
+| What to find | Zermatt | Canadian Rockies |
+| --- | --- | --- |
+| High glade | Kestrel Glade | Elk Glade |
+| Centre of the frozen lake | Crystal Crossing | Bow Crossing |
+| Windsock and landing pad | Ibex Landing | Caribou Landing |
+| Timber cabin | Larch Hut | Trapper's Cabin |
+| Ice passage | Kestrel Grotto | Lynx Hollow |
+| Pair of natural jumps | Serac Doubles | Moraine Doubles |
+| Ridge above the top lift | Zermatt Lookout | Canadian Rockies Lookout |
+
+Ride through the ice passage to discover it. Approach the first jump on snow to unlock the pair. Return trips start uphill of these features so you can ride them again. Cabins currently have exteriors only. The landing pads are fast-travel locations ahead of helicopter transport in Alpha.9.
 
 ## v1.0-alpha.4 · Connected peaks and the Canadian Rockies
 
-The latest release is **v1.0-alpha.4**. Saved profiles from v0.9.9 remain compatible. Trees now frame the upper slopes from the first turn in both regions. The upper edge of the snow can be visible when looking across the mountain during a sharp turn.
+The latest release is **v1.0-alpha.4**. Saved profiles from v0.9.9 remain compatible. Trees frame the upper slopes from the first turn in both regions. Alpha.5 dev.2 adds a ridge behind the upper edge of the snow that was visible on sharp turns in Alpha.4.
 
 Select the location at the bottom of the main menu, choose **Canadian Rockies** and press **Play** for a timed run on Timber Run. While grounded, open **Map → Change region** to travel. Choosing another region ends your session and replay and puts you in boots at the new summit. Close the picker to keep your current run.
 

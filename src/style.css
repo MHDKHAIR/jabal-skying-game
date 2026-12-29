@@ -1820,6 +1820,19 @@ dialog.mountain-map {
   .hud #hint:not(:empty) {
     display: none;
   }
+  .hud:not(.wing, .flying) #hint.navigation:not(:empty) {
+    display: block;
+    top: calc(var(--edge) + 48px);
+    bottom: auto;
+    max-width: 46%;
+    white-space: normal;
+    font-size: 12px;
+    padding: 7px 12px;
+    pointer-events: none;
+  }
+  body:has(#toast:not(:empty)) .hud #hint.navigation {
+    visibility: hidden;
+  }
 }
 
 .carry[hidden] {

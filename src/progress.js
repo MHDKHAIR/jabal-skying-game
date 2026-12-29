@@ -88,9 +88,10 @@ export function save(profile) {
 export function discover(r, profile) {
   if (r.air || r.ride || r.stun || r.sport === "wing") return;
   for (const site of discoverySites) {
+    const point = site.visit ?? site;
     if (
-      Math.abs(site.d - r.d) > 12 ||
-      Math.hypot(site.x - r.x, site.d - r.d) > 12 ||
+      Math.abs(point.d - r.d) > 12 ||
+      Math.hypot(point.x - r.x, point.d - r.d) > 12 ||
       unlocked(site, profile)
     )
       continue;

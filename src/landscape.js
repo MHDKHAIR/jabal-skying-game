@@ -1,7 +1,7 @@
 import * as T from "three";
 import { uploadInstances } from "./instances.js";
-import { buildLandmarks } from "./landmarks.js";
-import { cliffs, stone } from "./ridges.js";
+import { buildLandmarks, launchRocks } from "./landmarks.js";
+import { cliffs, stone, summitBackdrop } from "./ridges.js";
 import { village } from "./village.js";
 import { rockies } from "./regions.js";
 import {
@@ -13,6 +13,8 @@ import {
   park,
   parkEnd,
   cliffs as launches,
+  crestD,
+  jumpGap,
   caveWall,
   ice,
   lanes,
@@ -68,6 +70,9 @@ export function landscape(scene, treeMaps, materials, detail, nodes) {
     scene.fog,
   );
   const firstCave = buildLandmarks(scene, materials);
+  const headwall = summitBackdrop(rocks);
+  headwall.add(launchRocks(rocks));
+  scene.add(headwall);
   const rider = { value: new T.Vector3() };
   const windTime = { value: 0 };
   const windStrength = { value: 0 };
@@ -155,6 +160,7 @@ export function landscape(scene, treeMaps, materials, detail, nodes) {
       replaying = replay;
     }
     town(r);
+    headwall.visible = d < 660;
     rider.value.set(x, y + 0.83, -d);
     windTime.value = r.time;
     windStrength.value = r.wind;
@@ -258,6 +264,48 @@ export function streamScenery(scene, models, rocks) {
     const posts = [];
     const post = (x, d, y, w, h, depth, c) =>
       posts.push({ x, d, y: height(x, d) + y, w, h, depth, c });
+    if (start < 0) {
+      const blaze = (x, d) => {
+        post(x, d, 0.8, 0.13, 1.9, 0.13, 0x563c30);
+        post(x, d, 1.54, 0.18, 0.46, 0.18, 0xff511b);
+        post(x, d, 1.55, 0.19, 0.09, 0.19, 0xffffff);
+      };
+      for (let x = launches[0].x; x <= launches[1].x; x += 10)
+        blaze(x, crestD - 3);
+      for (let d = crestD; d <= 4; d += 10) {
+        blaze(30, d);
+        for (const c of launches) blaze(c.x + Math.sign(c.x) * 4, d);
+      }
+      for (const side of [-1, 1]) {
+        const x = 34 + side * 6;
+        post(x, crestD - 4, 1.35, 0.14, 3, 0.14, 0x563c30);
+        post(x + side * 0.54, crestD - 4, 2.4, 1.05, 0.65, 0.1, 0xff511b);
+      }
+    }
+    const { drop, jumps } = region;
+    if (drop.d >= start && drop.d < start + 128) {
+      for (const side of [-1, 1]) {
+        post(drop.x + side * 2, drop.d, 0.012, 0.68, 0.02, 6, 0xe85220);
+        for (const end of [-1, 1])
+          post(
+            drop.x + side * 8,
+            drop.d + end * 8,
+            0.42,
+            0.28,
+            1,
+            0.28,
+            0xff511b,
+          );
+      }
+      post(drop.x, drop.d, 0.012, 4, 0.02, 0.68, 0xe85220);
+    }
+    for (const d of [jumps.d, jumps.d + jumpGap]) {
+      if (d < start || d >= start + 128) continue;
+      for (const side of [-1, 1]) {
+        post(jumps.x + side * 6, d, 0.78, 0.14, 1.85, 0.14, 0x4d3023);
+        post(jumps.x + side * 6, d, 1.38, 0.22, 0.48, 0.22, region.banner);
+      }
+    }
     // Paired summit banners mark the start of the open face.
     const summitD = eastPeak.d + 9;
     if (summitD >= start && summitD < start + 128) {
@@ -301,6 +349,7 @@ export function streamScenery(scene, models, rocks) {
       }
     }
     for (let d = start + 16; d < start + 128; d += 32) {
+      if (d < 0) continue;
       for (const s of [-1, 1]) {
         if (d >= park.d && d <= parkEnd)
           post(park.x + s * 13, d, 0.65, 0.12, 1.5, 0.12, 0x19578e);

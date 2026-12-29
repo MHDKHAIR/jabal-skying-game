@@ -1,7 +1,17 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { zermatt, rockies, regions } from "../src/regions.js";
-import { eastPeak, lake, height, finish } from "../src/mountain.js";
+import {
+  eastPeak,
+  lake,
+  height,
+  finish,
+  cliffs,
+  crestD,
+  upperLimit,
+  jumpGap,
+} from "../src/mountain.js";
+import { canLaunch } from "../src/flight.js";
 import {
   selectRegion,
   destinations,
@@ -16,20 +26,65 @@ import { reliefGeometry, mapPoint } from "../src/relief.js";
 
 test.afterEach(() => selectRegion(zermatt));
 
+// Turn, then walk using the same continuous steering and stride as touch.
+function hike(r, x, d, snow = 0) {
+  const until = r.time + 120;
+  while (Math.hypot(x - r.x, d - r.d) > 0.35 && r.time < until) {
+    const angle = Math.atan2(x - r.x, d - r.d) - r.turn;
+    const turn = Math.atan2(Math.sin(angle), Math.cos(angle));
+    step(
+      r,
+      {
+        steer: Math.max(-1, Math.min(1, turn * 6)),
+        push: Math.abs(turn) < 0.3,
+        tuck: true,
+      },
+      snow,
+      1 / 90,
+    );
+  }
+  for (let i = 0; i < 60; i++) step(r, {}, snow, 1 / 90);
+  assert.ok(
+    Math.hypot(x - r.x, d - r.d) < 1,
+    `stuck at ${r.x}, ${r.d} walking to ${x}, ${d}`,
+  );
+}
+
 for (const region of regions) {
+  for (const cliff of cliffs)
+    for (const snow of [0, 1]) {
+      test(`${region.name} walk from the lift via the lookout to ${cliff.name} in ${snow ? "snow" : "sun"}`, () => {
+        selectRegion(region);
+        const r = newPlayerRun();
+        assert.ok(travelTo(r, 0));
+        const resets = r.resets;
+        hike(r, 34, crestD, snow);
+        assert.equal(discover(r, {})?.id, "lookout");
+        hike(r, cliff.x, crestD, snow);
+        hike(r, cliff.x, cliff.d - 1, snow);
+        assert.equal(r.travel, "boots");
+        assert.equal(r.resets, resets);
+        assert.ok(canLaunch(r));
+        step(r, { launch: true }, snow, 1 / 90);
+        for (let i = 0; i < 90; i++) step(r, {}, snow, 1 / 90);
+        assert.equal(r.sport, "wing");
+        assert.ok(r.jump > 16 && !r.canopy);
+      });
+    }
   test(region.name + " relief and markers follow the playable mountain", () => {
     selectRegion(region);
     const geometry = reliefGeometry();
     const positions = geometry.attributes.position;
     const { widthSegments: cols, heightSegments: rows } = geometry.parameters;
     for (const j of [0, rows / 2, rows]) {
-      const d = (j * finish) / rows;
       const x = 96;
-      const point = mapPoint({ x, d });
       const index = j * (cols + 1) + cols / 2;
+      const d =
+        finish - geometry.attributes.uv.getY(index) * (finish - upperLimit);
+      const point = mapPoint({ x, d });
       assert.equal(positions.getX(index), point.x);
       assert.ok(Math.abs(positions.getY(index) - point.y) < 0.001);
-      assert.equal(positions.getZ(index), point.z);
+      assert.ok(Math.abs(positions.getZ(index) - point.z) < 0.001);
     }
     const peak = mapPoint(eastPeak),
       summit = mapPoint({ x: 0, d: 0 });
@@ -50,7 +105,12 @@ for (const region of regions) {
       for (const site of discoverySites) {
         const r = newPlayerRun();
         const id = destinations.indexOf(site);
-        const start = site.id === "glade" ? eastPeak : lake;
+        const start =
+          site.id === "lookout"
+            ? destinations[0]
+            : site.id === "crossing"
+              ? lake
+              : eastPeak;
         assert.equal(travelTo(r, id, profile), false);
         assert.equal(r.travel, "ski");
         for (const state of [
@@ -59,7 +119,10 @@ for (const region of regions) {
           { sport: "wing" },
           { stun: 1 },
         ])
-          assert.equal(discover({ ...site, ...state }, profile), undefined);
+          assert.equal(
+            discover({ ...(site.visit ?? site), ...state }, profile),
+            undefined,
+          );
         assert.ok(
           travelTo(
             r,
@@ -67,7 +130,16 @@ for (const region of regions) {
             profile,
           ),
         );
-        assert.ok(setTravel(r, "ski"));
+        if (site.id === "lookout") hike(r, 34, crestD);
+        else assert.ok(setTravel(r, "ski"));
+        if (["drop", "cabin", "cave", "jumps"].includes(site.id)) {
+          while (r.d < site.d && r.time < 240) step(r, {}, 0, 1 / 90);
+          assert.ok(Math.abs(r.d - site.d) < 1, site.name);
+          assert.ok(setTravel(r, "boots"));
+          hike(r, site.x, site.d);
+          if (site.id === "cave" || site.id === "jumps")
+            assert.ok(setTravel(r, "ski"));
+        }
         let found;
         for (let i = 0; i < 90 * 60 && !found; i++) {
           step(r, {}, 0, 1 / 90);
@@ -76,6 +148,15 @@ for (const region of regions) {
         assert.equal(found, site);
         assert.equal(r.hits, 0);
         assert.equal(discover(r, profile), undefined);
+        if (site.id === "cave" || site.id === "jumps") {
+          const end =
+            site.id === "cave"
+              ? region.cavern.d + 46
+              : region.jumps.d + jumpGap + 58;
+          for (let i = 0; i < 90 * 35 && r.d < end; i++) step(r, {}, 0, 1 / 90);
+          assert.ok(r.d >= end && !r.hits && !r.air, site.name);
+          assert.equal(r.launches, site.id === "cave" ? 0 : 2);
+        }
         assert.equal(
           profile.discoveries[region.id].filter((k) => k === site.id).length,
           1,

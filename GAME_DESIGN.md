@@ -39,7 +39,9 @@ Players choose a region from the main menu or the mountain map. Browsing preserv
 - Save discoveries locally by region and location. Changing regions or starting a new ride preserves discoveries.
 - Browsing the map preserves a timed attempt. Travelling to a destination ends the attempt, consistent with the current game.
 
-In Alpha.5 dev.1, the list keeps all Alpha.4 destinations available. Each region adds an eastern glade and a frozen lake crossing. A grounded visit within 12 m unlocks the site. Flying over it or passing it on a lift leaves it locked. The map shows a clue until discovery, then offers fast travel to the site.
+Alpha.5 keeps all Alpha.4 destinations available. Each region has seven discoveries including an eastern glade, a frozen lake crossing, a cabin, a remote helicopter landing zone, an ice passage, two linked natural jumps and a ridge lookout. A grounded visit within 12 m of the discovery point unlocks that location. Flying over it or passing it on a lift leaves it locked. Fast travel to the passage or jumps places the player uphill of the feature to give them a run-up.
+
+Orange markers lead uphill from the top lift to the lookout. The ridge branches toward the two cliff launches. Walking stops at the rock face and the launch edge. Players can hike in boots or on walking skis, then stop between the flags to launch with a parachute available.
 
 ## Movement and snow
 

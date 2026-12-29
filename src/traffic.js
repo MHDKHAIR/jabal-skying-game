@@ -6,6 +6,7 @@ import {
   ice,
   line,
   features,
+  saddleX,
   cornices,
   random,
 } from "./mountain.js";
@@ -54,6 +55,7 @@ function corridor(lane, d) {
   const x = line(d, lane);
   if (Math.abs(lane) === 2)
     for (const h of features) {
+      if (h.x >= saddleX) continue;
       if (Math.sign(h.x) !== Math.sign(lane)) continue;
       const u = clamp((Math.abs(d - h.d) - 30) / 42, 0, 1);
       if (u < 1)

@@ -2,7 +2,7 @@
 
 **Last reviewed 29 December 2026** · [Game design](GAME_DESIGN.md) · [Playable build and controls](README.md) · [Benchmark results](docs/performance.md)
 
-**Current build** — v1.0-alpha.5 is in development (`1.0.0-alpha.5.dev.1`). The latest release is v1.0-alpha.4.
+**Current build** — v1.0-alpha.5 is in development (`1.0.0-alpha.5.dev.2`). The latest release is v1.0-alpha.4.
 
 **v1.0 goal** — Deliver a single-player mountain sports game on mobile and desktop. A player can pick a summit, ride an unmarked line, fly across a valley, land on another mountain and reach a village without a loading screen inside the region.
 
@@ -63,6 +63,10 @@ All 201 tests and the production build passed. The [Chrome playtest](scripts/pla
 **v1.0-alpha.5 in progress** — Dev.1 replaces the schematic with a rotatable 3D model of each region. Players can inspect summits and trails, find their rider and unlock two new fast-travel locations per region. The [map tests](tests/map.test.js) check terrain projection, ground visits, persistence and regional isolation.
 
 All 208 tests and the production build passed. The [map playtest](scripts/playtest.js) in Chromium checked desktop and emulated touch controls, preserving the run timer, discovering Crystal Crossing, travelling back after a reload and switching to the Rockies. Both WebGL 2 and WebGPU gameplay passed. The map uses WebGL 2 in both cases. Physical phone interaction and memory use with the additional map canvas remain unverified.
+
+**Dev.2** — The planned Dev.3 exploration work brings both regions to seven discoveries each. New cabins, ice passages, landing zones, paired jumps and lookouts unlock on a ground visit. A marked path connects each top lift to both cliff launches. The [route tests](tests/map.test.js) check reaching the sites, skiing the passages and jumps, and walking to both launches in sun and snow.
+
+All 216 tests and the production build passed. The map playtest passed in Chromium with WebGL 2 and WebGPU gameplay using keyboard and emulated touch. The cliff hikes used simulated movement controls. A physical phone check remains outstanding.
 
 | Milestone    | Deliverable                                                             | Completion check                                                                                                                                                                                                |
 | ------------ | ----------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

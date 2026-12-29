@@ -121,7 +121,7 @@ function buildStrip(start, stride, indices, previous) {
   }
   for (const { d } of cornices) refine(d, -16, 6);
   for (const d of lips) refine(d, -14, 5);
-  for (const { d } of cliffs) refine(d, 0, 8);
+  for (const { d } of cliffs) refine(d, -4, 15);
   const ds = [...rows].sort((a, b) => a - b);
   const geometry = snowGrid(xs, ds, indices, previous);
   // Evicting a geometry disposes its GPU attributes. Share only the CPU array.

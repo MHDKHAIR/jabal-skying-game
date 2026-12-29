@@ -56,6 +56,34 @@ export function village(group) {
       const y = height(x, d);
       const timber = [wood, 0x985732, 0x684437, 0x8c4a26][i % 4];
       const accent = [0xbd341e, 0x235151, 0x355880][i % 3];
+      if (chalets[i] === region.cabin) {
+        // A low timber refuge. The uphill porch faces the approach.
+        box(0x596068, x, y - 0.22, d, 8, 1.3, 7);
+        for (let j = 0; j < 10; j++)
+          box(
+            j % 2 ? wood : timber,
+            x,
+            y + 0.51 + j * 0.26,
+            d,
+            j % 2 ? 8.3 : 8,
+            0.27,
+            j % 2 ? 7 : 7.3,
+          );
+        for (let j = 0; j < 10; j++)
+          box(timber, x, y + 3.1 + j * 0.26, d, 8 - j * 0.8, 0.28, 7);
+        for (const s of [-1, 1]) {
+          box(trim, x + s * 2.18, y + 4.22, d, 5.48, 0.3, 9.3, -s * 0.56);
+          box(snow, x + s * 2.18, y + 4.48, d, 5.5, 0.32, 9.4, -s * 0.56);
+          box(trim, x + s * 2.46, y + 1.79, d - 3.66, 1.54, 1.37, 0.18);
+          box(0xffbf67, x + s * 2.46, y + 1.79, d - 3.78, 1.26, 1.1, 0.1);
+          box(trim, x + s * 2.46, y + 1.79, d - 3.86, 0.09, 1.1, 0.1);
+        }
+        box(0x49525b, x + 2.55, y + 4.7, d + 1, 0.78, 3, 0.78);
+        box(trim, x, y + 1.46, d - 3.72, 1.76, 2.52, 0.23);
+        box(region.banner, x, y + 1.46, d - 3.88, 1.4, 2.27, 0.1);
+        box(wood, x, y + 0.16, d - 4.1, 2.8, 0.42, 1.36);
+        continue;
+      }
       if (region === rockies) {
         // Stacked logs with alternating ends above the stone foundation.
         box(0x5d6266, x, y - 1.4, d, 8, 3.4, 7);
@@ -115,6 +143,8 @@ export function village(group) {
       box(0x756557, x + 2.7, y + 6.32, d + 0.8, 0.76, 2.82, 0.81);
       box(snow, x + 2.7, y + 7.82, d + 0.8, 0.95, 0.26, 1);
     }
+    const pad = region.drop;
+    box(dark, pad.x - 8, height(pad.x, pad.d) + 2, pad.d, 0.12, 4.6, 0.12);
     towers.forEach((d, i) => {
       const y = height(36, d),
         h = cable(d) - y;
@@ -150,6 +180,31 @@ export function village(group) {
     });
   });
   fixed.receiveShadow = true;
+  const { x, d } = region.drop;
+  const sock = new T.Group();
+  sock.position.set(x - 8, height(x, d) + 4, -d);
+  const orange = new T.MeshLambertMaterial({
+    color: 0xff511b,
+    side: T.DoubleSide,
+  });
+  const white = new T.MeshLambertMaterial({ color: snow, side: T.DoubleSide });
+  for (let i = 0; i < 5; i++) {
+    const section = new T.Mesh(
+      new T.CylinderGeometry(
+        0.41 - 0.052 * i,
+        0.462 - 0.052 * i,
+        0.57,
+        12,
+        1,
+        true,
+      ),
+      i % 2 ? white : orange,
+    );
+    section.rotation.z = -Math.PI / 2;
+    section.position.x = 0.28 + i * 0.56;
+    sock.add(section);
+  }
+  group.add(sock);
   const car = batch(group, cabin);
   const gondolas = Array.from({ length: 36 }, (_, i) => {
     const m = car.clone();
@@ -157,6 +212,13 @@ export function village(group) {
     return m;
   });
   return (r) => {
+    sock.visible = Math.abs(r.d - d) < 320;
+    sock.rotation.set(
+      0,
+      0.35 * Math.sin(r.time * 1.6),
+      -0.38 + 0.19 * Math.sin(r.time * 3),
+      "YXZ",
+    );
     const ride = r.ride;
     car.visible = !!ride;
     if (ride)

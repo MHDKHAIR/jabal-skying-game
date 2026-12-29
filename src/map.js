@@ -8,6 +8,13 @@ import {
 } from "./resort.js";
 import { icon } from "./icons.js";
 
+const symbols = {
+  cabin: "House",
+  drop: "Wind",
+  jumps: "Flag",
+  lookout: "Mountain",
+};
+
 export function resortMap(r, profile) {
   const stops = stations.length;
   function pick(p) {
@@ -15,12 +22,9 @@ export function resortMap(r, profile) {
     if (!unlocked(p, profile))
       return `<div class="map-clue">${icon("Lock")}<span>${p.clue}</span></div>`;
     const route = routes[i - stops];
-    const symbol =
-      i < stops
-        ? "CableCar"
-        : p === eastPeak || p.name.endsWith("Cliff")
-          ? "Mountain"
-          : "Snowflake";
+    let symbol = symbols[p.id] ?? "Snowflake";
+    if (i < stops) symbol = "CableCar";
+    if (p === eastPeak || p.name.endsWith("Cliff")) symbol = "Mountain";
     const badge = route
       ? `<b style="background:${route.color}">${i + 1 - stops}</b>`
       : icon(symbol);
@@ -44,7 +48,12 @@ export function resortMap(r, profile) {
     </figure>
     <div class="destinations">
       <h3>Summits</h3>${pick(destinations[0])}${pick(eastPeak)}
-      <h3>Discoveries · ${found} / ${discoverySites.length}</h3>${discoverySites.map(pick).join("")}
+      <h3>Discoveries · ${found} / ${discoverySites.length}</h3>${discoverySites
+        .toSorted(
+          (a, b) => Number(unlocked(b, profile)) - Number(unlocked(a, profile)),
+        )
+        .map(pick)
+        .join("")}
       <h3>Lift stations</h3>${destinations.slice(1, stops).map(pick).join("")}
       <h3>Trailheads</h3>${destinations
         .slice(stops, stops + routes.length)

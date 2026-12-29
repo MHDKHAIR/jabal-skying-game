@@ -186,7 +186,7 @@ async function play(page, url, touch, route, webgpu) {
     await action("map");
     const area = await find(".relief canvas").boundingBox();
     assert.ok(area?.height > 150);
-    assert.equal(await find(".map-clue").count(), 2);
+    assert.equal(await find(".map-clue").count(), 7);
     const x = area.x + area.width / 2,
       y = area.y + area.height / 2;
     const location = () => find(".map-rider").getAttribute("style");
@@ -241,7 +241,7 @@ async function play(page, url, touch, route, webgpu) {
     assert.ok(await find("[data-action=swap]").isVisible());
     await travel("rockies");
     await action("map");
-    assert.equal(await find(".map-clue").count(), 2);
+    assert.equal(await find(".map-clue").count(), 7);
     assert.ok(
       await find('.destinations [aria-label="Inspect Elk Peak"]').isVisible(),
     );
