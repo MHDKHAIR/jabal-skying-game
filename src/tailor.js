@@ -1,6 +1,7 @@
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { snowTile } from "./snow.js";
 
 // Build one vertex-coloured mesh per moving part. Small details share the same
 // draw call as the garment, regardless of how many panels it contains.
@@ -17,6 +18,62 @@ const rubber = new T.MeshStandardMaterial({
   vertexColors: true,
   roughness: 0.59,
 });
+
+// Project the grain in each garment's own space. Powder stays attached through
+// a tuck or flip, with most settling on shoulders, folds and upper surfaces.
+let grain;
+export function weatherproof(root, nodes) {
+  if (!grain) {
+    grain = new T.DataTexture(snowTile(128), 128, 128);
+    grain.wrapS = grain.wrapT = T.RepeatWrapping;
+    grain.magFilter = T.LinearFilter;
+    grain.minFilter = T.LinearMipmapLinearFilter;
+    grain.generateMipmaps = true;
+    grain.needsUpdate = true;
+  }
+  const layer = { value: 0 };
+  const materials = new Map();
+  root.traverse((mesh) => {
+    const base = mesh.material;
+    if (base !== textile && base !== shell && mesh.name !== "Ski boot") return;
+    if (!materials.has(base)) {
+      const mat = nodes?.outerwear(grain, layer) ?? base.clone();
+      mat.roughness = base.roughness;
+      mat.metalness = base.metalness;
+      if (!nodes)
+        mat.onBeforeCompile = (shader) => {
+          shader.uniforms.grain = { value: grain };
+          shader.uniforms.layer = layer;
+          const varying = "varying vec3 clothPoint; varying float facing;\n";
+          shader.vertexShader =
+            varying +
+            shader.vertexShader.replace(
+              "#include <begin_vertex>",
+              "#include <begin_vertex>\nclothPoint = position; facing = normal.y;",
+            );
+          shader.fragmentShader =
+            varying +
+            "uniform sampler2D grain; uniform float layer;\n" +
+            shader.fragmentShader.replace(
+              "#include <color_fragment>",
+              `
+          #include <color_fragment>
+          vec2 p = clothPoint.xy + clothPoint.z * vec2(.73, -.52);
+          vec3 fleck = texture2D(grain, p * 5.).rgb;
+          vec3 mottle = texture2D(grain, (clothPoint.zy - clothPoint.x * .37) * 1.8).rgb;
+          float tooth = fleck.r + mottle.g - 1.;
+          float settled = layer * (.53 + .56 * facing) + (fleck.b + mottle.b - 1.) * .67 + tooth * .32;
+          float dust = layer * (.04 + .9 * smoothstep(.56, .81, settled));
+          diffuseColor.rgb = mix(diffuseColor.rgb * (1. + .32 * tooth),
+            vec3(.76,.86,.97) * (.88 + .21 * fleck.r), dust);`,
+            );
+        };
+      materials.set(base, mat);
+    }
+    mesh.material = materials.get(base);
+  });
+  return layer;
+}
 export const black = "#111721",
   trim = "#364458",
   steel = "#bfcbd1",
@@ -86,7 +143,11 @@ function buildShape(draw) {
     pieces.push(g);
   }
   function box(_, at, size, r = 0.004, angles) {
-    add(new RoundedBoxGeometry(...size, 1, r), at, angles);
+    add(
+      r ? new RoundedBoxGeometry(...size, 1, r) : new T.BoxGeometry(...size),
+      at,
+      angles,
+    );
   }
   function oval(_, at, r, angles) {
     add(new T.SphereGeometry(1, 16, 10).scale(...r), at, angles);

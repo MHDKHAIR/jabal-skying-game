@@ -68,6 +68,7 @@ export function newRun(
     warmBlend: 0,
     pivotStep: 0,
     snow: 0,
+    clothingSnow: 0,
     wind: 0,
     windTravel: 0,
     powder: 0,
@@ -267,8 +268,11 @@ function glide(r, k, snow, dt) {
     (board ? 0.84 : 1) *
     (1 - 0.19 * snow) *
     (1 - 0.32 * loose);
-  // Limit turn rate at speed to avoid instantaneous heading changes.
-  const rate = clamp((steer * 1.08 - r.turn) * 3.1, -2.45, 2.45);
+  // Quick steering taps keep the slalom response. Stay on the same edge
+  // through a carve to point across the fall line, up to a full traverse.
+  const traverse = clamp((steer * r.turn - 0.8) / 0.45, 0, 1);
+  const heading = steer * (1.08 + (Math.PI / 2 - 1.08) * traverse);
+  const rate = clamp((heading - r.turn) * 3.1, -2.45, 2.45);
   r.turn += rate * dt * grip * Math.min(1, 19 / Math.max(1, r.speed));
   const ski = contact(r);
   r.pitch = ski.pitch;
@@ -396,8 +400,13 @@ function advanceRun(r, k, snow, dt) {
   if (!r.air && r.speed > 7) {
     for (const lip of cornices) {
       if (oldD < lip.d && r.d >= lip.d && Math.abs(r.x - lip.x) < 7) {
-        const slope = (surface(r.x, lip.d) - surface(r.x, lip.d - 0.5)) * 2;
-        takeoff(r, surface(r.x, lip.d), slope * Math.cos(r.turn), 1.35);
+        // Use the approach along the actual line, including cross-slope
+        // velocity when cutting diagonally across a lip.
+        const dx = 0.5 * Math.sin(r.turn),
+          dd = 0.5 * Math.cos(r.turn);
+        const rim = surface(r.x, lip.d);
+        const slope = (rim - surface(r.x - dx, lip.d - dd)) * 2;
+        takeoff(r, rim, slope, 1.35);
         r.launches++;
       }
     }

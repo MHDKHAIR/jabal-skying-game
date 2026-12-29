@@ -607,17 +607,15 @@ export async function createView(target, initialQuality, requested) {
     if (recorded) playbackFx.update(r, 0, motion.brake, cameraControl.active);
     else fx.update(r, dt, motion.brake, cameraControl.active);
     const { back, cameraY } = body;
+    const chase =
+      turn *
+      (0.49 + 0.34 * T.MathUtils.smoothstep(Math.abs(turn), 0.8, Math.PI / 2));
     camera.position.set(
-      x - back * Math.sin(turn * 0.49),
+      x - back * Math.sin(chase),
       cameraY,
-      back * Math.cos(turn * 0.49) - d,
+      back * Math.cos(chase) - d,
     );
-    camera.rotation.set(
-      -0.33 - jump * 0.002,
-      -turn * 0.49,
-      -lean * 0.038,
-      "YXZ",
-    );
+    camera.rotation.set(-0.33 - jump * 0.002, -chase, -lean * 0.038, "YXZ");
     const walkBlend = wing || air || r.fall ? 0 : 1 - r.stance;
     if (walkBlend > 0.001) {
       const chasePosition = camera.position.clone(),

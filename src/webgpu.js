@@ -22,6 +22,7 @@ import {
   positionWorld,
   positionViewDirection,
   normalView,
+  normalGeometry,
   normalMap,
   normalWorldGeometry,
   reflectVector,
@@ -125,6 +126,28 @@ export function sky(map, clouds, storm, drift) {
     haze,
     grey,
     live(storm).mul(smoothstep(-0.24, 0.1, ray.y).mul(0.26).oneMinus()),
+  );
+  return mat;
+}
+
+// Same local projections and deposition curve as the WebGL outerwear.
+export function outerwear(grain, layer) {
+  const mat = new MeshStandardNodeMaterial();
+  const pos = positionGeometry;
+  const p = pos.xy.add(pos.z.mul(vec2(0.73, -0.52)));
+  const fleck = texture(grain, p.mul(5));
+  const patch = texture(grain, pos.zy.sub(pos.x.mul(0.37)).mul(1.8));
+  const tooth = fleck.r.add(patch.g).sub(1);
+  const amount = live(layer);
+  const settled = amount
+    .mul(normalGeometry.y.mul(0.56).add(0.53))
+    .add(fleck.b.add(patch.b).sub(1).mul(0.67))
+    .add(tooth.mul(0.32));
+  const dust = amount.mul(smoothstep(0.56, 0.81, settled).mul(0.9).add(0.04));
+  mat.colorNode = mix(
+    attribute("color", "vec3").mul(tooth.mul(0.32).add(1)),
+    vec3(0.76, 0.86, 0.97).mul(fleck.r.mul(0.21).add(0.88)),
+    dust,
   );
   return mat;
 }

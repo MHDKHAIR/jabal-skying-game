@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { Group, Vector3 } from "three";
+import { Group, Matrix4, Vector3 } from "three";
 import { newRun, step, recover } from "../src/run.js";
 import {
   advanceLift,
@@ -14,7 +14,7 @@ import {
   travelTo,
   blocked,
 } from "../src/resort.js";
-import { finish, height, line, trees } from "../src/mountain.js";
+import { finish, height, line, trees, lake } from "../src/mountain.js";
 import { createSkier, skiers } from "../src/skier.js";
 import { bootprints, tracks } from "../src/tracks.js";
 import { check } from "../src/progress.js";
@@ -122,6 +122,44 @@ test("boots leave discrete prints instead of ski grooves", () => {
   }
   assert.equal(scene.children[0].count, n);
   assert.ok(scene.children[1].geometry.drawRange.count > 0);
+});
+
+test("boot impressions follow the planted foot, deepen in powder and stop on ice", () => {
+  const scene = new Group();
+  const floor = (x, d) => 0.3 * x - 0.4 * d;
+  const print = bootprints(scene, floor);
+  const marks = scene.getObjectByName("Bootprints");
+  const r = Object.assign(newRun(), { travel: "boots", gait: 1 });
+  function plant(beat) {
+    r.stride = beat * Math.PI;
+    r.d = beat * 0.65;
+    print(r);
+  }
+  plant(0);
+  plant(1);
+  r.depth = 0.6;
+  plant(2);
+  const right = new Matrix4(),
+    left = new Matrix4();
+  marks.getMatrixAt(0, right);
+  marks.getMatrixAt(1, left);
+  assert.ok(right.elements[12] > 0 && left.elements[12] < 0);
+  assert.ok(left.elements[5] > right.elements[5] * 3);
+  assert.ok(marks.geometry.attributes.position.array.some((v) => v > 0.5));
+  for (const matrix of [right, left]) {
+    const p = new Vector3(0.04, 0, -0.08).applyMatrix4(matrix);
+    assert.ok(Math.abs(p.y - floor(p.x, -p.z) - 0.005) < 1e-6);
+  }
+  plant(1);
+  const reverse = new Matrix4();
+  marks.getMatrixAt(2, reverse);
+  assert.ok(reverse.elements[12] < 0);
+  print({ ...r, ...lake, stride: 0 });
+  assert.equal(marks.count, 3);
+  for (let i = 0; i < 410; i++) plant(i);
+  assert.equal(marks.count, 384);
+  print.reset();
+  assert.equal(marks.count, 0);
 });
 
 test("gondolas travel only between adjacent stations and never score descent distance", () => {

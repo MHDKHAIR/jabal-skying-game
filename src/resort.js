@@ -5,6 +5,7 @@ import {
   lake,
   caves,
   cornices,
+  shoulder,
   caveWall,
   clamp,
   finish,
@@ -39,6 +40,7 @@ export const destinations = [
   { name: lake.name, x: lake.x, d: lake.d - 43 },
   ...caves.map((c) => ({ ...c, d: c.d - 54 })),
   ...cornices.map((c) => ({ ...c, d: c.d - 58 })),
+  shoulder,
 ];
 export const chalets = stations.flatMap(({ x, d }, i) =>
   [
@@ -105,7 +107,11 @@ export function setTravel(r, travel) {
     stride: 0,
   });
   if (travel === "ski")
-    r.turn = clamp(Math.atan2(Math.sin(r.turn), Math.cos(r.turn)), -1, 1);
+    r.turn = clamp(
+      Math.atan2(Math.sin(r.turn), Math.cos(r.turn)),
+      -Math.PI / 2,
+      Math.PI / 2,
+    );
   r.resets++;
   return true;
 }

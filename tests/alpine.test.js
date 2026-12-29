@@ -11,6 +11,7 @@ import {
   lake,
   park,
   limit,
+  shoulder,
   powderDepth,
   trailOffset,
   trees,
@@ -141,6 +142,34 @@ test("cliff faces stay outside the playable corridor on both sides of every chun
       }
 });
 for (const sport of ["ski", "board"]) {
+  for (const snow of [0, 1])
+    test(
+      sport +
+        " crosses West Shoulder and lands on Glacier in " +
+        (snow ? "snow" : "sun"),
+      () => {
+        const r = newRun(false, undefined, sport);
+        assert.ok(travelTo(r, destinations.indexOf(shoulder)));
+        assert.ok(setTravel(r, "ski"));
+        const resets = r.resets;
+        let heading = 0,
+          bank = 0,
+          landed = false;
+        for (let i = 0; i < 3600 && r.d < shoulder.d + 300; i++) {
+          const right = r.d > shoulder.d + 70 && r.x < -177;
+          step(r, { right }, snow, 1 / 90);
+          heading = Math.max(heading, r.turn);
+          bank = Math.max(bank, Math.abs(r.bank));
+          if (r.launches && !r.air && r.depth === 0) landed = true;
+        }
+        assert.ok(r.offPiste > 100 && heading > 1.45 && bank > 0.4);
+        assert.equal(r.launches, 1);
+        assert.ok(landed && r.bestAir > 1 && r.d >= shoulder.d + 300);
+        assert.equal(r.hits, 0);
+        assert.equal(r.resets, resets);
+        assert.equal(r.sport, sport);
+      },
+    );
   test(
     sport + " can reach and cross the ice from the map in both weather modes",
     () => {

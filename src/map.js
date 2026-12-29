@@ -4,6 +4,7 @@ import {
   park,
   parkEnd,
   cornices,
+  shoulder,
   lake,
   altitude,
   line,
@@ -15,7 +16,7 @@ import { icon } from "./icons.js";
 
 // Schematic scale stretches the cross-slope axis to separate the five runs.
 export function resortMap(r) {
-  const x = (v) => 184 + v * 0.93,
+  const x = (v) => 184 + v * 0.88,
     y = (d) => 58 + (398 * d) / finish;
   const trails = routes
     .map(({ lane, color }, i) => {
@@ -55,7 +56,7 @@ export function resortMap(r) {
  <path d="M${x(park.x)} ${y(park.d)}V${y(parkEnd)}" stroke="#126597" stroke-width="6" stroke-dasharray="9 3" />
  <g transform="translate(${x(park.x)} ${y(park.d)})"><rect x="-105" y="-15" width="105" height="21" rx="6" fill="#126597"/><text font-size="12" fill="white" x="-98" y="0">Freestyle Park</text></g>
  ${cliffs.map((p) => `<g transform="translate(${x(p.x)} ${y(p.d)})"><path d="M-7 5L0 -7L7 5Z" fill="#eb4922" stroke="white" stroke-width="2"/><text y="19" font-size="12" text-anchor="middle" fill="#102642" stroke="#edf7ff" stroke-width="3" paint-order="stroke">${p.name}</text></g>`).join("")}
- ${[...caves, ...cornices].map((p) => `<g transform="translate(${x(p.x)} ${y(p.d)})"><circle r="9" fill="#102642" stroke="white" stroke-width="2"/><path d="${caves.includes(p) ? "M-4 4V0a4 4 0 0 1 8 0V4" : "M-5 3L0 -3L5 3"}" fill="none" stroke="white" stroke-width="2"/><text x="${p.x < 0 ? 13 : -13}" text-anchor="${p.x < 0 ? "start" : "end"}" y="4" font-size="12" fill="#102642" stroke="#edf7ff" stroke-width="3" paint-order="stroke">${p.name}</text></g>`).join("")}${pin}
+ ${[...caves, ...cornices, shoulder].map((p) => `<g transform="translate(${x(p.x)} ${y(p.d)})"><circle r="9" fill="#102642" stroke="white" stroke-width="2"/><path d="${caves.includes(p) ? "M-4 4V0a4 4 0 0 1 8 0V4" : "M-5 3L0 -3L5 3"}" fill="none" stroke="white" stroke-width="2"/><text x="${p.x < 0 ? 13 : -13}" text-anchor="${p.x < 0 ? "start" : "end"}" y="4" font-size="12" fill="#102642" stroke="#edf7ff" stroke-width="3" paint-order="stroke">${p.name}</text></g>`).join("")}${pin}
  </svg></figure><div class="destinations"><h3>Lift stations</h3>${destinations.slice(0, stops).map(pick).join("")}<h3>Trailheads</h3>${destinations
    .slice(stops, stops + routes.length)
    .map((p, i) => pick(p, i + stops))

@@ -2,7 +2,7 @@
 
 **Last reviewed 29 December 2026** · [Game design](GAME_DESIGN.md) · [Playable build and controls](README.md) · [Benchmark results](docs/performance.md)
 
-**Current build** — v1.0-alpha.3 is in development (`1.0.0-alpha.3.dev.1`). The latest local release tag is v1.0-alpha.2.
+**Current release** — v1.0-alpha.3 (`1.0.0-alpha.3`). Next is v1.0-alpha.4, with connected mountains and travel between regions.
 
 **v1.0 goal** — Deliver a single-player mountain sports game on mobile and desktop. A player can pick a summit, ride an unmarked line, fly across a valley, land on another mountain and reach a village without a loading screen inside the region.
 
@@ -42,7 +42,13 @@ The [terrain tests](tests/terrain.test.js) check all 38 shared borders, takeoffs
 
 **Release check** — All 174 tests, 27 visual comparisons and the production build passed. The [repeated routes](docs/performance.md#alpha2-release-check) recorded no intervals above 33.4 ms in 3,040 samples. The four [graphics recovery playtests](scripts/playtest.js) cleared all 24 gates with keyboard or emulated touch and preserved replay and profile progress.
 
-**v1.0-alpha.3 in progress** — Enable unrestricted skiing and snowboarding across snow-covered terrain. Start with ridge traversals and unmarked descents, then test natural jumps and rejoining groomed trails on both types of gear.
+**v1.0-alpha.3 complete** — West Shoulder opens a powder face above Glacier Drop. Holding a turn allows a full traverse. The [terrain checks](tests/alpine.test.js) cover crossing the ridge, taking the lip and landing on Glacier without a reset on skis and snowboard in sun and snow. They also check grip and braking on Crystal Lake. The current resort still has a 412 m playable width.
+
+The rider now has shaped boots, revised outerwear and [snow accumulation that rewinds in replay](tests/weather.test.js). [Bootprints](tests/resort.test.js) have tread and a raised rim that grows in loose snow.
+
+**Release check** — All 180 tests, 27 [visual comparisons](scripts/materials.js) and the production build passed. The [Chrome playtest](scripts/playtest.js) cleared all 24 gates and completed a separate snowy West Shoulder run on WebGL 2 and WebGPU, using keyboard for skis and emulated touch for the board. Four additional runs recovered from graphics interruptions on WebGL 2 and preserved replay and saved progress.
+
+The project owner approved Alpha.3 after playing it. The playtest device was unspecified, and physical phone performance remains unverified for this release.
 
 | Milestone    | Deliverable                                                             | Completion check                                                                                                                                                                                                |
 | ------------ | ----------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

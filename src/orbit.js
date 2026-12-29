@@ -38,7 +38,13 @@ export function orbitCamera() {
       chaseRadius = offset.length();
       pitch = Math.asin(offset.y / chaseRadius);
       radius = chaseRadius;
-      if (followScale === 1) return;
+      // A full traverse can put the default chase camera inside the uphill bank.
+      if (
+        followScale === 1 &&
+        camera.position.y >
+          surface(camera.position.x, -camera.position.z) + 0.31
+      )
+        return;
       radius = clamp(chaseRadius * followScale, 2.6, 14);
     }
     offset.set(

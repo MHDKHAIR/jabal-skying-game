@@ -1,4 +1,4 @@
-import { ice } from "./mountain.js";
+import { ice, random } from "./mountain.js";
 import * as T from "three";
 
 // Each strip is bounded in world space. Only bridge two consecutive contacts.
@@ -138,32 +138,95 @@ export function tracks(scene, height, nodes) {
   return update;
 }
 
-// Alternate heel and toe stamps at the planted foot. Tilt the prints to
-// match the local pitch and cross-slope just as the boots do.
+// Signed distance in metres from the rounded heel, instep and toe.
+function outline(x, f) {
+  const width =
+    0.055 +
+    0.008 * Math.tanh((f - 0.045) * 38) -
+    0.009 * Math.exp(-((f - 0.006) ** 2) * 1200);
+  const side = Math.abs(x) - width + 0.039;
+  const end = Math.abs(f - 0.05) - 0.118;
+  return (
+    Math.hypot(Math.max(0, side), Math.max(0, end)) +
+    Math.min(0, Math.max(side, end)) -
+    0.039
+  );
+}
+
+// A shared relief mesh and a filtered tread mask keep the entire walking
+// trail in one draw. The floor stays on the snow mesh, with displaced powder
+// standing above it. Bake occlusion into the inner wall and individual lugs.
+function sole() {
+  const geometry = new T.PlaneGeometry(0.2, 0.4, 12, 24);
+  geometry.rotateX(-Math.PI / 2);
+  const { position } = geometry.attributes;
+  const rand = random(724);
+  for (let i = 0; i < position.count; i++) {
+    const edge = outline(position.getX(i), 0.05 - position.getZ(i));
+    position.setY(
+      i,
+      Math.exp(-(((edge - 0.009) / 0.012) ** 2)) * (0.68 + 0.32 * rand()),
+    );
+  }
+  const pixels = new Uint8Array(96 * 192 * 4);
+  const smooth = T.MathUtils.smoothstep;
+  for (let i = 0; i < pixels.length / 4; i++) {
+    const x = (((i % 96) + 0.5) / 96 - 0.5) * 0.2;
+    const f = ((Math.floor(i / 96) + 0.5) / 192 - 0.5) * 0.4 + 0.05;
+    const noise = rand() - 0.5;
+    const edge = outline(x, f) + 0.004 * noise;
+    const wall =
+      smooth(edge, -0.026, -0.006) * (1 - smooth(edge, -0.006, 0.008));
+    const rim = smooth(edge, -0.005, 0.01);
+    const tread = Math.abs((f + Math.abs(x) * 0.24) * 33.333);
+    const lug =
+      Math.abs(tread - Math.round(tread)) < 0.28 &&
+      Math.abs(x) > 0.003 &&
+      (f > 0.032 || f < -0.008);
+    const light = (lug ? 0.21 : 0.44) - 0.19 * wall + 0.45 * rim + 0.06 * noise;
+    const k = 4 * i;
+    pixels[k] = Math.min(255, light * 204);
+    pixels[k + 1] = Math.min(255, light * 231 + 12);
+    pixels[k + 2] = Math.min(255, light * 249 + 35);
+    pixels[k + 3] = (1 - smooth(edge, 0.012, 0.034)) * 238;
+  }
+  const map = new T.DataTexture(pixels, 96, 192);
+  map.generateMipmaps = true;
+  map.magFilter = T.LinearFilter;
+  map.minFilter = T.LinearMipmapLinearFilter;
+  map.needsUpdate = true;
+  return { geometry, map };
+}
+
 export function bootprints(scene, height) {
   const limit = 384;
-  const geometry = new T.PlaneGeometry(1, 1);
-  geometry.rotateX(-Math.PI / 2);
+  const { geometry, map } = sole();
   const material = new T.MeshBasicMaterial({
-    color: 0x547497,
-    opacity: 0.46,
+    map,
     transparent: true,
     depthWrite: false,
     polygonOffset: true,
     polygonOffsetFactor: -1,
     polygonOffsetUnits: -2,
   });
-  const marks = new T.InstancedMesh(geometry, material, limit * 2);
+  const marks = new T.InstancedMesh(geometry, material, limit);
+  marks.name = "Bootprints";
+  marks.setColorAt(0, new T.Color());
   marks.count = 0;
-  marks.frustumCulled = false;
+  marks.visible = false;
   scene.add(marks);
-  const step = new T.Object3D();
+  const step = new T.Matrix4();
+  const shade = new T.Color();
   let last = null,
+    resets,
     index = 0;
-  function update(run, scale) {
+  function update(run, scale = 1) {
     if (
       ice(run.x, run.d) ||
       run.travel !== "boots" ||
+      run.sport === "wing" ||
+      run.stun ||
+      run.air ||
       run.ride ||
       run.gait < 0.25
     ) {
@@ -171,27 +234,58 @@ export function bootprints(scene, height) {
       return;
     }
     const beat = Math.floor(run.stride / Math.PI + 0.5);
-    if (beat !== last && last !== null) {
-      const side = beat % 2 === 0 ? -1 : 1;
-      const { x, d, turn, pitch, bank } = run;
-      step.rotation.set(pitch, -turn, bank, "YXZ");
+    if (beat !== last && last !== null && resets === run.resets) {
+      // Cross the same mid-stance in reverse when walking backwards.
+      const side = Math.max(last, beat) % 2 === 0 ? -1 : 1;
+      const { x, d, turn } = run;
       const a = side * scale * 0.113;
-      for (const toe of [0, 1]) {
-        const f = (toe ? 0.12 : -0.064) * scale;
-        const px = x + a * Math.cos(turn) + f * Math.sin(turn);
-        const pd = d - a * Math.sin(turn) + f * Math.cos(turn);
-        step.position.set(px, height(px, pd) + 0.012, -pd);
-        step.scale.set(0.132 * scale, 1, (toe ? 0.19 : 0.106) * scale);
-        step.updateMatrix();
-        marks.setMatrixAt(index++ % (limit * 2), step.matrix);
-      }
-      marks.count = Math.min(index, limit * 2);
-      marks.instanceMatrix.needsUpdate = true;
+      const sin = Math.sin(turn + side * 0.072),
+        cos = Math.cos(turn + side * 0.072);
+      const px = x + a * Math.cos(turn) + 0.05 * scale * sin;
+      const pd = d - a * Math.sin(turn) + 0.05 * scale * cos;
+      const depth = Math.min(1, run.depth / 0.55);
+      const width = scale * (1 + 0.14 * depth);
+      const across =
+        (height(px + 0.08 * cos, pd - 0.08 * sin) -
+          height(px - 0.08 * cos, pd + 0.08 * sin)) /
+        0.16;
+      const along =
+        (height(px + 0.15 * sin, pd + 0.15 * cos) -
+          height(px - 0.15 * sin, pd - 0.15 * cos)) /
+        0.3;
+      step.set(
+        width * cos,
+        0,
+        -scale * sin,
+        px,
+        width * across,
+        0.012 + 0.048 * depth,
+        -scale * along,
+        height(px, pd) + 0.005,
+        width * sin,
+        0,
+        scale * cos,
+        -pd,
+        0,
+        0,
+        0,
+        1,
+      );
+      const slot = index++ % limit;
+      marks.setMatrixAt(slot, step);
+      marks.setColorAt(slot, shade.setScalar(1.08 - 0.32 * depth));
+      marks.count = Math.min(index, limit);
+      // Cull the whole batch when the player leaves the walking area.
+      marks.boundingSphere = null;
+      marks.visible = true;
+      marks.instanceMatrix.needsUpdate = marks.instanceColor.needsUpdate = true;
     }
     last = beat;
+    resets = run.resets;
   }
   update.reset = () => {
     marks.count = index = 0;
+    marks.visible = false;
     last = null;
   };
   return update;

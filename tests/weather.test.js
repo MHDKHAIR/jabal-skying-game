@@ -11,6 +11,7 @@ import {
   caveRadius,
 } from "../src/mountain.js";
 import { newRun } from "../src/run.js";
+import { recorder, sample } from "../src/replay.js";
 import {
   forecast,
   forecasts,
@@ -32,6 +33,32 @@ test("manual weather stays fixed and previous snow preferences still work", () =
     combinations.add([r.snow, r.wind].join());
   }
   assert.deepEqual(combinations, new Set(["0,0", "0,1", "1,0", "1,1"]));
+});
+
+test("snow settles on clothing, rewinds with a clip and sheds in shelter and sun", () => {
+  const r = newRun();
+  const recording = recorder();
+  updateWeather(r, forecasts.snowy);
+  assert.equal(r.clothingSnow, 0);
+  for (let i = 0; i < 900; i++) {
+    updateWeather(r, forecasts.snowy, 1 / 90);
+    recording.record(r, {});
+  }
+  const covered = r.clothingSnow;
+  assert.ok(covered > 0.8 && covered < 1);
+  const clip = recording.clip();
+  assert.equal(sample(clip, 899).r.clothingSnow, covered);
+  const partial = sample(clip, 90.5).r.clothingSnow;
+  assert.ok(
+    partial > clip[90].r.clothingSnow && partial < clip[91].r.clothingSnow,
+  );
+  Object.assign(r, caves[0]);
+  updateWeather(r, forecasts.snowy, 1);
+  assert.ok(r.clothingSnow < covered);
+  r.x = 0;
+  for (let i = 0; i < 2700; i++) updateWeather(r, forecasts.sunny, 1 / 90);
+  assert.ok(r.clothingSnow < 0.06);
+  assert.equal(sample(clip, 899).r.clothingSnow, covered);
 });
 
 test("Auto changes one condition per stage, cycles and can be overridden", () => {

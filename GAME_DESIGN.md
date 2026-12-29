@@ -1,6 +1,6 @@
 # JABAL · Game design
 
-**Last reviewed 28 December 2026** · [Release roadmap](ROADMAP.md) · [Current game](README.md)
+**Last reviewed 29 December 2026** · [Release roadmap](ROADMAP.md) · [Current game](README.md)
 
 JABAL is a single-player mountain sports game for desktop and mobile browsers. The player chooses a line by reading the mountain. A groomed trail offers a predictable descent. A snowfield beyond the markers might lead to a natural jump, a hidden cabin or a flight into the next valley.
 
@@ -49,7 +49,9 @@ Keep skiing, snowboarding, switch riding, walking, tricks, wingsuit flight and p
 | Uneven snow and natural lips | Suspension movement, changing contact and opportunities for jumps |
 | Trees and exposed rock       | Obstacles that affect route choice and can cause a fall           |
 
-The current game already simulates powder resistance and tracks. The alpha adds changing surface conditions. Fresh snowfall gradually fills tracks, wind moves loose snow into drifts and repeated traffic compacts frequently used routes. Snow depth affects riding, walking and snowmobile traction. Visible accumulation on trees, roofs and parked vehicles helps players read the weather.
+In Alpha.3, holding a turn lets skiers and snowboarders traverse across the slope. Releasing the turn steers back downhill. West Shoulder opens onto an unmarked powder face above Glacier Drop. Bootprints show tread and a raised rim that grows with snow depth. Ice takes no prints. Snow settles on the rider's outerwear during snowfall and gradually sheds in clear weather, caves and gondolas. Replay preserves the amount on the rider.
+
+Later alpha milestones add changing surface conditions. Fresh snowfall gradually fills tracks, wind moves loose snow into drifts and repeated traffic compacts frequently used routes. Snow depth affects riding, walking and snowmobile traction. Visible accumulation on trees, roofs and parked vehicles helps players read the weather.
 
 ## Transport and flight
 

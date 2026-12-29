@@ -1,7 +1,15 @@
 import { snowboard, wingsuit } from "./sports.js";
 import { fallPose } from "./fall.js";
 import * as T from "three";
-import { part, cut, black, trim, steel, white } from "./tailor.js";
+import {
+  part,
+  cut,
+  black,
+  trim,
+  steel,
+  white,
+  weatherproof,
+} from "./tailor.js";
 import { helmet, jacket, ski, boot, pole } from "./kit.js";
 import { makeMotion, skeleton } from "./motion.js";
 import { risePose } from "./rise.js";
@@ -89,7 +97,8 @@ function limbs(parent, style, s) {
   const thigh = segment(
     clothing("Thigh", ({ loft, box, cord }) => {
       loft(
-        pants,
+        (t, a) =>
+          t < 0.32 + 0.07 * Math.cos(a) && Math.cos(a) > 0.12 ? panels : pants,
         cut([
           [-0.055, 0.052, 0.061],
           [-0.016, 0.087, 0.091],
@@ -100,7 +109,14 @@ function limbs(parent, style, s) {
         ]),
         { wrinkle: 0.056, seed: s },
       );
-      box(pants, [s * 0.099, 0.249, 0.003], [0.031, 0.179, 0.146], 0.013);
+      box(panels, [s * 0.102, 0.249, 0.003], [0.034, 0.179, 0.146], 0.013);
+      box(
+        pants,
+        [s * 0.119, 0.267, 0.003],
+        [0.009, 0.057, 0.143],
+        0.004,
+        [0.09, 0, 0],
+      );
       cord(
         black,
         [
@@ -110,7 +126,7 @@ function limbs(parent, style, s) {
         ],
         0.005,
       );
-      box(steel, [s * 0.123, 0.292, 0.05], [0.004, 0.031, 0.009]);
+      box(accent, [s * 0.125, 0.292, 0.05], [0.006, 0.037, 0.01], 0);
       box(trim, [s * 0.116, 0.215, 0.014], [0.004, 0.009, 0.071]);
     }),
   );
@@ -120,8 +136,10 @@ function limbs(parent, style, s) {
         (t, a) =>
           t < 0.12 || (Math.cos(a) < -0.58 && t < 0.44) ? black : pants,
         cut([
-          [0.081, 0.084, 0.085],
-          [0.137, 0.095, 0.098],
+          [0.073, 0.077, 0.087],
+          [0.094, 0.078, 0.089],
+          [0.128, 0.094, 0.098],
+          [0.156, 0.085, 0.094],
           [0.216, 0.094, 0.1],
           [0.32, 0.083, 0.086],
           [0.424, 0.093, 0.093],
@@ -130,10 +148,14 @@ function limbs(parent, style, s) {
         { wrinkle: 0.061, seed: 4 * s },
       );
       oval(pants, [0, 0.427, 0], [0.093, 0.097, 0.097]);
+      loft(trim, [
+        [0.082, 0.079, 0.09],
+        [0.09, 0.08, 0.091],
+      ]);
       cord(
         trim,
         [
-          [s * 0.09, 0.109, 0],
+          [s * 0.083, 0.109, 0],
           [s * 0.096, 0.205, 0],
           [s * 0.084, 0.31, -0.033],
         ],
@@ -142,9 +164,9 @@ function limbs(parent, style, s) {
     }),
   );
   const upper = segment(
-    clothing("Upper sleeve", ({ loft, box, oval }) => {
+    clothing("Upper sleeve", ({ loft, box, oval, cord }) => {
       loft(
-        (t) => (t > 0.68 ? yoke : coat),
+        (t, a) => (t > 0.68 + 0.1 * Math.cos(a) ? yoke : coat),
         cut([
           [-0.037, 0.057, 0.058],
           [0.059, 0.078, 0.079],
@@ -157,13 +179,33 @@ function limbs(parent, style, s) {
         { wrinkle: 0.06, seed: s * 3 },
       );
       oval(coat, [0, 0.018, 0], [0.075, 0.082, 0.078]);
+      cord(
+        panels,
+        [
+          [0, 0.211, 0.078],
+          [s * 0.06, 0.232, 0.057],
+          [s * 0.084, 0.254, 0],
+          [s * 0.059, 0.284, -0.064],
+          [0, 0.296, -0.09],
+        ],
+        0.0035,
+      );
+      cord(
+        white,
+        [
+          [s * 0.057, 0.24, 0.061],
+          [s * 0.079, 0.257, 0.034],
+          [s * 0.086, 0.266, 0.002],
+        ],
+        0.003,
+      );
       box(panels, [s * 0.073, 0.171, 0], [0.019, 0.084, 0.076], 0.009);
       box(white, [s * 0.084, 0.174, 0], [0.004, 0.012, 0.047]);
       box(white, [s * 0.084, 0.174, 0], [0.004, 0.047, 0.012]);
     }),
   );
   const fore = segment(
-    clothing("Lower sleeve", ({ loft, box }) => {
+    clothing("Lower sleeve", ({ loft, box, cord }) => {
       loft(
         (t, a) =>
           t < 0.135
@@ -184,6 +226,16 @@ function limbs(parent, style, s) {
         { wrinkle: 0.06, seed: 8 * s },
       );
       box(trim, [s * 0.057, 0.062, 0], [0.015, 0.026, 0.067]);
+      cord(
+        panels,
+        [
+          [s * 0.056, 0.111, -0.023],
+          [s * 0.07, 0.173, -0.021],
+          [s * 0.073, 0.254, -0.012],
+        ],
+        0.004,
+      );
+      box(accent, [s * 0.074, 0.231, -0.016], [0.006, 0.037, 0.01], 0);
     }),
   );
   return (state, r, rack) => {
@@ -208,10 +260,26 @@ function limbs(parent, style, s) {
     }
     stick.visible = !bare;
     if (bare) {
-      glove ??= part(parent, "Glove", ({ oval }) => {
-        oval(black, [0, 0, 0], [0.066, 0.078, 0.068]);
-        oval(style.accent, [0, 0.032, 0], [0.069, 0.015, 0.068]);
-      });
+      glove ??= part(
+        parent,
+        "Glove",
+        ({ oval, loft }) => {
+          oval(black, [0, -0.018, 0], [0.043, 0.082, 0.055]);
+          oval(trim, [s * 0.022, -0.021, 0], [0.025, 0.063, 0.054]);
+          oval(
+            black,
+            [-s * 0.031, -0.023, -0.036],
+            [0.024, 0.049, 0.028],
+            [0.35, 0, -s * 0.32],
+          );
+          loft(style.accent, [
+            [0.022, 0.048, 0.056],
+            [0.036, 0.05, 0.057],
+          ]);
+        },
+        "rubber",
+        s,
+      );
       glove.position.copy(wrist);
     } else grip(wrist, tip);
     if (glove) glove.visible = bare;
@@ -222,7 +290,7 @@ function limbs(parent, style, s) {
   };
 }
 
-export function createSkier(style, nodes) {
+export function createSkier(style, nodes, player = true) {
   const root = new T.Group();
   root.name = style.name;
   root.scale.setScalar(style.scale);
@@ -233,6 +301,7 @@ export function createSkier(style, nodes) {
     oval(style.pants, [0, 0, 0.026], [0.193, 0.123, 0.14]),
   );
   const legs = [-1, 1].map((s) => limbs(root, style, s));
+  const coating = player && weatherproof(root, nodes);
   const rack = new T.Group();
   rack.name = "Lumbar ski carrier";
   root.add(rack);
@@ -242,6 +311,7 @@ export function createSkier(style, nodes) {
   }
   const smooth = makeMotion();
   function pose(r, controls, dt, support, recorded) {
+    if (coating) coating.value = r.clothingSnow ?? 0;
     const state = recorded ?? smooth(r, controls, dt);
     const joints = r.fall
       ? fallPose(r.fall, style.scale)

@@ -16,6 +16,7 @@ const continuous = [
   "warmBlend",
   "pivotStep",
   "snow",
+  "clothingSnow",
   "wind",
   "windTravel",
   "x",

@@ -71,6 +71,22 @@ export const cornices = [
   { name: "Eagle Drop", x: 142, d: upper + 256 },
   { name: "Glacier Drop", x: -166, d: upper + 1840 },
 ];
+export const shoulder = { name: "West Shoulder", x: -194, d: upper + 1600 };
+
+// A wind-built crest above Glacier Drop. The lee side rolls down to
+// Glacier, tapering out before the groomed snow and the existing lip.
+function shoulderRise(x, d) {
+  const u = d - shoulder.d;
+  if (x > -155 || u <= -85 || u >= 185) return 0;
+  const crest = -184 + 3 * Math.sin(u / 31);
+  const distance = (x - crest) / (x < crest ? 19 : 23);
+  return (
+    9 *
+    smooth((u + 85) / 75) *
+    smooth((185 - u) / 86) *
+    smooth(1 - Math.abs(distance))
+  );
+}
 function drift(x, d) {
   for (const lip of cornices) {
     const u = d - lip.d;
@@ -105,7 +121,7 @@ export function height(x, d) {
   return natural + (parkBase(x - park.x, d) + ramp(x, d) - natural) * blend;
 }
 function terrain(x, d) {
-  const base = slope(x, d) + drift(x, d);
+  const base = slope(x, d) + drift(x, d) + shoulderRise(x, d);
   // Rounded snow banks break up the valley between runs. Taper them to
   // zero at the piste, around the cable and in the station plazas.
   if (Math.abs(x) < 15) return base;
@@ -271,6 +287,20 @@ function fillForest() {
   }
 }
 fillForest();
+
+// Thin the treeline after generation so surrounding forests retain their
+// original positions. Leave the full width open to choose a crossing.
+for (let i = trees.length - 1; i >= 0; i--) {
+  const { x, d } = trees[i];
+  const u = d - shoulder.d;
+  if (
+    u > -28 &&
+    u < 260 + 18 * Math.sin(x / 11) &&
+    x > -203 + 3 * Math.cos(u / 17) &&
+    x < -138 + 4 * Math.sin(u / 21)
+  )
+    trees.splice(i, 1);
+}
 
 // The collision loop stops at the first trunk beyond the skier.
 trees.sort((a, b) => a.d - b.d);

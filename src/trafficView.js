@@ -162,7 +162,7 @@ export function trafficView(group, height, nodes) {
     const pool = pools.get(style);
     let rig = pool.find((o) => !o.root.visible);
     if (!rig) {
-      rig = createSkier(style, nodes);
+      rig = createSkier(style, nodes, false);
       rig.root.traverse((o) => (o.castShadow = false));
       group.add(rig.root);
       pool.push(rig);

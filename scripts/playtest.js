@@ -347,6 +347,32 @@ async function play(page, url, touch, route, webgpu) {
   console.log(
     "Lift, flight, gear change, recovery, replay and profile reload passed",
   );
+
+  // Cross the unmarked face with normal controls, starting in falling snow.
+  // Use a fresh run so no previous jump or impact can satisfy these checks.
+  await action("close");
+  await find("select[name=weather]").selectOption("snowy");
+  await action("start");
+  await find("#gates").waitFor();
+  await visit("West Shoulder");
+  await hold("push", 30);
+  assert.match(await find("#depth").textContent(), /Powder/);
+  await visit("West Shoulder");
+  if (touch) {
+    await action("swap");
+    await advance();
+    await hit(find("[data-travel=ski]"));
+  } else await press("1");
+  await advance(45);
+  await hold("right", 24);
+  await advance(96);
+  assert.equal(await find(".hud.flying").count(), 1);
+  await advance(14);
+  assert.equal(await find(".hud.flying").count(), 0);
+  assert.equal(await find(".hud.recovering").count(), 0);
+  assert.ok(Number(await find("#speed").textContent()) > 10);
+  assert.deepEqual(errors, []);
+  console.log("Snowy West Shoulder traverse and Glacier Drop landing passed");
 }
 
 const route = descent();
