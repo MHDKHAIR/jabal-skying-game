@@ -176,6 +176,45 @@ async function play(page, url, touch, route, webgpu) {
   await action("activity");
   await find("select[name=activity]").selectOption("private");
   await action("close");
+  const mountainTime = () => find("#mountain-time time").textContent();
+  const progression = find("select[name=timeMode]");
+  const capture = (name) =>
+    page.screenshot({
+      path: `node_modules/.jabal-materials/${webgpu ? "webgpu" : "webgl2"}-${touch ? "touch" : "desktop"}-${name}.png`,
+    });
+  await capture("menu");
+  await action("daylight");
+  await hit(find('[data-minute="1320"]'));
+  assert.equal(await progression.inputValue(), "fixed");
+  await capture("settings");
+  await action("apply-time");
+  await page.reload();
+  assert.equal(await find(".time-button b").textContent(), "22:00");
+  await action("start");
+  await find("#gates").waitFor();
+  await advance(12);
+  assert.equal(await mountainTime(), "22:00");
+  await visit("Alpine Village");
+  await advance(12);
+  assert.equal(await mountainTime(), "22:00");
+  await capture("village");
+  assert.deepEqual(errors, []);
+  await action("pause");
+  await action("daylight");
+  assert.equal(await progression.inputValue(), "fixed");
+  await progression.selectOption("auto");
+  await action("apply-time");
+  await advance(16);
+  assert.equal(await mountainTime(), "22:02");
+  await action("pause");
+  await action("daylight");
+  await find("#minute").fill("960");
+  assert.equal(await progression.inputValue(), "fixed");
+  await progression.selectOption("auto");
+  await action("apply-time");
+  await page.reload();
+  assert.equal((await saved()).timeMode, "auto");
+  console.log("Fixed night, village travel, Auto and saved time passed");
   await action("start");
   await find("#gates").waitFor();
   const renderer = await find("#world").getAttribute("data-renderer");
@@ -254,11 +293,14 @@ async function play(page, url, touch, route, webgpu) {
   let elapsed = 0;
   for (const { direction, frames } of route.inputs) {
     await hold(direction, frames);
+    if (elapsed < 720 && elapsed + frames >= 720) await capture("sunset");
+    if (elapsed < 1140 && elapsed + frames >= 1140) await capture("downhill");
     if (loss && !touch && elapsed < 400 && elapsed + frames >= 400)
       await interrupt();
     elapsed += frames;
   }
   assert.equal(await find("#gates").textContent(), "24 / 24");
+  assert.match(await mountainTime(), /^19:/);
   assert.equal((await saved()).skiTime4800, route.elapsed);
   // The controlled clock advances 133.334 ms per draw.
   assert.equal(await find(".readout #fps").textContent(), "7 FPS");

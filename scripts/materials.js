@@ -83,6 +83,11 @@ try {
         forest: [-84, 162, 0, -0.12, 4],
         lake: [lake.x, lake.d - 10, 0, 0.14, 5],
         frost: [lake.x, lake.d - 10, 0, 1.1, 5],
+        sunset: [0, 0, 0.28, 0.04, 5],
+        village: [36, 3558, 0, 0.19, 6],
+        midnight: [36, 3558, 0, 0.19, 6],
+        moon: [0, 0, 0.28, -0.2, 4],
+        nightSnow: [line(180) + 8, 180, 0, 0.45, 5],
       };
       window.setQuality = view.setQuality;
       window.drawShot = async (name) => {
@@ -92,8 +97,11 @@ try {
           x,
           d,
           time: name === "gust" ? 4 : 2,
+          minute:
+            { sunset: 1040, midnight: 0, moon: 280, nightSnow: 1320 }[name] ??
+            840,
           wind: forest ? 1 : 0,
-          snow: name === "frost" || name === "storm" ? 0.7 : 0,
+          snow: ["frost", "storm", "nightSnow"].includes(name) ? 0.7 : 0,
         });
         view.orbit.setAngle(...angle);
         view.draw(r, 0, {});
@@ -117,6 +125,11 @@ try {
         "storm",
         "lake",
         "frost",
+        "sunset",
+        "village",
+        "midnight",
+        "moon",
+        "nightSnow",
         "revisit",
       ]) {
         await page.evaluate((name) => window.drawShot(name), name);
@@ -138,6 +151,10 @@ try {
       assert.ok(
         (await difference(page, shots.forest, shots.gust)) > 1,
         "Missing wind movement",
+      );
+      assert.ok(
+        (await difference(page, shots.village, shots.midnight)) > 35,
+        "Missing change from day to night",
       );
       assert.ok(
         (await difference(page, shots.crossing, shots.revisit)) < 0.1,

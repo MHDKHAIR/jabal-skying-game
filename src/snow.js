@@ -1,3 +1,4 @@
+import { daylight } from "./daylight.js";
 import { alpsShader } from "./sky.js";
 import { chalets, towers } from "./resort.js";
 import * as T from "three";
@@ -14,6 +15,7 @@ import {
   stationGap,
   lips,
   trees,
+  firstTree,
   random,
   clamp,
 } from "./mountain.js";
@@ -60,17 +62,17 @@ export function snowTile(size = 256) {
   return bytes;
 }
 
-// Project each species' silhouette along the sunlight vector. This mask is static,
-// but the shader varies the amount of direct light blocked as clouds roll in.
-function shadeMap(treeMaps) {
+// Redraw the local mask only when the rider changes cells or the light
+// advances. Quantize both inputs so replay seeks reproduce the shadows.
+function castShadows(treeMaps) {
   const canvas = document.createElement("canvas");
-  canvas.width = shadeWidth * 2;
-  canvas.height = 4096;
+  canvas.width = canvas.height = 512;
   const c = canvas.getContext("2d");
-  c.fillStyle = "white";
-  c.fillRect(0, 0, canvas.width, canvas.height);
-  c.scale(2, canvas.height / shadeLength);
-  c.translate(256, 64);
+  const map = new T.CanvasTexture(canvas);
+  map.flipY = false;
+  map.generateMipmaps = false;
+  map.minFilter = T.LinearFilter;
+  const center = new T.Vector2();
   const stamps = {};
   for (const [kind, texture] of Object.entries(treeMaps)) {
     const stamp = document.createElement("canvas");
@@ -83,39 +85,75 @@ function shadeMap(treeMaps) {
     ink.fillRect(0, 0, stamp.width, stamp.height);
     stamps[kind] = stamp;
   }
+  let last;
+  function update(r) {
+    const cx = Math.round(r.x / 32) * 32;
+    const cd = Math.round(r.d / 32) * 32;
+    const minute = Math.round(r.minute / 3) * 3;
+    if (last === minute && center.x === cx && center.y === cd) return;
+    center.set(cx, cd);
+    last = minute;
+    const { x, y, z, direct } = daylight(minute);
+    const angle = Math.atan2(-x, -z) + (y < 0 ? Math.PI : 0);
+    const length = Math.min(
+      2.8,
+      Math.hypot(x, z) / Math.max(0.22, Math.abs(y)),
+    );
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.fillStyle = "white";
+    c.fillRect(0, 0, 512, 512);
+    c.scale(512 / 192, 512 / 192);
+    c.translate(96 - cx, 96 - cd);
+    c.globalAlpha = direct * 0.77;
+    function project(x, d, h, width, stamp) {
+      if (Math.abs(d - cd) > 150 || Math.abs(x - cx) > 150) return;
+      c.save();
+      c.translate(x, d);
+      c.rotate(angle);
+      if (stamp)
+        c.drawImage(stamp, -width / 2, -h * length, width, h * length * 1.04);
+      else c.fillRect(-width / 2, -h * length, width, h * length);
+      c.restore();
+    }
+    for (let i = firstTree(cd - 150); i < trees.length; i++) {
+      const { x, d, h, kind, width } = trees[i];
+      if (d > cd + 150) break;
+      project(x, d, h, h * width, stamps[kind]);
+    }
+    c.fillStyle = "#676767";
+    for (const { x, d } of chalets) project(x, d, 6, 8);
+    for (const d of towers)
+      project(36, d, (d - 18) % stationGap === 0 ? 7 : 16, 0.8);
+    c.globalAlpha = 1;
+    map.needsUpdate = true;
+  }
+  return { map, center, update };
+}
+
+// Contact darkening, cave shade and paint stay attached to the terrain.
+function shadeMap() {
+  const canvas = document.createElement("canvas");
+  canvas.width = shadeWidth * 2;
+  canvas.height = 4096;
+  const c = canvas.getContext("2d");
+  c.fillStyle = "white";
+  c.fillRect(0, 0, canvas.width, canvas.height);
+  c.scale(2, canvas.height / shadeLength);
+  c.translate(256, 64);
   const base = c.createRadialGradient(0, 0, 0, 0, 0, 1);
   base.addColorStop(0, "rgba(0,0,0,.8)");
   base.addColorStop(1, "rgba(0,0,0,0)");
-  for (const { x, d, h, kind, width } of trees) {
+  for (const { x, d, h } of trees) {
     c.save();
     c.translate(x, d);
-    c.rotate(1.938);
-    c.scale(h, h);
+    c.scale(0.27 * h, 0.29 * h);
     c.fillStyle = base;
-    c.save();
-    c.scale(0.27, 0.29);
     c.fillRect(-1, -1, 2, 2);
     c.restore();
-    c.globalAlpha = 0.78;
-    c.drawImage(stamps[kind], -width / 2, -1.46, width, 1.54);
-    c.restore();
   }
-  // Static cast shadows and contact darkening around the resort.
   {
-    c.fillStyle = "#989898";
-    for (const { x, d } of chalets) {
-      c.beginPath();
-      c.moveTo(x - 4, d - 3.5);
-      c.lineTo(x + 4, d - 3.5);
-      c.lineTo(x + 12, d - 0.5);
-      c.lineTo(x + 12, d + 7);
-      c.lineTo(x + 4, d + 8);
-      c.lineTo(x - 4, d + 3.5);
-      c.fill();
-      c.fillStyle = "#454545";
-      c.fillRect(x - 4.25, d - 3.75, 8.5, 7.5);
-      c.fillStyle = "#989898";
-    }
+    c.fillStyle = "#454545";
+    for (const { x, d } of chalets) c.fillRect(x - 4.25, d - 3.75, 8.5, 7.5);
     for (const { x, d } of caves) {
       const shadow = c.createLinearGradient(
         x,
@@ -137,13 +175,6 @@ function shadeMap(treeMaps) {
         2 * caveRadius + 4,
         caveLength + 6,
       );
-    }
-    for (const d of towers) {
-      c.save();
-      c.translate(36, d);
-      c.rotate(0.36);
-      c.fillRect(0, -0.4, (d - 18) % stationGap === 0 ? 10 : 21, 0.8);
-      c.restore();
     }
   }
   {
@@ -177,7 +208,7 @@ function shadeMap(treeMaps) {
 
 export function snowSurface(
   treeMaps,
-  { snowColor, snowNormal, snowArm, rockColor, photo },
+  { snowColor, snowNormal, snowArm, rockColor, photo, tint },
   detailLevel,
   nodes,
 ) {
@@ -188,23 +219,32 @@ export function snowSurface(
   tile.generateMipmaps = true;
   tile.anisotropy = 4;
   tile.needsUpdate = true;
-  const map = shadeMap(treeMaps);
-  if (nodes)
-    return nodes.snow(
+  const map = shadeMap();
+  const shadows = castShadows(treeMaps);
+  if (nodes) {
+    const mat = nodes.snow(
       map,
       tile,
-      { snowColor, snowNormal, snowArm, rockColor, photo },
+      { snowColor, snowNormal, snowArm, rockColor, photo, tint },
       detailLevel,
+      shadows,
     );
+    mat.userData.updateShadows = shadows.update;
+    return mat;
+  }
   const mat = new T.MeshStandardMaterial({
     map,
     roughness: 0.83,
   });
   const basin = new T.Vector4(lake.x, lake.d, lake.rx, lake.rd);
+  mat.userData.updateShadows = shadows.update;
   mat.userData.storm = { value: 0 };
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, {
       photo: { value: photo },
+      skyTint: tint,
+      castMap: { value: shadows.map },
+      castCenter: { value: shadows.center },
       snowColor: { value: snowColor },
       snowNormal: { value: snowNormal },
       snowArm: { value: snowArm },
@@ -216,6 +256,7 @@ export function snowSurface(
     shader.uniforms.relief = { value: tile };
     shader.fragmentShader =
       alpsShader +
+      "uniform vec3 skyTint; uniform sampler2D castMap; uniform vec2 castCenter;\n" +
       "uniform vec4 basin; uniform sampler2D snowColor,snowNormal,snowArm,cliffRock; uniform float quality; uniform sampler2D relief;\nuniform float storm;\n\n" +
       shader.fragmentShader
         .replace(
@@ -225,6 +266,9 @@ export function snowSurface(
         vec3 mask=texture2D(map,vMapUv).rgb;
         float shade=1.-max(max(mask.r,mask.g),mask.b);
         vec3 paint=mask/max(.02,1.-shade);
+        vec2 localUV=(p-castCenter)/192.;
+        float shadowMask=1.-texture2D(castMap,localUV+.5).r;
+        shade=max(shade,shadowMask*(1.-smoothstep(.31,.49,length(localUV))));
         // Keep the piste stripes tangent to the curving centre of each trail.
         float span=88.+11.*cos(p.y/50.);
         float u=p.x-(${region.bend}.*sin(p.y/68.)+${region.wave}.*sin(p.y/39.));
@@ -308,7 +352,7 @@ export function snowSurface(
         if(ice>0.){
           vec3 viewRay=reflect(-normalize(vViewPosition),normal);
           vec3 reflected=transformDirectionByInverseViewMatrix(viewRay,viewMatrix);
-          vec3 mirror=alps(reflected);
+          vec3 mirror=alps(reflected)*skyTint;
           float sheen=ice*(.10+.58*fresnel)*(1.-storm*.8);
           reflectedLight.directDiffuse*=1.-sheen;
           reflectedLight.indirectDiffuse*=1.-sheen;

@@ -4,9 +4,19 @@ A browser game prototype for skiing, snowboarding and wingsuit flying in Zermatt
 
 See the [release roadmap](ROADMAP.md) for upcoming milestones and the [game design](GAME_DESIGN.md) for the planned v1.0 experience.
 
+## v1.0-alpha.6.dev.3 · Day and night
+
+Select **Play** for a late afternoon descent. A fresh profile starts at **16:00**. Follow the main run through sunset around 18:00 and look for the illuminated chalets and lift station at Alpine Village or Pine Village. The clock below your speed shows mountain time. The timer beside the gates tracks your run.
+
+Open the **clock beside Weather** on the main menu or choose **Pause → Time of day**. Pick **Dawn**, **Noon**, **Dusk** or **Night**, or use the slider to set a minute. This selects **Fixed time**. Use **Apply time** before starting or **Apply and resume** during a run.
+
+- **Auto** continues from the selected time. One second of play advances the clock by one minute, giving a 24-minute day. **Slow** takes 96 minutes and **Fast** takes 6 minutes.
+- The browser saves your last applied time and progression mode for new sessions. Fast travel and region changes during play preserve the current clock. Pause, the map and replay stop the live clock. Scrubbing replay restores the recorded lighting.
+- For a short night test, choose **Night**, apply it and travel to **Alpine Village** or **Pine Village**. Walk toward the lift and turn away to see the headlamp follow your heading. Choose **Auto** in Pause to restart the clock.
+
 ## v1.0-alpha.5 · 3D mountain map and discoveries
 
-The latest release is **v1.0-alpha.5**. Explore 14 hidden locations across two regions and unlock fast travel by visiting them on the ground. Saved profiles from v0.9.9 remain compatible.
+Explore 14 hidden locations across two regions and unlock fast travel by visiting them on the ground. Saved profiles from v0.9.9 remain compatible.
 
 Open **Map** or press **M** while grounded. Drag to rotate and tilt the terrain. Zoom with the wheel or pinch, then pan with Shift-drag or two fingers. With the terrain focused, use the arrows, **+**, **−** and **Home**. The orange dot marks the rider. **Find rider** centres the view there.
 
@@ -155,7 +165,7 @@ Choose **Weather** on the main menu or in **Pause**. Pick **Sunny**, **Sunny & W
 
 Try **Sunny & Windy** beside the first turn to see gusts lift snow across your path and bend the treetops. Switch to **Snowy & Windy** to add falling flakes, fog and softer lighting. Changes take about six seconds. Scrub **Instant replay** to see the blowing snow, trees and clouds rewind together.
 
-Choose **Map → Larch Forest** to see winter larches with bare, snow-lined branches. The resort now has over 18,000 trees, including broad Swiss stone pines and the original firs. Wind bends the larches more than the firs and pines. Trunks, collision points and baked shadows stay fixed.
+Choose **Map → Larch Forest** to see winter larches with bare, snow-lined branches. The resort now has over 18,000 trees, including broad Swiss stone pines and the original firs. Wind bends the larches more than the firs and pines. Trunks and collision points stay fixed. Nearby shadows turn with the sun and moon.
 
 ### Try v0.9.5
 
@@ -188,6 +198,7 @@ Open the URL Vite prints. For a production build, run `npm run build` and serve 
 ### Release checks
 
 - Run `npm test` for the simulation, rendering and progression checks.
+- Run `npm run materials` to compare WebGL 2 and WebGPU on all three presets. The 42 comparisons include sunset, moonlight, night snow and the village in the afternoon and at midnight.
 - Run `npm run playtest -- --map` for rotation, zoom, discovery, travel after a reload and changing regions. Add `--webgpu` to run with WebGPU gameplay. The map uses a separate WebGL 2 canvas. The destination list remains available if the map renderer cannot start.
 - Run `npm run playtest` with Chrome installed to build and play through the production game using keyboard and emulated touch controls. Each run uses a fresh browser profile, Performance graphics and Private activity. It checks the full descent, gondola, flight, gear changes, recovery, replay and saved progress. Snowy runs cover West Shoulder, Kestrel Peak and Elk Peak. The test travels back to Zermatt and checks the saved region after a reload. It controls the game clock for repeatable inputs.
 - Run `npm run playtest -- --webgpu` to repeat the production playtest with native WebGPU. The check fails if the browser falls back to WebGL 2.
@@ -316,7 +327,7 @@ The game has two regions with about 1,400 metres of vertical drop each. All spor
 - The camera and skier share an interpolated position between simulation steps. Each ski follows the snow mesh independently. As the knees flex over uneven ground, damped springs smooth the upper body's motion. Landing impacts briefly deepen the crouch. These changes affect the animation and leave scoring and ski physics unchanged.
 - A circular buffer keeps 1,801 samples at 90 Hz including both endpoints. Replay interpolates recorded motion and suspension, reconstructs joint positions on the snow and cuts across fast travel and recovery. Replaying a jump never calls the scoring logic.
 - Wildlife updates every sixth physics tick (15 Hz). Replay frames share immutable poses and up to 1,024 recent animal track events. Graphics settings limit the number of nearby ground animals and prints drawn. The population is the same on every preset.
-- The snow shader combines scanned color, normal and roughness maps and a procedural relief texture with curved grooming grooves and a baked shadow mask. Tree crowns use curved, crossed image planes. Branches between the skier and camera fade out. Tracks follow the visible terrain triangles, retaining up to 2,048 recent player track segments and 384 bootprints. They are visual and do not permanently deform the surface.
+- The snow shader combines scanned color, normal and roughness maps and a procedural relief texture with curved grooming grooves, fixed contact shade and a local shadow mask for trees, towers and chalets. Tree crowns use curved, crossed image planes. Branches between the skier and camera fade out. Tracks follow the visible terrain triangles, retaining up to 2,048 recent player track segments and 384 bootprints. They are visual and do not permanently deform the surface.
 - The snow model approximates flotation and resistance using local drift depth, edge load and speed. It is tuned for accessible play. Powder depth is simulated, independent of actual conditions in either region.
 - Web Audio synthesizes the sounds locally from filtered noise and oscillators. The mix follows the live simulation and uses the camera orientation for stereo placement. The closest audible wildlife and the strongest passing rider on each side share a fixed sound budget.
 - The menu art, distant alpine panorama and tree cutouts are generated assets. See the [pine and larch texture prompts](docs/tree-textures.md). The panorama is projected on a fixed 6.2 km radius sphere, with a separate cloud layer sampled by world direction. The skier, terrain, markings and particles are procedural. Fonts come from Fontsource and icons from Lucide.

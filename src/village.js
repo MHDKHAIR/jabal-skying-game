@@ -4,16 +4,12 @@ import { height, region } from "./mountain.js";
 import { rockies } from "./regions.js";
 
 // Batch the wooden buildings, window frames, snow caps and lift hardware.
-function batch(parent, build) {
+function batch(parent, build, material = new T.MeshLambertMaterial()) {
   const parts = [];
   const box = (color, x, y, d, w, h, l, roll = 0, pitch = 0) =>
     parts.push({ color, x, y, d, w, h, l, roll, pitch });
   build(box);
-  const mesh = new T.InstancedMesh(
-    new T.BoxGeometry(),
-    new T.MeshLambertMaterial(),
-    parts.length,
-  );
+  const mesh = new T.InstancedMesh(new T.BoxGeometry(), material, parts.length);
   const ob = new T.Object3D();
   parts.forEach(({ color, x, y, d, w, h, l, roll, pitch }, i) => {
     ob.position.set(x, y, -d);
@@ -51,6 +47,8 @@ function cabin(box) {
   }
 }
 export function village(group) {
+  const windows = [];
+  const pane = (...part) => windows.push(part);
   const fixed = batch(group, (box) => {
     for (const [i, { x, d }] of chalets.entries()) {
       const y = height(x, d);
@@ -75,7 +73,7 @@ export function village(group) {
           box(trim, x + s * 2.18, y + 4.22, d, 5.48, 0.3, 9.3, -s * 0.56);
           box(snow, x + s * 2.18, y + 4.48, d, 5.5, 0.32, 9.4, -s * 0.56);
           box(trim, x + s * 2.46, y + 1.79, d - 3.66, 1.54, 1.37, 0.18);
-          box(0xffbf67, x + s * 2.46, y + 1.79, d - 3.78, 1.26, 1.1, 0.1);
+          pane(snow, x + s * 2.46, y + 1.79, d - 3.78, 1.26, 1.1, 0.1);
           box(trim, x + s * 2.46, y + 1.79, d - 3.86, 0.09, 1.1, 0.1);
         }
         box(0x49525b, x + 2.55, y + 4.7, d + 1, 0.78, 3, 0.78);
@@ -114,8 +112,10 @@ export function village(group) {
           for (const level of [1.32, 4.05]) {
             const z = d + side * 3.53;
             box(trim, x + dx, y + level, z, 1.34, 1.64, 0.12);
-            box(
-              level > 3 && i % 2 ? 0xffce79 : 0x41607a,
+            const lit =
+              (i + side + Math.round(dx) + Math.floor(level)) % 4 !== 0;
+            (lit ? pane : box)(
+              lit ? (i % 2 ? 0xffdaa4 : snow) : 0x41607a,
               x + dx,
               y + level,
               z + side * 0.08,
@@ -136,7 +136,7 @@ export function village(group) {
                 0.14,
               );
           }
-          box(0x314858, x + side * 4.04, y + 4.02, d + dx, 0.12, 1.44, 1.25);
+          pane(0xffdaa4, x + side * 4.04, y + 4.02, d + dx, 0.12, 1.44, 1.25);
           box(trim, x + side * 4.12, y + 4.02, d + dx, 0.09, 1.48, 0.075);
         }
       }
@@ -155,6 +155,9 @@ export function village(group) {
         box(red, 36, y + h + 0.35, d, 8, 0.99, 5);
         box(snow, 36, y + h + 0.97, d, 8.2, 0.29, 5.2);
         for (const z of [-2.51, 2.51]) {
+          pane(snow, 36, y + h - 0.18, d + z, 7.7, 0.18, 0.16);
+          for (const side of [-1, 1])
+            pane(snow, 36 + side * 2.8, y + h + 0.31, d + z, 1.55, 0.4, 0.12);
           box(snow, 36, y + h + 0.37, d + z, 0.76, 0.19, 0.06);
           box(snow, 36, y + h + 0.37, d + z, 0.19, 0.76, 0.06);
         }
@@ -180,6 +183,13 @@ export function village(group) {
     });
   });
   fixed.receiveShadow = true;
+  const glass = new T.MeshBasicMaterial();
+  batch(group, (box) => windows.forEach((part) => box(...part)), glass);
+  const amber = new T.Color(0xffc071);
+  // The stations are farther apart than the view distance. One light
+  // can serve every platform, including after a replay seek or fast travel.
+  const platform = new T.PointLight(0xffb560, 0, 23, 2);
+  group.add(platform);
   const { x, d } = region.drop;
   const sock = new T.Group();
   sock.position.set(x - 8, height(x, d) + 4, -d);
@@ -211,7 +221,13 @@ export function village(group) {
     group.add(m);
     return m;
   });
-  return (r) => {
+  return (r, night) => {
+    glass.color.set(0x41607a).lerp(amber, night);
+    const station = stations.reduce((a, b) =>
+      Math.abs(r.d - a.d) < Math.abs(r.d - b.d) ? a : b,
+    );
+    platform.position.set(station.x, cable(station.d) - 0.65, -station.d);
+    platform.intensity = 158 * night;
     sock.visible = Math.abs(r.d - d) < 320;
     sock.rotation.set(
       0,

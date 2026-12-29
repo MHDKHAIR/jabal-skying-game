@@ -25,6 +25,7 @@ import { obstacle, deflect } from "./collision.js";
 import { advanceLift, walk, setTravel } from "./resort.js";
 import { standUp } from "./recovery.js";
 import { updateIdle } from "./idle.js";
+import { rates, startMinute, dayMinutes } from "./daylight.js";
 const gravity = 9.81;
 export function newRun(
   startAtPark = false,
@@ -66,6 +67,8 @@ export function newRun(
     airtime: 0,
     bestAir: 0,
     time: 0,
+    minute: startMinute,
+    timeMode: "auto",
     stillTime: 0,
     warmPhase: 0,
     warmBlend: 0,
@@ -341,6 +344,7 @@ export function step(r, k, snow, dt) {
 
 function advanceRun(r, k, snow, dt) {
   r.time += dt;
+  r.minute = (r.minute + rates[r.timeMode] * dt) % dayMinutes;
   if (r.sport === "wing") return fly(r, k, snow, dt);
   if (r.ride) return advanceLift(r, dt);
   if (r.stun > 0) {

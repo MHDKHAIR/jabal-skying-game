@@ -93,27 +93,26 @@ function particles(scene, nodes, n, size, aspect = 1) {
   }
   return { cloud, pos, mat: cloud.material, setCount };
 }
-export function effects(scene, height, scale, nodes) {
+export function effects(scene, height, scale, nodes, tint = new T.Color()) {
   const pattern = random(1978);
   const snow = particles(scene, nodes, 2400, 0.081);
   const grains = particles(scene, nodes, grainCount, 0.095, 0.65);
   const mist = particles(scene, nodes, grainCount / 4, 2.3, 0.36);
   mist.mat.blending = T.NormalBlending;
-  mist.mat.color.set(0xf1f8ff);
   grains.cloud.name = "Windblown snow";
   mist.cloud.name = "Powder mist";
   const spray = particles(scene, nodes, 480, 0.105);
   const plume = particles(scene, nodes, 160, 0.57);
   plume.mat.blending = T.NormalBlending;
-  plume.mat.color.set(0xe4f3ff);
+  for (const layer of [mist, plume, spray, grains]) layer.mat.color = tint;
   const flakes = Array.from({ length: snow.pos.count }, () => [
     pattern() * 40,
     pattern() * 22,
     pattern() * 38,
   ]);
   const dust = [];
-  const trace = tracks(scene, height, nodes);
-  const prints = bootprints(scene, height);
+  const trace = tracks(scene, height, nodes, tint);
+  const prints = bootprints(scene, height, tint);
   let emitted = 0;
   function update(run, dt, brake, orbit, history = false) {
     trace(run, run.travel === "tour" ? 0 : brake, scale);

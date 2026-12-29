@@ -8,7 +8,7 @@ import { clamp } from "./mountain.js";
 
 // The close pool uses the player's articulated rig. More distant outfits,
 // tracks and spray are each batched for the entire visible group.
-export function trafficView(group, height, nodes) {
+export function trafficView(group, height, nodes, tint = new T.Color()) {
   const pools = new Map();
   function batch(geometry, material, count) {
     const mesh = new T.InstancedMesh(geometry, material, count);
@@ -23,7 +23,6 @@ export function trafficView(group, height, nodes) {
   const marks = batch(
     plane,
     new T.MeshBasicMaterial({
-      color: 0x7192af,
       transparent: true,
       opacity: 0.46,
       depthWrite: false,
@@ -36,7 +35,6 @@ export function trafficView(group, height, nodes) {
   const spray = batch(
     new T.IcosahedronGeometry(1, 0),
     new T.MeshBasicMaterial({
-      color: 0xe4f4ff,
       opacity: 0.55,
       transparent: true,
       depthWrite: false,
@@ -174,6 +172,8 @@ export function trafficView(group, height, nodes) {
   return function draw(r, quality) {
     group.visible = !!r.traffic;
     if (!group.visible) return;
+    marks.material.color.set(0x7192af).multiply(tint);
+    spray.material.color.set(0xe4f4ff).multiply(tint);
     const budget = quality.riders;
     for (const pool of pools.values())
       for (const o of pool) o.root.visible = false;

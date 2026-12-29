@@ -77,6 +77,7 @@ export function landscape(scene, treeMaps, materials, detail, nodes) {
   const windTime = { value: 0 };
   const windStrength = { value: 0 };
   function treeShader(shader) {
+    shader.uniforms.skyTint = materials.tint;
     shader.uniforms.rider = rider;
     shader.uniforms.storm = ground.userData.storm;
     shader.uniforms.windTime = windTime;
@@ -100,7 +101,7 @@ export function landscape(scene, treeMaps, materials, detail, nodes) {
     `,
       );
     shader.fragmentShader =
-      "varying vec3 canopy; uniform vec3 rider; uniform float storm;\n" +
+      "varying vec3 canopy; uniform vec3 rider,skyTint; uniform float storm;\n" +
       shader.fragmentShader.replace(
         "#include <alphatest_fragment>",
         `
@@ -117,7 +118,7 @@ export function landscape(scene, treeMaps, materials, detail, nodes) {
       vec3 cold=vec3(.58,.71,.88);
       float warmth=smoothstep(.03,.94,vMapUv.y-.29*(vMapUv.x-.5));
       diffuseColor.rgb*=mix(cold,vec3(1.14,1.11,1.04),warmth);
-      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.48,.58,.67),.24*storm);
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.48,.58,.67),.24*storm)*skyTint;
     `,
       );
   }
@@ -134,6 +135,7 @@ export function landscape(scene, treeMaps, materials, detail, nodes) {
           windTime,
           windStrength,
           ground.userData.storm,
+          materials.tint,
         )
       : new T.MeshBasicMaterial(options);
     if (!nodes) material.onBeforeCompile = treeShader;
@@ -154,17 +156,18 @@ export function landscape(scene, treeMaps, materials, detail, nodes) {
   const snow = streamSnow(chunks, ground);
   let lastD,
     replaying = false;
-  function draw(d, weather, x, y, r, orbit, replay) {
+  function draw(d, weather, x, y, r, orbit, replay, light) {
     if (replaying !== replay) {
       holdLiveWindow(chunks, replay);
       replaying = replay;
     }
-    town(r);
+    town(r, light.night);
     headwall.visible = d < 660;
     rider.value.set(x, y + 0.83, -d);
     windTime.value = r.time;
     windStrength.value = r.wind;
     ground.userData.storm.value = weather;
+    ground.userData.updateShadows(r);
     const far = scene.fog.far * 1.65 + 25;
     const forward = r.travel === "ski" && !orbit;
     const seek = Math.abs(d - lastD) > 128;

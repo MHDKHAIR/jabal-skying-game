@@ -94,7 +94,7 @@ function alps(map, n) {
   );
 }
 
-export function sky(map, clouds, storm, drift) {
+export function sky(map, clouds, storm, drift, atmosphere) {
   const mat = new MeshBasicNodeMaterial({
     side: BackSide,
     depthWrite: false,
@@ -129,10 +129,40 @@ export function sky(map, clouds, storm, drift) {
     vec3(0.34, 0.44, 0.56),
     smoothstep(0, 0.46, ray.y),
   );
-  mat.colorNode = mix(
+  const base = mix(
     haze,
     grey,
     live(storm).mul(smoothstep(-0.24, 0.1, ray.y).mul(0.26).oneMinus()),
+  ).mul(live(atmosphere.tint));
+  const facing = dot(ray, live(atmosphere.solar));
+  const band = smoothstep(0, 0.44, abs(ray.y.sub(0.055))).oneMinus();
+  const openSky = smoothstep(0.58, 0.73, elevation(n));
+  const glow = vec3(0.86, 0.21, 0.045)
+    .mul(live(atmosphere.dusk))
+    .mul(band)
+    .mul(max(0, facing).mul(0.74).add(0.26))
+    .mul(openSky.mul(0.76).add(0.24))
+    .mul(live(storm).mul(0.78).oneMinus());
+  const cell = vec2(atan(ray.x, ray.z.negate()), asin(clamp(ray.y, -1, 1))).mul(
+    95,
+  );
+  const star = smoothstep(0.962, 1, noise(floor(cell))).mul(
+    smoothstep(0.02, 0.19, fract(cell).sub(0.5).length()).oneMinus(),
+  );
+  const disc = smoothstep(0.99965, 0.99979, abs(facing));
+  const halo = abs(facing)
+    .pow(160)
+    .mul(0.24)
+    .add(abs(facing).pow(1800).mul(0.29));
+  const body = facing
+    .greaterThan(0)
+    .select(vec3(1, 0.86, 0.55), vec3(0.62, 0.79, 1));
+  mat.colorNode = base.add(glow).add(
+    body
+      .mul(disc.add(halo))
+      .add(star.mul(live(atmosphere.night)))
+      .mul(openSky)
+      .mul(live(storm).oneMinus()),
   );
   return mat;
 }
@@ -159,7 +189,7 @@ export function outerwear(grain, layer) {
   return mat;
 }
 
-export function tracks() {
+export function tracks(tint) {
   const mat = new MeshBasicNodeMaterial({
     transparent: true,
     depthWrite: false,
@@ -174,7 +204,9 @@ export function tracks() {
     smoothstep(0.42, 0.64, x.negate()).oneMinus(),
   );
   const blue = mix(vec3(0.3, 0.48, 0.68), vec3(0.09, 0.2, 0.39), wall);
-  mat.colorNode = mix(blue, vec3(1), smoothstep(0.4, 0.68, abs(x)));
+  mat.colorNode = mix(blue, vec3(1), smoothstep(0.4, 0.68, abs(x))).mul(
+    uniform(tint),
+  );
   mat.opacityNode = smoothstep(0.73, 1, abs(x))
     .oneMinus()
     .mul(uv().y.mul(0.38).add(0.33).add(wall.mul(0.26)));
@@ -227,7 +259,7 @@ export function lens(tint) {
 
 const noise = (p) => fract(fract(dot(p, vec2(0.06711, 0.005837))).mul(52.982));
 
-export function tree(options, rider, time, wind, storm) {
+export function tree(options, rider, time, wind, storm, tint) {
   const mat = new MeshBasicNodeMaterial(options);
   // Both planes must move as one tree. Sample the gust at the trunk and
   // displace the already-instanced vertices by a fraction of tree height.
@@ -274,7 +306,7 @@ export function tree(options, rider, time, wind, storm) {
   const haze = live(storm).mul(0.24);
   mat.setupVariants = () => {
     diffuseColor.rgb.assign(
-      mix(diffuseColor.rgb, vec3(0.48, 0.58, 0.67), haze),
+      mix(diffuseColor.rgb, vec3(0.48, 0.58, 0.67), haze).mul(live(tint)),
     );
   };
   return mat;
@@ -362,8 +394,9 @@ function snowRelief(quality, snowNormal, coords, p) {
 export function snow(
   map,
   tile,
-  { snowColor, snowNormal, snowArm, rockColor, photo },
+  { snowColor, snowNormal, snowArm, rockColor, photo, tint },
   detail,
+  shadows,
 ) {
   const mat = new MeshStandardNodeMaterial();
   mat.userData.storm = { value: 0 };
@@ -372,8 +405,14 @@ export function snow(
   const p = uv().mul(vec2(shadeWidth, shadeLength)).sub(vec2(256, 64));
   const { lateral, width } = trail(p);
   const mask = texture(map).rgb;
-  const light = max(max(mask.r, mask.g), mask.b);
-  const paint = mask.div(max(0.02, light));
+  const contact = max(max(mask.r, mask.g), mask.b);
+  const paint = mask.div(max(0.02, contact));
+  const localUV = p.sub(uniform(shadows.center)).div(192);
+  const cast = texture(shadows.map, localUV.add(0.5)).r;
+  const light = min(
+    contact,
+    mix(cast, 1, smoothstep(0.31, 0.49, localUV.length())),
+  );
   const drift = texture(tile, p.mul(vec2(0.042, 0.073))).rgb.sub(0.5);
   const grain = texture(tile, p.mul(0.82)).rgb.sub(0.5);
   const rough = texture(tile, p.mul(vec2(0.19, 0.29))).rgb.sub(0.5);
@@ -508,7 +547,9 @@ export function snow(
           .mul(storm.mul(0.8).oneMinus());
         directDiffuse.mulAssign(sheen.oneMinus());
         indirectDiffuse.mulAssign(sheen.oneMinus());
-        indirectSpecular.addAssign(alps(photo, reflectVector).mul(sheen));
+        indirectSpecular.addAssign(
+          alps(photo, reflectVector).mul(live(tint)).mul(sheen),
+        );
       });
       directDiffuse.mulAssign(light);
       indirectDiffuse.mulAssign(mix(0.94, 1, light));

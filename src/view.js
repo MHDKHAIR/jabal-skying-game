@@ -33,6 +33,7 @@ import {
 } from "./mountain.js";
 
 import { alpineSky } from "./sky.js";
+import { daylight } from "./daylight.js";
 import { presets, qualityKey } from "./quality.js";
 
 // Keep decoded source images across a renderer reset. GPU texture objects
@@ -51,6 +52,57 @@ function lights(scene) {
   const sun = new T.DirectionalLight(0xfff5e4, 2.1);
   scene.add(ambient, sun, sun.target);
   return { ambient, sun };
+}
+
+function mountainLights(scene) {
+  const { sun, ambient } = lights(scene);
+  // Keep the light count constant so crossing dusk doesn't recompile materials.
+  const lamp = new T.SpotLight(0xfff1d5, 0, 34, 0.52, 0.82, 1);
+  scene.add(lamp, lamp.target);
+  const warm = new T.Color(0xff9951);
+  const twilight = new T.Color(0xffbb95);
+  const clear = new T.Color(0xbdd6ef);
+  const cloudy = new T.Color(0xd0dbe7);
+  const haze = new T.Color();
+  const snowTint = new T.Color();
+  function update(r, y, light) {
+    const { day, dusk, direct, night } = light;
+    const sign = light.y < 0 ? -1 : 1;
+    const { x, d, snow, turn } = r;
+    const moon = sign < 0;
+    sun.target.position.set(x, y, -d);
+    sun.position
+      .set(sign * light.x, Math.max(0.22, Math.abs(light.y)), sign * light.z)
+      .setLength(17)
+      .add(sun.target.position);
+    sun.color.set(moon ? 0x94bbff : 0xfff5e4);
+    if (!moon) sun.color.lerp(warm, dusk);
+    sun.intensity = direct * (moon ? 0.54 : 2.54) * (1 - 0.88 * snow);
+    ambient.color.set(0x739be2).lerp(clear, dusk).lerp(newDay, day);
+    ambient.groundColor.set(0x526fa4).lerp(ground, day);
+    ambient.intensity = 0.55 + 0.97 * day + snow * (0.23 + 1.06 * day);
+    // Tracks and spray use unlit materials. Match the surrounding snow
+    // without applying the full terrain lighting shader to every particle.
+    snowTint.setRGB(0.055, 0.105, 0.22).lerp(newDay, day);
+    snowTint.r += dusk * 0.08;
+    haze.copy(clear).lerp(cloudy, snow);
+    scene.fog.color
+      .set(0x172d51)
+      .lerp(haze, day)
+      .lerp(twilight, dusk * (0.52 - 0.33 * snow));
+
+    const dx = Math.sin(turn),
+      dd = Math.cos(turn);
+    const ahead = r.travel === "ski" ? 9 : 6;
+    lamp.position.set(x + dx * 0.35, y + r.jump + 1.55, -d - dd * 0.35);
+    const tx = x + dx * ahead,
+      td = d + dd * ahead;
+    lamp.target.position.set(tx, surface(tx, td), -td);
+    lamp.intensity = r.ride || r.fall || r.sport === "wing" ? 0 : night * 21;
+  }
+  const newDay = new T.Color(0xe9f3ff);
+  const ground = new T.Color(0xa7bada);
+  return { sun, ambient, snowTint, update };
 }
 
 export async function createView(target, initialQuality, requested) {
@@ -283,8 +335,9 @@ export async function createView(target, initialQuality, requested) {
           clouds.colorSpace = T.SRGBColorSpace;
           clouds.wrapS = T.RepeatWrapping;
           sky = alpineSky(scene, map, clouds, nodes);
+          materials.tint = sky.tint;
           materials.photo = map;
-          light = lights(scene);
+          light = mountainLights(scene);
           const sun = light.sun;
           sun.castShadow = true;
           shadows(sun);
@@ -385,8 +438,13 @@ export async function createView(target, initialQuality, requested) {
       terrain = landscape(scene, treeMaps, materials, detail, nodes);
       const wildlifeGroup = new T.Group(),
         trafficGroup = new T.Group();
-      animals = wildlifeView(wildlifeGroup, terrain.height);
-      drawTraffic = trafficView(trafficGroup, terrain.height, nodes);
+      animals = wildlifeView(wildlifeGroup, terrain.height, light.snowTint);
+      drawTraffic = trafficView(
+        trafficGroup,
+        terrain.height,
+        nodes,
+        light.snowTint,
+      );
       scene.add(wildlifeGroup, trafficGroup);
     }
     select(index);
@@ -409,7 +467,13 @@ export async function createView(target, initialQuality, requested) {
   function createEffects() {
     const group = new T.Group();
     scene.add(group);
-    group.update = effects(group, terrain.height, player.root.scale.x, nodes);
+    group.update = effects(
+      group,
+      terrain.height,
+      player.root.scale.x,
+      nodes,
+      light.snowTint,
+    );
     return group;
   }
 
@@ -530,15 +594,12 @@ export async function createView(target, initialQuality, requested) {
     const { x, d, turn, lean, tuck, jump } = r,
       y = surface(x, d);
     const { sun, ambient } = light;
-    sky.update(r.time, weather, r.windTravel);
+    const solar = daylight(r.minute);
+    sky.update(r.time, weather, r.windTravel, solar);
+    light.update(r, y, solar);
 
     scene.fog.near = 94 - 90 * weather;
     scene.fog.far = T.MathUtils.lerp(quality.reach, 86, weather);
-    scene.fog.color.set(0xbdd6ef).lerp(new T.Color(0xd0dbe7), weather);
-    sun.position.set(x - 13, y + 11, 5 - d);
-    sun.target.position.set(x, y, -d);
-    sun.intensity = 2.54 - weather * 2.24;
-    ambient.intensity = 1.52 + 1.29 * weather;
     const cave =
       jump < 8 &&
       caves.find(
@@ -570,6 +631,7 @@ export async function createView(target, initialQuality, requested) {
       r,
       cameraControl.active,
       !!recorded,
+      solar,
     );
     animals(r, quality);
     drawTraffic(r, quality);

@@ -116,7 +116,7 @@ function shelters(group, ground) {
   group.add(mesh);
 }
 
-function stamps(group, ground) {
+function stamps(group, ground, tint) {
   const geo = new T.CircleGeometry(1, 9);
   geo.rotateX(-Math.PI / 2);
   const material = new T.MeshBasicMaterial({
@@ -159,6 +159,8 @@ function stamps(group, ground) {
   }
   let last, budget;
   function update(frame, r, limit) {
+    material.color.set(0x405a75).multiply(tint);
+    shade.material.color.copy(material.color);
     if (last === frame && limit === budget) return;
     last = frame;
     budget = limit;
@@ -197,10 +199,10 @@ function stamps(group, ground) {
   return { update, shade, mark };
 }
 
-export function wildlifeView(group, ground) {
+export function wildlifeView(group, ground, tint = new T.Color()) {
   shelters(group, ground);
   const models = animalModels(group),
-    tracks = stamps(group, ground);
+    tracks = stamps(group, ground, tint);
   const homes = habitats();
   const near = [];
   return function draw(r, quality) {

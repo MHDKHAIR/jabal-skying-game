@@ -1,5 +1,6 @@
 import { regions, regionById } from "./regions.js";
 import { version } from "../package.json";
+import { timeLabel, dayMinutes } from "./daylight.js";
 import { cameraGesture, padInput, swipeTrick } from "./touch.js";
 import { presets, qualityKey, activityLevels, activityKey } from "./quality.js";
 import { collectGear, nearestGear, pickupReach } from "./recovery.js";
@@ -166,6 +167,61 @@ function weather() {
     </select></label>
     ${mode === "pause" && profile.weather === "auto" ? `<small>Auto · ${current.label} · Changes every ${stageSeconds}s</small>` : ""}`;
 }
+const timeModes = {
+  auto: "Auto · 24 min day",
+  slow: "Slow · 96 min day",
+  fast: "Fast · 6 min day",
+  fixed: "Fixed time",
+};
+const presetsByTime = [
+  ["Sunrise", "Dawn", 360],
+  ["Sun", "Noon", 720],
+  ["Sunset", "Dusk", 1050],
+  ["Moon", "Night", 1320],
+];
+function timeButton() {
+  const { minute, timeMode } = mode === "pause" ? run : profile;
+  const label = timeLabel(minute);
+  const speed = timeModes[timeMode].split(" · ")[0];
+  return `<button class="weather time-button" data-action="daylight" aria-label="Time of day, ${label}, ${speed}" title="Time of day">
+    ${icon("Clock3")}${mode === "pause" ? "Time of day" : ""}<b>${label}</b><span>${speed}</span>
+  </button>`;
+}
+function timeOptions() {
+  const { minute, timeMode } = mode === "pause" ? run : profile;
+  dialog(
+    "Time of day",
+    `<output for="minute">${timeLabel(minute)}</output>
+    <input id="minute" aria-label="Mountain time" aria-valuetext="${timeLabel(minute)}" type="range" min="0" max="${dayMinutes - 1}" value="${Math.floor(minute)}">
+    <div class="time-presets">${presetsByTime
+      .map(
+        ([symbol, name, value]) =>
+          `<button data-action="set-time" data-minute="${value}">${icon(symbol)}${name}</button>`,
+      )
+      .join("")}</div>
+    <label class="weather forecast">Progression
+      <select name="timeMode" aria-label="Time progression">${Object.entries(
+        timeModes,
+      )
+        .map(
+          ([key, label]) =>
+            `<option value="${key}" ${key === timeMode ? "selected" : ""}>${label}</option>`,
+        )
+        .join("")}</select>
+    </label>
+    <p>Pick a time to hold it. Choose Auto to keep the clock moving from there.</p>
+    ${button("apply-time", "Check", mode === "pause" ? "Apply and resume" : "Apply time", "primary")}`,
+    "daylight",
+  );
+  modal.scrollTop = 0;
+  $("#minute").oninput = ({ target }) => {
+    const label = timeLabel(target.valueAsNumber);
+    $(".daylight output").value = label;
+    target.setAttribute("aria-valuetext", label);
+    target.dataset.changed = "true";
+    $('select[name="timeMode"]').value = "fixed";
+  };
+}
 function menu() {
   silence();
   clearTimeout(noticeTimer);
@@ -196,7 +252,7 @@ function menu() {
     <footer>
       <button class="location" data-action="regions" title="Change region" aria-label="Change region, ${region.name}"><span class="flag ${region.id}"></span><span><strong>${region.name}${region.id === "zermatt" ? ", " + region.country : ""}</strong>
         <small>${num(altitude)} m <span>•</span> ${conditions.snow ? "−8" : "−3"}°C</small></span>${icon("ChevronRight")}</button>
-      ${weather()}
+      <div class="conditions">${timeButton()}${weather()}</div>
     </footer>`;
 }
 let detachMap;
@@ -244,6 +300,7 @@ async function changeRegion(id) {
   if (!next || next === region || panel !== "regions") return;
   const traveling = mode === "map";
   mode = "loading";
+  const minute = run?.minute;
   dialog(next.name, "<p>Preparing the mountain…</p>", "loading", false);
   // Retire the scene before replacing terrain, so no frame can mix regions.
   if (view) await retireView(view, true);
@@ -253,7 +310,7 @@ async function changeRegion(id) {
   save(profile);
   close();
   menu();
-  if (traveling) return start(true);
+  if (traveling) return start(true, minute);
 }
 
 function achievements() {
@@ -545,6 +602,7 @@ function pause() {
   dialog(
     "Paused",
     `<p>${sports[run.sport]} · ${region.name} · ${num(run.d)} m of ${num(finish)} m · ${run.bags} ${run.bags === 1 ? "bag" : "bags"}<br>Gates ${run.passed}/${gates.length} · Park ${num(run.parkScore)} pts · Flight ${num(run.flightScore)} pts</p>
+    ${timeButton()}
     ${weather()}
     ${activityOptions()}
     <h3 class="quality-label">Graphics</h3>${qualityOptions()}
@@ -563,7 +621,7 @@ function resume() {
   mode = "run";
   last = performance.now();
 }
-async function start(arrival = false) {
+async function start(arrival = false, minute = profile.minute) {
   close();
   mode = "loading";
   clearInputs();
@@ -578,6 +636,8 @@ async function start(arrival = false) {
     current.start(profile.skier, chaseScale());
     stopOrbitDrag();
     run = game.newRun(false, game.skiers[profile.skier]);
+    run.minute = minute;
+    run.timeMode = profile.timeMode;
     if (arrival) travelTo(run, 0);
     previousTick = null;
     recording = game.recorder();
@@ -593,7 +653,7 @@ async function start(arrival = false) {
     if (current.device.lost) {
       const fallback = canvas.dataset.renderer === "webgpu";
       await retireView(current);
-      if (fallback) return start(arrival);
+      if (fallback) return start(arrival, minute);
     } else console.error(error);
     mode = "menu";
     dialog(
@@ -635,7 +695,7 @@ async function start(arrival = false) {
     <button data-action="recenter" class="recenter" aria-label="Reset camera" title="Reset camera (C)" hidden>${icon("RotateCcw")}<span>Reset view</span></button>
     <div class="score"><strong id="points">0</strong> PTS</div>
     <div id="trick" hidden><b></b><small></small><div class="rotation"><i></i></div></div>
-    <div class="meter"><div><b id="speed"></b> km/h</div><small id="alt"></small><small id="depth" hidden></small></div>
+    <div class="meter"><div><b id="speed"></b> km/h</div><small id="mountain-time" aria-label="Mountain time">${icon("Clock3")}<time></time></small><small id="alt"></small><small id="depth" hidden></small></div>
     <div id="hint"></div><div class="progress"><i></i></div>
     <button class="queue" data-action="queue" hidden>Backflip</button>
     <div class="touch ground">
@@ -879,6 +939,7 @@ function updateRunHud() {
     ? run.parkJumps + " / " + lips.length
     : run.passed + " / " + gates.length;
   $("#time").textContent = clock(run.time - (run.downhillStart ?? 0));
+  $("#mountain-time time").textContent = timeLabel(run.minute);
   $(".progress i").style.width = (Math.max(0, run.d) / finish) * 100 + "%";
   const touch = matchMedia("(pointer:coarse)").matches;
   const launchButton = $(".launch"),
@@ -1165,6 +1226,10 @@ function frame(t) {
   requestAnimationFrame(frame);
 }
 function dismiss() {
+  if (mode === "pause" && panel === "daylight") {
+    mode = "run";
+    return pause();
+  }
   if (mode === "map" && panel === "regions") return openMap();
   if (mode === "map" || mode === "pause") resume();
   else if (mode !== "loading") close();
@@ -1206,6 +1271,30 @@ document.addEventListener("click", async (e) => {
   if (!action) return;
   if (profile.sound) initSound();
   switch (action) {
+    case "daylight":
+      return timeOptions();
+    case "set-time": {
+      const slider = $("#minute");
+      slider.value = e.target.closest("button").dataset.minute;
+      slider.dispatchEvent(new Event("input"));
+      return;
+    }
+    case "apply-time": {
+      const slider = $("#minute");
+      const source = mode === "pause" ? run : profile;
+      profile.minute = slider.dataset.changed
+        ? slider.valueAsNumber
+        : source.minute;
+      profile.timeMode = $('select[name="timeMode"]').value;
+      save(profile);
+      if (mode === "pause") {
+        run.minute = profile.minute;
+        run.timeMode = profile.timeMode;
+        return resume();
+      }
+      close();
+      return menu();
+    }
     case "regions":
       return regionPicker();
     case "region":

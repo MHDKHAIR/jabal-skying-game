@@ -2,7 +2,7 @@
 
 **Last reviewed 29 December 2026** · [Game design](GAME_DESIGN.md) · [Playable build and controls](README.md) · [Benchmark results](docs/performance.md)
 
-**Current release** — v1.0-alpha.5 (`1.0.0-alpha.5`). The next milestone is v1.0-alpha.6, covering the day/night cycle, lighting and time controls.
+**Current build** — v1.0-alpha.6.dev.3 (`1.0.0-alpha.6.dev.3`) is ready for owner playtesting. The latest accepted release is v1.0-alpha.5.
 
 **v1.0 goal** — Deliver a single-player mountain sports game on mobile and desktop. A player can pick a summit, ride an unmarked line, fly across a valley, land on another mountain and reach a village without a loading screen inside the region.
 
@@ -81,6 +81,14 @@ All 218 tests and the production build passed. The [Chrome playtest](scripts/pla
 | v1.0-alpha.5 | Interactive 3D map, discovery and fast travel                           | Inspect slopes and select a main summit on a new profile. Visit a hidden location, reload the profile and fast travel back to it.                                                                               |
 
 ### Weather, snow and rescue
+
+**v1.0-alpha.6 · Dev.1** — Mountain time advances on simulation ticks, independently of race timing and weather. It follows the player across regions and fast travel. The [clock tests](tests/daylight.test.js) cover progression rates, midnight, lift travel, replay seeks, fixed time and older profiles.
+
+**Dev.2** — Sunrise, sunset, moonlight and stars change the sky, snow, ice, fog and scenery. Nearby shadows move with the light. The rider's headlamp, illuminated windows and lit gondola platforms support night travel in both regions. The [renderer comparisons](scripts/materials.js) cover all three graphics presets.
+
+**Dev.3** — The main menu clock and **Pause → Time of day** offer four presets, a minute slider and Auto, Slow, Fast and Fixed time. The [playtest guide](README.md#v10-alpha6dev3--day-and-night) includes a sunset descent and a short fixed-night check. Owner acceptance and physical phone performance are pending.
+
+All 223 tests, 42 visual comparisons and the production build passed. The [Chrome playtest](scripts/playtest.js) held 22:00 across a reload and travel to Alpine Village, resumed Auto and completed a separate 24-gate descent from 16:00 through sunset. WebGL 2 and WebGPU passed with keyboard and emulated touch, including replay and both regional crossings.
 
 | Milestone    | Deliverable                                 | Completion check                                                                                                                                                               |
 | ------------ | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |

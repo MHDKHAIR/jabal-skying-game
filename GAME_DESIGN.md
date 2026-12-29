@@ -81,9 +81,11 @@ Later alpha milestones add changing surface conditions. Fresh snowfall gradually
 
 ### Automatic conditions and manual controls
 
-Time and weather progress automatically by default. Players can adjust time progression, hold a time of day, choose weather and return either setting to automatic control.
+Alpha.6 starts at 16:00 with automatic time progression in both regions. A day lasts 24 minutes of play on Auto, 96 minutes on Slow or 6 minutes on Fast. Selecting a time holds it until the player chooses a speed. The last applied time and mode become the starting settings for new sessions.
 
-- **Light** — Sunrise, sunset, moving shadows, moonlight and stars change how terrain reads. Village lights, lit stations, headlamps and snowmobile headlights support travel after dark.
+Mountain time advances while riding, walking, flying and using lifts. Map travel preserves it. Menus and replay pause the live clock. A recording keeps the light at each moment, including manual time changes. Time settings leave scoring, run timing, movement and the weather cycle independent. Weather still starts sunny on a new profile and has its own Auto setting.
+
+- **Light** — Sunrise, sunset, moving shadows, moonlight and stars change how terrain reads. Chalet windows and gondola stations light up at dusk. An automatic headlamp follows the player's heading on skis, on a board and on foot. Snowmobile headlights are planned with the vehicles.
 - **Regional weather** — Conditions vary across the region and with elevation. A valley can remain clear while fog or heavy snow obscures its summit. Storms, gusts and blizzards change visibility, drifting snow and sound.
 - **Surface response** — Allow snow to accumulate over time. Separate the current forecast from existing snow depth so clearing the sky does not instantly erase a drift.
 

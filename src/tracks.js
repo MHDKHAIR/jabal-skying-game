@@ -3,7 +3,7 @@ import * as T from "three";
 
 // Each strip is bounded in world space. Only bridge two consecutive contacts.
 // Vertices are written into a fixed ring so a long descent cannot grow memory.
-export function tracks(scene, height, nodes) {
+export function tracks(scene, height, nodes, tint = new T.Color()) {
   const limit = 2048;
   const geometry = new T.BufferGeometry();
   const positions = new T.BufferAttribute(
@@ -21,8 +21,9 @@ export function tracks(scene, height, nodes) {
   geometry.setAttribute("uv", uv);
   geometry.setDrawRange(0, 0);
   const mat =
-    nodes?.tracks() ??
+    nodes?.tracks(tint) ??
     new T.ShaderMaterial({
+      uniforms: { tint: { value: tint } },
       transparent: true,
       depthWrite: false,
       side: T.DoubleSide,
@@ -35,6 +36,7 @@ export function tracks(scene, height, nodes) {
     void main(){mark=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}
   `,
       fragmentShader: `
+    uniform vec3 tint;
     varying vec2 mark;
     void main(){
       float x=mark.x;
@@ -43,7 +45,7 @@ export function tracks(scene, height, nodes) {
       vec3 color=mix(vec3(.30,.48,.68),vec3(.09,.20,.39),wall);
       color=mix(color,vec3(1.),ridge);
       float opacity=(1.-smoothstep(.73,1.,abs(x)))*(.33+.38*mark.y+.26*wall);
-      gl_FragColor=vec4(color,opacity);
+      gl_FragColor=vec4(color*tint,opacity);
       #include <colorspace_fragment>
     }
   `,
@@ -198,7 +200,7 @@ function sole() {
   return { geometry, map };
 }
 
-export function bootprints(scene, height) {
+export function bootprints(scene, height, tint = new T.Color()) {
   const limit = 384;
   const { geometry, map } = sole();
   const material = new T.MeshBasicMaterial({
@@ -209,6 +211,7 @@ export function bootprints(scene, height) {
     polygonOffsetFactor: -1,
     polygonOffsetUnits: -2,
   });
+  material.color = tint;
   const marks = new T.InstancedMesh(geometry, material, limit);
   marks.name = "Bootprints";
   marks.setColorAt(0, new T.Color());

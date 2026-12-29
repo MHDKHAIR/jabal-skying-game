@@ -1,4 +1,5 @@
 import { weatherChoice } from "./weather.js";
+import { dayMinutes, rates, startMinute } from "./daylight.js";
 import { regionById, regions, zermatt } from "./regions.js";
 import { eastPeak, region } from "./mountain.js";
 import { discoverySites, unlocked } from "./resort.js";
@@ -126,6 +127,8 @@ export function load() {
     discoveries: {},
     ...emptyRecords,
     weather: "sunny",
+    minute: startMinute,
+    timeMode: "auto",
     sound: true,
     ambience: 85,
     effects: 90,
@@ -135,6 +138,17 @@ export function load() {
     const { snow, weather, ...saved } =
       JSON.parse(localStorage.getItem("jabal-v1")) ?? {};
     if (typeof saved.showFps !== "boolean") delete saved.showFps;
+    if (
+      !Number.isFinite(saved.minute) ||
+      saved.minute < 0 ||
+      saved.minute >= dayMinutes
+    )
+      delete saved.minute;
+    if (
+      typeof saved.timeMode !== "string" ||
+      !Object.hasOwn(rates, saved.timeMode)
+    )
+      delete saved.timeMode;
     for (const key of ["ambience", "effects"]) {
       if (!Number.isFinite(saved[key]) || saved[key] < 0 || saved[key] > 100)
         delete saved[key];
