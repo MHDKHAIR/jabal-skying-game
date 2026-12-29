@@ -48,6 +48,7 @@ const phases = {
     "src/weather.js",
     "src/wildlife.js",
     "src/landscape.js",
+    "src/terrain.js",
     "src/ridges.js",
     "src/snow.js",
     "src/resort.js",

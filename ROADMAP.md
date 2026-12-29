@@ -1,6 +1,6 @@
 # JABAL · Release roadmap
 
-**Last reviewed 28 December 2026** · [Game design](GAME_DESIGN.md) · [Playable build and controls](README.md) · [Benchmark results](docs/performance.md)
+**Last reviewed 29 December 2026** · [Game design](GAME_DESIGN.md) · [Playable build and controls](README.md) · [Benchmark results](docs/performance.md)
 
 **Current build** - v1.0-alpha.2 is in development (`1.0.0-alpha.2.dev.1`). The latest local release tag is v1.0-alpha.1.
 
@@ -32,7 +32,11 @@ The current build has one 4.8 km descent with five connected trails, optional ch
 
 **Renderer decision** - The project owner accepted the phone controls, sustained performance and dedicated desktop graphics checks for dev.5. WebGL 2 remains the default on phones and desktops, with WebGPU available by opt-in. See the [renderer notes](docs/renderers.md).
 
-**v1.0-alpha.2 in progress** - Implement streamed terrain and multiple levels of detail. Test boundary crossings on skis and in flight, then revisit unloaded terrain and check collision continuity and memory use.
+**v1.0-alpha.2 in progress** ? Dev.1 streams 128 m snow sections at three levels of detail and prepares an extra section ahead in flight. Trees, markers and ridges still use the existing visibility system. Physics continues to sample the same mountain surface.
+
+The [terrain tests](tests/terrain.test.js) check all 38 shared borders, takeoffs after a seek and two round trips sampled every 64 m on High with flight prefetch. Both trips had identical active geometry sizes at corresponding samples. Peak residency was 10 of 39 snow meshes and 3.54 MiB of vertex and index buffers. These figures exclude cached index patterns, browser heap overhead and other scene objects.
+
+**Next** ? Profile frame times and browser memory during repeated crossings and replay seeks. Inspect distant detail changes in motion on both renderers.
 
 | Milestone    | Deliverable                                                             | Completion check                                                                                                                                                                                                |
 | ------------ | ----------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

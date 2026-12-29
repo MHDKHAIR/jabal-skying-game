@@ -12,7 +12,7 @@ import { newRun, recover, step } from "../src/run.js";
 import { check, xp } from "../src/progress.js";
 import { tracks } from "../src/tracks.js";
 import { snowTile } from "../src/snow.js";
-import { meshHeight } from "../src/landscape.js";
+import { meshHeight } from "../src/terrain.js";
 
 test("all trails stay packed, with deeper drifts under snowfall", () => {
   for (let d = 0; d < upper; d += 19)

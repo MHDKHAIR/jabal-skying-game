@@ -1,0 +1,99 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { Group, MeshBasicMaterial } from "three";
+import { finish, surface, park, lips } from "../src/mountain.js";
+import { streamSnow } from "../src/terrain.js";
+
+function mountain() {
+  const chunks = [];
+  for (let start = -64; start < finish + 64; start += 128)
+    chunks.push({ start, chunk: new Group() });
+  const snow = streamSnow(chunks, new MeshBasicMaterial());
+  return { chunks, ...snow };
+}
+
+test("all strip borders match vertex for vertex across mixed detail and rider crossings", () => {
+  const { chunks, update, height } = mountain();
+  const pairs = new Set();
+  for (let i = 1; i < chunks.length; i++) {
+    const d = chunks[i].start;
+    for (const offset of [-240, -180, -90, -0.001, 0.001]) {
+      update(d + offset, 0, false);
+      const a = chunks[i - 1].strip,
+        b = chunks[i].strip;
+      pairs.add(a.stride + "/" + b.stride);
+      const width = a.xs.length * 3;
+      assert.deepEqual(
+        a.position.array.subarray(0, width),
+        b.position.array.subarray(-width),
+      );
+      if (Math.abs(offset) < 1) {
+        assert.equal(a.stride, 1);
+        assert.equal(b.stride, 1);
+        for (const x of [-153, park.x, 0, 61]) {
+          assert.ok(
+            Math.abs(height(x, d - 0.001) - height(x, d + 0.001)) < 0.01,
+          );
+          assert.equal(height(0, d), Math.fround(surface(0, d)));
+        }
+      }
+    }
+  }
+  assert.ok(pairs.has("1/2") && pairs.has("2/4"));
+});
+
+test("flight prefetch, seek and return preserve takeoffs and release old buffers", () => {
+  const { chunks, update, height } = mountain();
+  const d = lips[0];
+  update(d, 2, false);
+  const original = height(park.x, d);
+  const count = () => chunks.filter((c) => c.strip).length;
+  const ground = count();
+  update(d, 2, true);
+  assert.equal(count(), ground + 1);
+  assert.ok(chunks.some((c) => c.strip?.stride === 4 && c.start > d + 430));
+  let disposed = 0;
+  const resident = count();
+  for (const { strip } of chunks)
+    strip?.geometry.addEventListener("dispose", () => disposed++);
+  update(0, 0, false);
+  assert.equal(disposed, resident);
+  assert.equal(height(park.x, d), surface(park.x, d));
+  update(d, 0, false);
+  assert.equal(height(park.x, d), original);
+  assert.ok(
+    chunks.find((c) => c.start <= d && c.start + 128 > d).strip.ds.includes(d),
+  );
+});
+
+test("repeated downhill and uphill trips keep a bounded set of live snow buffers", () => {
+  const { chunks, update } = mountain();
+  const live = new Set();
+  let peak = 0;
+  const trips = [];
+  for (let pass = 0; pass < 2; pass++) {
+    const samples = [];
+    for (let i = 0; i <= finish * 2; i += 64) {
+      update(Math.min(i, finish * 2 - i), 2, true);
+      let bytes = 0;
+      for (const { strip, chunk } of chunks) {
+        assert.equal(chunk.children.length, strip ? 1 : 0);
+        if (!strip) continue;
+        const g = strip.geometry;
+        if (!live.has(g)) {
+          live.add(g);
+          g.addEventListener("dispose", () => live.delete(g));
+        }
+        for (const attr of [g.index, ...Object.values(g.attributes)])
+          bytes += attr.array.byteLength;
+      }
+      assert.equal(live.size, chunks.filter((c) => c.strip).length);
+      peak = Math.max(peak, live.size);
+      samples.push(bytes);
+    }
+    trips.push(samples);
+  }
+  assert.ok(peak <= 11);
+  assert.ok(Math.max(...trips[0]) < 4 * 1024 ** 2);
+  assert.deepEqual(trips[0], trips[1]);
+});

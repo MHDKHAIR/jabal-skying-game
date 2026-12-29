@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { BoxGeometry, Color, Group, InstancedMesh, PlaneGeometry } from "three";
-import { snowGrid, meshHeight, treeGeometry } from "../src/landscape.js";
+import { snowGrid, meshHeight } from "../src/terrain.js";
+import { treeGeometry } from "../src/landscape.js";
 import { surface } from "../src/mountain.js";
 import { uploadInstances } from "../src/instances.js";
 import { createSkier, skiers } from "../src/skier.js";

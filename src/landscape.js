@@ -6,9 +6,7 @@ import {
   finish,
   park,
   parkEnd,
-  shadeLength,
   cliffs as launches,
-  cornices,
   caveWall,
   ice,
   lanes,
@@ -20,35 +18,8 @@ import {
   gates,
 } from "./mountain.js";
 
+import { streamSnow } from "./terrain.js";
 import { snowSurface } from "./snow.js";
-// Sample the exact two triangles rendered in a cell, including the denser
-// park lip grid. The physics surface is smooth between the mesh vertices.
-function cell(values, v) {
-  let lo = 0,
-    hi = values.length - 1;
-  while (hi - lo > 1) {
-    const mid = (hi + lo) >> 1;
-    if (values[mid] <= v) lo = mid;
-    else hi = mid;
-  }
-  return lo;
-}
-export function meshHeight({ xs, ds, position }, x, d) {
-  const i = cell(xs, x),
-    j = cell(ds, d);
-  const u = (x - xs[i]) / (xs[i + 1] - xs[i]);
-  const v = (d - ds[j]) / (ds[j + 1] - ds[j]);
-  const row = xs.length;
-  const k = (ds.length - 1 - j) * row + i;
-  // PlaneGeometry connects the lower left and upper right in (x,d).
-  return (
-    position.getY(k) * (1 - Math.max(u, v)) +
-    position.getY(k - row + 1) * Math.min(u, v) +
-    position.getY(k + 1) * Math.max(0, u - v) +
-    position.getY(k - row) * Math.max(0, v - u)
-  );
-}
-
 // Both crossed planes share a bend profile. Keep the lowest two rows
 // rooted in the snow and let the more flexible crown take most of the wind.
 export function treeGeometry(kind, distant = false) {
@@ -79,48 +50,6 @@ export function treeGeometry(kind, distant = false) {
   }
   plane.setAttribute("bend", bend);
   return plane;
-}
-
-// Each mesh owns its samples and normals. Chunks with the same dimensions
-// share the two-triangle pattern, including the denser takeoff rows.
-export function snowGrid(xs, ds, indices) {
-  const width = xs.length,
-    rows = ds.length;
-  const key = width + "x" + rows;
-  if (!indices.has(key)) {
-    const data = new Uint16Array((width - 1) * (rows - 1) * 6);
-    let k = 0;
-    for (let j = 0; j < rows - 1; j++) {
-      for (let i = 0; i < width - 1; i++) {
-        const a = i + j * width,
-          b = a + width;
-        data[k++] = a;
-        data[k++] = b;
-        data[k++] = a + 1;
-        data[k++] = b;
-        data[k++] = b + 1;
-        data[k++] = a + 1;
-      }
-    }
-    indices.set(key, new T.BufferAttribute(data, 1));
-  }
-  const grid = new T.BufferGeometry();
-  grid.setIndex(indices.get(key));
-  const position = new T.BufferAttribute(new Float32Array(width * rows * 3), 3);
-  const uv = new T.BufferAttribute(new Float32Array(width * rows * 2), 2);
-  grid.setAttribute("position", position);
-  grid.setAttribute("uv", uv);
-  for (let j = 0; j < rows; j++) {
-    const d = ds[rows - 1 - j];
-    for (let i = 0; i < width; i++) {
-      const x = xs[i],
-        k = j * width + i;
-      position.setXYZ(k, x, surface(x, d), -d);
-      uv.setXY(k, (x + 256) / 512, (d + 64) / shadeLength);
-    }
-  }
-  grid.computeVertexNormals();
-  return grid;
 }
 
 export function landscape(scene, treeMaps, materials, detail, nodes) {
@@ -208,7 +137,6 @@ export function landscape(scene, treeMaps, materials, detail, nodes) {
   const marker = new T.BoxGeometry();
   const ob = new T.Object3D();
   const chunks = [];
-  const indices = new Map();
   for (let start = -64; start < finish + 64; start += 128) {
     const chunk = new T.Group();
     scene.add(chunk);
@@ -216,48 +144,8 @@ export function landscape(scene, treeMaps, materials, detail, nodes) {
     scene.add(ridge);
     cliffs(ridge, start, rocks);
 
-    // Add closely spaced rows and columns around each takeoff for a precise lip.
-    const nearLip = lips.some((d) => d >= start - 5 && d < start + 142);
-    const xs = Array.from({ length: 193 }, (_, i) => ((i - 96) * 512) / 192);
-    const ds = Array.from({ length: 49 }, (_, i) => start + (i * 128) / 48);
-    for (const lip of cornices) {
-      for (let i = -16; i <= 6; i++) {
-        const row = lip.d + i;
-        if (row > start && row < start + 128 && !ds.includes(row)) ds.push(row);
-      }
-      ds.sort((a, b) => a - b);
-    }
-    if (nearLip) {
-      for (const edge of [park.x - 5, park.x + 5])
-        if (!xs.includes(edge)) xs.push(edge);
-      for (const lip of lips)
-        for (let i = -14; i <= 5; i++) {
-          if (lip + i > start && lip + i < start + 128 && !ds.includes(lip + i))
-            ds.push(lip + i);
-        }
-      xs.sort((a, b) => a - b);
-      ds.sort((a, b) => a - b);
-    }
-    if (start < 0) {
-      for (const { d } of launches) {
-        for (let i = 0; i <= 8; i++) if (!ds.includes(d + i)) ds.push(d + i);
-      }
-      ds.sort((a, b) => a - b);
-    }
-    const grid = snowGrid(xs, ds, indices);
     const forests = [];
-    chunks.push({
-      start,
-      chunk,
-      ridge,
-      xs,
-      ds,
-      position: grid.attributes.position,
-      forests,
-    });
-    const snow = new T.Mesh(grid, ground);
-    snow.receiveShadow = true;
-    chunk.add(snow);
+    chunks.push({ start, chunk, ridge, forests });
     const local = trees.slice(firstTree(start), firstTree(start + 128));
     // Keep one draw per species per strip even when its detail changes.
     for (const { kind, geometry, distant, material } of models) {
@@ -344,15 +232,15 @@ export function landscape(scene, treeMaps, materials, detail, nodes) {
     });
     chunk.add(poles);
   }
+  const snow = streamSnow(chunks, ground);
   function draw(d, weather, x, y, r, orbit) {
     town(r);
     rider.value.set(x, y + 0.83, -d);
     windTime.value = r.time;
     windStrength.value = r.wind;
     ground.userData.storm.value = weather;
-    const reach = [280, 370, 430][detail.value];
-    const near = [52, 80, 128][detail.value];
     const far = scene.fog.far * 1.65 + 25;
+    const { reach, near } = snow.update(d, detail.value, r.sport === "wing");
     for (const { start, chunk, ridge, forests } of chunks) {
       ridge.visible = start + 128 > d - 660 && start < d + 660;
       chunk.visible =
@@ -367,7 +255,7 @@ export function landscape(scene, treeMaps, materials, detail, nodes) {
     }
   }
 
-  draw.height = (x, d) => meshHeight(chunks[Math.floor((d + 64) / 128)], x, d);
+  draw.height = snow.height;
   draw.firstCave = firstCave;
   return draw;
 }
