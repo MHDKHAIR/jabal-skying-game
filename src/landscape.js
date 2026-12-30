@@ -167,6 +167,7 @@ export function landscape(scene, treeMaps, materials, detail, nodes) {
     windTime.value = r.time;
     windStrength.value = r.wind;
     ground.userData.storm.value = weather;
+    ground.userData.updateSnow(r.pack);
     ground.userData.updateShadows(r);
     const far = scene.fog.far * 1.65 + 25;
     const forward = r.travel === "ski" && !orbit;

@@ -59,7 +59,7 @@ Keep skiing, snowboarding, switch riding, walking, tricks, wingsuit flight and p
 
 In Alpha.3, holding a turn lets skiers and snowboarders traverse across the slope. Releasing the turn steers back downhill. West Shoulder opens onto an unmarked powder face above Glacier Drop. Bootprints show tread and a raised rim that grows with snow depth. Ice takes no prints. Snow settles on the rider's outerwear during snowfall and gradually sheds in clear weather, caves and gondolas. Replay preserves the amount on the rider.
 
-Later alpha milestones add changing surface conditions. Fresh snowfall gradually fills tracks, wind moves loose snow into drifts and repeated traffic compacts frequently used routes. Snow depth affects riding, walking and snowmobile traction. Visible accumulation on trees, roofs and parked vehicles helps players read the weather.
+Alpha.7 Dev.2 adds changing surface conditions. Falling and windblown snow fill ski tracks, board tracks and bootprints. Local cover affects edge grip, drag and walking speed. Future work includes compaction by repeated traffic, snowmobile traction and visible accumulation on trees, roofs and parked vehicles.
 
 ## Transport and flight
 
@@ -86,8 +86,8 @@ Alpha.6 starts at 16:00 with automatic time progression in both regions. A day l
 Mountain time advances while riding, walking, flying and using lifts. Map travel preserves it. Menus and replay pause the live clock. A recording keeps the light at each moment, including manual time changes. Time settings leave scoring, run timing, movement and the weather cycle independent. Weather still starts sunny on a new profile and has its own Auto setting.
 
 - **Light** — Sunrise, sunset, moving shadows, moonlight and stars change how terrain reads. Chalet windows and gondola stations light up at dusk. An automatic headlamp follows the player's heading on skis, on a board and on foot. Snowmobile headlights are planned with the vehicles.
-- **Regional weather** — Conditions vary across the region and with elevation. A valley can remain clear while fog or heavy snow obscures its summit. Storms, gusts and blizzards change visibility, drifting snow and sound.
-- **Surface response** — Allow snow to accumulate over time. Separate the current forecast from existing snow depth so clearing the sky does not instantly erase a drift.
+- **Regional weather** — In Alpha.7 Dev.1, Auto moves storms uphill. Wind arrives first, followed by fog and snowfall. Conditions depend on position and elevation, including height in flight. Kestrel Peak gets the storm after Summit, while Elk Peak gets it before Timber Peak. The cycle lasts 150 seconds in Zermatt and 136 seconds in the Rockies. A manual override leaves the cycle running. Fast travel and region changes preserve elapsed weather time. Pause, the map and replay freeze it. Blizzards are planned for a later build.
+- **Surface response** — Snow builds at up to 5 mm per second of play. The fresh layer settles at 16 cm, and wind can build drifts up to 26 cm on top of the original powder. Ice, cave interiors and cliff launch points stay clear. Sunny weather preserves the layer. Each region begins accumulating on its first visit and keeps its own layer until a new session or reload. The underlying terrain stays fixed. Fresh snow on a groomed trail does not count towards the off-piste achievement.
 
 ### Avalanches and rescue
 

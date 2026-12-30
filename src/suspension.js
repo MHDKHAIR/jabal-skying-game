@@ -16,6 +16,7 @@ const continuous = [
   "warmBlend",
   "pivotStep",
   "snow",
+  "mist",
   "clothingSnow",
   "wind",
   "windTravel",
@@ -47,6 +48,7 @@ export function interpolate(previous, r, t) {
   )
     return r;
   const frame = { ...r };
+  if (t < 1) frame.pack = previous.pack;
   for (const key of continuous) frame[key] = lerp(previous[key], r[key], t);
   if (r.sport === "wing") frame.canopy = lerp(previous.canopy, r.canopy, t);
   frame.turn = angle(previous.turn, r.turn, t);

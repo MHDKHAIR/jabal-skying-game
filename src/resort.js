@@ -16,6 +16,7 @@ import {
   eastPeak,
   line,
   powderDepth,
+  stormDepth,
   surface,
   trees,
   gates,
@@ -318,7 +319,7 @@ export function strideLength(r) {
   return (r.travel === "tour" ? 1.58 : 1.3) / (1 + 0.85 * grade);
 }
 
-export function walk(r, k, snow, dt) {
+export function walk(r, k, cover, dt) {
   const tour = r.travel === "tour";
   const steer = k.steer ?? Number(!!k.right) - Number(!!k.left);
   r.turn += steer * dt * (tour ? 1.87 : 2.35);
@@ -326,7 +327,7 @@ export function walk(r, k, snow, dt) {
   const forward = Number(!!k.push) - Number(!!k.brake) || k.walk || 0;
   const dx = Math.sin(r.turn),
     dd = Math.cos(r.turn);
-  r.depth = powderDepth(r.x, r.d, snow);
+  r.depth = powderDepth(r.x, r.d, cover);
   r.sink = Math.min(0.13, r.depth * (tour ? 0.16 : 0.24));
   const ground = (x, d) => surface(x, d);
   const y = ground(r.x, r.d);
@@ -335,8 +336,9 @@ export function walk(r, k, snow, dt) {
   r.bank = Math.atan(ground(r.x + dd, r.d - dx) - y);
   const pace =
     (tour ? 2.45 : 1.75) * (k.tuck ? 1.53 : 1) * (forward < 0 ? 0.65 : 1);
+  const resistance = r.pack ? Math.max(r.depth, stormDepth * cover) : r.depth;
   const target =
-    (forward * pace * (1 - r.depth * 0.61)) /
+    (forward * pace * (1 - resistance * 0.61)) /
     (1 + Math.max(0, forward * slope));
   r.walkSpeed += (target - r.walkSpeed) * (1 - Math.exp(-13 * dt));
   if (Math.abs(r.walkSpeed) < 0.008) r.walkSpeed = 0;

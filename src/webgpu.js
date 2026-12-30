@@ -201,6 +201,7 @@ export function tracks(tint) {
   );
   mat.opacityNode = smoothstep(0.73, 1, abs(x))
     .oneMinus()
+    .mul(attribute("imprint", "float"))
     .mul(uv().y.mul(0.38).add(0.33).add(wall.mul(0.26)));
   return mat;
 }
@@ -389,6 +390,8 @@ export function snow(
   { snowColor, snowNormal, snowArm, rockColor, photo, uphill, tint },
   detail,
   shadows,
+  freshMap,
+  freshUV,
 ) {
   const mat = new MeshStandardNodeMaterial();
   mat.userData.storm = { value: 0 };
@@ -416,17 +419,21 @@ export function snow(
   const loose = smoothstep(-0.65, 0.85, edge);
   const berm = smoothstep(0, 1.2, abs(edge.sub(0.38))).oneMinus();
   const grooves = lateral.mul(13.4).add(rough.z.mul(0.14));
+  const transform = uniform(freshUV);
+  const fresh = texture(freshMap, p.mul(transform.xy).add(transform.zw)).r;
+  const packed = smoothstep(0, 0.54, fresh).oneMinus();
   const fade = smoothstep(0.12, 0.52, fwidth(grooves)).oneMinus();
   const ribs = sin(grooves.mul(6.283185))
     .mul(fade)
     .mul(loose.oneMinus())
-    .mul(storm.mul(0.72).oneMinus());
+    .mul(packed);
   const seam = smoothstep(
     0,
     fwidth(lateral).mul(0.06).add(0.034),
     abs(fract(lateral.add(2).mul(0.25)).sub(0.5)),
   ).oneMinus();
   const pass = seam
+    .mul(packed)
     .mul(loose.oneMinus())
     .mul(smoothstep(0.09, 0.46, fwidth(lateral)).oneMinus());
   const blue = min(
@@ -436,13 +443,14 @@ export function snow(
       .add(0.08)
       .add(berm.mul(0.28))
       .add(light.oneMinus().mul(0.73))
-      .add(storm.mul(0.22)),
+      .add(storm.mul(0.22))
+      .add(fresh.mul(loose.mul(-0.32).add(0.2))),
   );
   const base = mix(vec3(0.985, 0.989, 1), vec3(0.43, 0.64, 0.95), blue);
   const relief = grain.z
     .mul(0.19)
     .add(rough.z.mul(0.11))
-    .add(drift.z.mul(0.17))
+    .add(drift.z.mul(fresh.mul(0.22).add(0.17)))
     .add(ribs.mul(0.076))
     .sub(pass.mul(0.075))
     .add(1);

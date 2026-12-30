@@ -1,5 +1,39 @@
 import { ice, random } from "./mountain.js";
+import { sampleSnow } from "./snowpack.js";
 import * as T from "three";
+
+// Remember the cumulative deposit at each contact. A mark under a stationary
+// rider still fills in, and wind scouring the surface cannot uncover old marks.
+function burial(limit, fade) {
+  const marks = new Array(limit);
+  let layer;
+  return {
+    update(pack, count) {
+      if (layer === pack) return;
+      layer = pack;
+      if (!pack) return;
+      for (let i = 0; i < Math.min(count, limit); i++) {
+        const m = marks[i];
+        if (!m.left) continue;
+        const fill = sampleSnow(pack.deposited, m.x, m.d) - m.start;
+        const left = 1 - T.MathUtils.smoothstep(fill, 0, m.depth);
+        if (left < m.left) {
+          fade(i, left, left / m.left);
+          m.left = left;
+        }
+      }
+    },
+    record(slot, x, d, depth) {
+      marks[slot] = {
+        x,
+        d,
+        depth,
+        start: sampleSnow(layer?.deposited, x, d),
+        left: 1,
+      };
+    },
+  };
+}
 
 // Each strip is bounded in world space. Only bridge two consecutive contacts.
 // Vertices are written into a fixed ring so a long descent cannot grow memory.
@@ -19,6 +53,15 @@ export function tracks(scene, height, nodes, tint = new T.Color()) {
   geometry.setIndex(index);
   geometry.setAttribute("position", positions);
   geometry.setAttribute("uv", uv);
+  const imprint = new T.BufferAttribute(
+    new Float32Array(limit * 8),
+    1,
+  ).setUsage(T.DynamicDrawUsage);
+  geometry.setAttribute("imprint", imprint);
+  const cover = burial(limit, (slot, left) => {
+    imprint.array.fill(left, slot * 8, slot * 8 + 8);
+    imprint.needsUpdate = true;
+  });
   geometry.setDrawRange(0, 0);
   const mat =
     nodes?.tracks(tint) ??
@@ -32,12 +75,13 @@ export function tracks(scene, height, nodes, tint = new T.Color()) {
       polygonOffsetFactor: -1,
       polygonOffsetUnits: -2,
       vertexShader: `
-    varying vec2 mark;
-    void main(){mark=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}
+    attribute float imprint;
+    varying vec3 mark;
+    void main(){mark=vec3(uv,imprint);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}
   `,
       fragmentShader: `
     uniform vec3 tint;
-    varying vec2 mark;
+    varying vec3 mark;
     void main(){
       float x=mark.x;
       float wall=smoothstep(.04,.44,-x)*(1.-smoothstep(.42,.64,-x));
@@ -45,7 +89,7 @@ export function tracks(scene, height, nodes, tint = new T.Color()) {
       vec3 color=mix(vec3(.30,.48,.68),vec3(.09,.20,.39),wall);
       color=mix(color,vec3(1.),ridge);
       float opacity=(1.-smoothstep(.73,1.,abs(x)))*(.33+.38*mark.y+.26*wall);
-      gl_FragColor=vec4(color*tint,opacity);
+      gl_FragColor=vec4(color*tint,opacity*mark.z);
       #include <colorspace_fragment>
     }
   `,
@@ -58,6 +102,9 @@ export function tracks(scene, height, nodes, tint = new T.Color()) {
     cursor = 0;
   function record(p, q) {
     const base = (cursor % limit) * 8;
+    cover.record(cursor % limit, q.x, q.d, 0.032 + 0.048 * q.pressure);
+    imprint.array.fill(1, base, base + 8);
+    imprint.needsUpdate = true;
     for (let ski = 0; ski < 2; ski++) {
       const side = ski * 2 - 1;
       for (let j = 0; j < 2; j++) {
@@ -81,6 +128,7 @@ export function tracks(scene, height, nodes, tint = new T.Color()) {
     cursor++;
   }
   function update(r, brake, scale = 1) {
+    cover.update(r.pack, cursor);
     if (
       ice(r.x, r.d) ||
       r.sport === "wing" ||
@@ -219,11 +267,19 @@ export function bootprints(scene, height, tint = new T.Color()) {
   marks.visible = false;
   scene.add(marks);
   const step = new T.Matrix4();
+  const shrink = new T.Vector3();
+  const cover = burial(limit, (slot, left, ratio) => {
+    marks.getMatrixAt(slot, step);
+    step.scale(shrink.set(Math.sqrt(ratio), ratio, Math.sqrt(ratio)));
+    marks.setMatrixAt(slot, step);
+    marks.instanceMatrix.needsUpdate = true;
+  });
   const shade = new T.Color();
   let last = null,
     resets,
     index = 0;
   function update(run, scale = 1) {
+    cover.update(run.pack, index);
     if (
       ice(run.x, run.d) ||
       run.travel !== "boots" ||
@@ -275,6 +331,7 @@ export function bootprints(scene, height, tint = new T.Color()) {
         1,
       );
       const slot = index++ % limit;
+      cover.record(slot, px, pd, 0.045 + 0.05 * depth);
       marks.setMatrixAt(slot, step);
       marks.setColorAt(slot, shade.setScalar(1.08 - 0.32 * depth));
       marks.count = Math.min(index, limit);

@@ -4,6 +4,7 @@ import {
   inPark,
   finish,
   ice,
+  stormDepth,
   line,
   features,
   saddleX,
@@ -15,6 +16,7 @@ import { advanceFall } from "./fall.js";
 import { skiers } from "./skier.js";
 import { pivotSteps, stations } from "./resort.js";
 import { updateIdle } from "./idle.js";
+import { sampleSnow } from "./snowpack.js";
 
 const dt = 1 / 90;
 const valley = stations.at(-1).d - 2;
@@ -136,14 +138,17 @@ function choose(a, run, others) {
   let goal = stop
     ? path.x + Math.sign(Math.cos(a.phase)) * path.width
     : desired;
-  let speed = a.pace * (1 - 0.26 * run.snow - 0.07 * run.wind);
+  a.cover = run.pack
+    ? sampleSnow(run.pack.depth, a.x, a.d) / stormDepth
+    : run.snow;
+  let speed = a.pace * (1 - 0.26 * a.cover - 0.07 * run.wind);
   if (ice(a.x, a.d)) speed *= 0.71;
   if (a.partner !== null) {
     const friend = others[a.partner];
     const gap = friend.d - a.d;
     if (friend.state === "ride" && Math.abs(gap) < 70) {
       speed =
-        (a.pace + friend.pace) * 0.5 * (1 - 0.26 * run.snow) +
+        (a.pace + friend.pace) * 0.5 * (1 - 0.26 * a.cover) +
         clamp(gap * 0.1, -4, 4);
       // Wait only once until the companion has caught up.
       if (gap >= -12) a.waited = false;
@@ -304,9 +309,7 @@ function ride(a, run, tick, others, rand) {
   const aim = Math.atan2(a.goal - a.x, a.lead);
   const steer = clamp(angle(a.turn, aim) * 3.1, -1, 1);
   const grip =
-    (slick ? 0.5 : 1) *
-    (a.sport === "board" ? 0.84 : 1) *
-    (1 - run.snow * 0.18);
+    (slick ? 0.5 : 1) * (a.sport === "board" ? 0.84 : 1) * (1 - a.cover * 0.18);
   const oldD = a.d;
   if (!a.air) {
     a.turn = ease(a.turn, aim, dt * grip * 1.7);
@@ -555,6 +558,7 @@ export function traffic(count) {
               turn: a.turn,
               boots: a.travel === "boots",
               time: run.time,
+              deposited: sampleSnow(run.pack?.deposited, a.x, a.d),
               break: !!(a.air || a.fall || ice(a.x, a.d)),
             };
             a.trail = [...a.trail.slice(-89), mark];

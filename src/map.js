@@ -7,6 +7,8 @@ import {
   unlocked,
 } from "./resort.js";
 import { icon } from "./icons.js";
+import { forecast, weatherLabel, weatherTime } from "./weather.js";
+import { sampleSnow } from "./snowpack.js";
 
 const symbols = {
   cabin: "House",
@@ -28,7 +30,15 @@ export function resortMap(r, profile) {
     const badge = route
       ? `<b style="background:${route.color}">${i + 1 - stops}</b>`
       : icon(symbol);
-    return `<div class="map-stop"><button data-action="visit" data-place="${i}">${badge}${p.name}<small>${Math.round(altitude + height(p.x, p.d))} m</small></button>
+    const fresh = Math.round(sampleSnow(r.pack?.depth, p.x, p.d) * 100);
+    const conditions = [];
+    if (profile.weather === "auto")
+      conditions.push(weatherLabel(forecast("auto", weatherTime(r), p)));
+    if (fresh) conditions.push(`${fresh} cm fresh`);
+    const report = conditions.length
+      ? `<span class="stop-weather">${conditions.join(" · ")}</span>`
+      : "";
+    return `<div class="map-stop"><button data-action="visit" data-place="${i}">${badge}<span>${p.name}${report}</span><small>${Math.round(altitude + height(p.x, p.d))} m</small></button>
       <button data-inspect="${i}" aria-label="Inspect ${p.name}" title="Inspect ${p.name}">${icon("ZoomIn")}</button></div>`;
   }
   const control = (key, name, label) =>

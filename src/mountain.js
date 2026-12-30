@@ -294,7 +294,8 @@ export function trailOffset(x, d) {
 }
 
 // Loose snow depth in metres. The piste boundary feathers into wind drifts.
-export function powderDepth(x, d, snow) {
+export const stormDepth = 0.16;
+export function powderDepth(x, d, cover) {
   if (ice(x, d) || (d <= 12 && cliffs.some((p) => Math.abs(x - p.x) <= 7)))
     return 0;
   const edge = Math.abs(trailOffset(x, d)) - (inPark(x, d, 18) ? 13 : 10);
@@ -307,7 +308,7 @@ export function powderDepth(x, d, snow) {
     t *
     t *
     (3 - 2 * t) *
-    (drifts + 0.16 * snow + 0.24 * smooth((edge - 6) / 12))
+    (drifts + stormDepth * cover + 0.24 * smooth((edge - 6) / 12))
   );
 }
 

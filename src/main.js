@@ -1,13 +1,15 @@
 import { regions, regionById } from "./regions.js";
 import { version } from "../package.json";
 import { timeLabel, dayMinutes } from "./daylight.js";
+import { sampleSnow, snowSeason } from "./snowpack.js";
 import { cameraGesture, padInput, swipeTrick } from "./touch.js";
 import { presets, qualityKey, activityLevels, activityKey } from "./quality.js";
 import { collectGear, nearestGear, pickupReach } from "./recovery.js";
 import {
   forecast,
   forecasts,
-  stageSeconds,
+  weatherLabel,
+  weatherTime,
   updateWeather,
   weatherChoice,
 } from "./weather.js";
@@ -77,6 +79,7 @@ const num = (n) => Math.round(n).toLocaleString("en-US");
 const two = (n) => String(n).padStart(2, "0");
 const clock = (t) => two(Math.floor(t / 60)) + ":" + two(Math.floor(t % 60));
 let previousTick,
+  snowfields,
   advanceWildlife,
   advanceTraffic,
   recording,
@@ -96,6 +99,10 @@ function notify(message) {
   clearTimeout(noticeTimer);
   $("#toast").textContent = message;
   noticeTimer = setTimeout(() => ($("#toast").textContent = ""), 2900);
+}
+function clearWeatherNotice() {
+  const toast = $("#toast");
+  if (toast.textContent.startsWith("Weather · ")) toast.textContent = "";
 }
 function button(action, symbol, label = "", cls = "") {
   return `<button class="${cls}" data-action="${action}">${icon(symbol)}${label}</button>`;
@@ -153,10 +160,16 @@ function resetTraffic() {
   run.traffic = advanceTraffic?.(run);
 }
 function weather() {
-  const current = forecast(profile.weather, mode === "pause" ? run.time : 0);
+  const paused = mode === "pause";
+  const time = paused ? weatherTime(run) : 0;
+  const current = forecast(profile.weather, time, paused ? run : undefined);
+  const report =
+    paused && profile.weather === "auto"
+      ? `<small class="local-weather">Here · ${weatherLabel(current)} &nbsp; / &nbsp; In 15 s · ${weatherLabel(forecast("auto", time + 15, run))}</small>`
+      : "";
   const choices = { auto: { label: "Auto" }, ...forecasts };
   return `<label class="weather forecast">
-    ${icon(current.wind ? "Wind" : current.snow ? "Snowflake" : "Sun")}Weather
+    ${icon(current.snow > 0.1 ? "Snowflake" : current.wind > 0.1 ? "Wind" : "Sun")}Weather
     <select aria-label="Weather" name="weather">
     ${Object.entries(choices)
       .map(
@@ -165,7 +178,7 @@ function weather() {
       )
       .join("")}
     </select></label>
-    ${mode === "pause" && profile.weather === "auto" ? `<small>Auto · ${current.label} · Changes every ${stageSeconds}s</small>` : ""}`;
+    ${report}`;
 }
 const timeModes = {
   auto: "Auto · 24 min day",
@@ -301,6 +314,7 @@ async function changeRegion(id) {
   const traveling = mode === "map";
   mode = "loading";
   const minute = run?.minute;
+  const elapsed = traveling ? weatherTime(run) : 0;
   dialog(next.name, "<p>Preparing the mountain…</p>", "loading", false);
   // Retire the scene before replacing terrain, so no frame can mix regions.
   if (view) await retireView(view, true);
@@ -310,7 +324,7 @@ async function changeRegion(id) {
   save(profile);
   close();
   menu();
-  if (traveling) return start(true, minute);
+  if (traveling) return start(true, minute, elapsed);
 }
 
 function achievements() {
@@ -621,7 +635,13 @@ function resume() {
   mode = "run";
   last = performance.now();
 }
-async function start(arrival = false, minute = profile.minute) {
+function localWeather(dt = 0) {
+  if (!dt) clearWeatherNotice();
+  const time = weatherTime(run);
+  updateWeather(run, forecast(profile.weather, time, run), dt);
+  run.pack = snowfields(profile.weather, time + dt);
+}
+async function start(arrival = false, minute = profile.minute, elapsed = 0) {
   close();
   mode = "loading";
   clearInputs();
@@ -637,11 +657,13 @@ async function start(arrival = false, minute = profile.minute) {
     stopOrbitDrag();
     run = game.newRun(false, game.skiers[profile.skier]);
     run.minute = minute;
+    run.weatherOffset = elapsed;
+    if (!arrival) snowfields = snowSeason();
     run.timeMode = profile.timeMode;
     if (arrival) travelTo(run, 0);
     previousTick = null;
     recording = game.recorder();
-    updateWeather(run, forecast(profile.weather));
+    localWeather();
     advanceWildlife = game.wildlife();
     resetTraffic();
     run.wildlife = advanceWildlife(run);
@@ -653,7 +675,7 @@ async function start(arrival = false, minute = profile.minute) {
     if (current.device.lost) {
       const fallback = canvas.dataset.renderer === "webgpu";
       await retireView(current);
-      if (fallback) return start(arrival, minute);
+      if (fallback) return start(arrival, minute, elapsed);
     } else console.error(error);
     mode = "menu";
     dialog(
@@ -926,9 +948,13 @@ function updateRunHud() {
   $("#alt").textContent =
     num(altitude + surface(run.x, run.d) + run.jump) + " m altitude";
   const depth = $("#depth");
-  depth.hidden = run.depth < 0.1;
+  const fresh = Math.round(sampleSnow(run.pack.depth, run.x, run.d) * 100);
+  depth.hidden = run.ride || (run.depth < 0.1 && fresh < 1);
   if (!depth.hidden)
-    depth.textContent = "Powder · " + Math.round(run.depth * 100) + " cm";
+    depth.textContent =
+      run.depth >= 0.1
+        ? "Powder · " + Math.round(run.depth * 100) + " cm"
+        : "Fresh · " + fresh + " cm";
   if (ice(run.x, run.d) && !run.air && run.sport !== "wing") {
     depth.hidden = false;
     depth.textContent = lake.name + " · Ice";
@@ -1191,11 +1217,11 @@ function frame(t) {
     acc += dt;
     let previousResults;
     const passed = run.passed,
-      before = forecast(profile.weather, run.time);
+      before = weatherLabel(run);
     while (acc >= 1 / 90) {
       previousTick = game.snapshot(run);
       previousResults ??= previousTick;
-      updateWeather(run, forecast(profile.weather, run.time), 1 / 90);
+      localWeather(1 / 90);
       game.step(run, keys, run.snow, 1 / 90);
       if (advanceTraffic) run.traffic = advanceTraffic(run, previousTick);
       run.wildlife = advanceWildlife(run);
@@ -1212,13 +1238,22 @@ function frame(t) {
     const site = discover(run, profile);
     const results = recordResults(profile, previousResults ?? run, run);
     const rewards = check(run, profile);
-    const now = forecast(profile.weather, run.time);
+    const now = weatherLabel(run);
     if (site) notify(`${site.name} discovered · Fast travel unlocked`);
     else if (results.length) notify(results.join(" / "));
     else if (rewards.length) notify(rewards.join("  /  "));
-    else if (now !== before) notify("Weather · " + now.label);
-    else if (passed < run.passed && !$("#toast").textContent)
-      notify("Gate " + run.passed + "  /  24");
+    else if (
+      passed < run.passed ||
+      (profile.weather === "auto" && now !== before)
+    ) {
+      clearWeatherNotice();
+      if (!$("#toast").textContent)
+        notify(
+          passed < run.passed
+            ? "Gate " + run.passed + "  /  24"
+            : "Weather · " + now,
+        );
+    }
     view.draw(game.interpolate(previousTick, run, acc * 90), dt, keys);
     updateRunHud();
   }
@@ -1257,6 +1292,7 @@ document.addEventListener("change", (e) => {
     return;
   }
   if (!e.target.matches('select[name="weather"]')) return;
+  clearWeatherNotice();
   profile.weather = weatherChoice(e.target.value);
   save(profile);
   if (mode === "menu") menu();
@@ -1338,6 +1374,7 @@ document.addEventListener("click", async (e) => {
     case "visit": {
       const id = Number(e.target.closest("button").dataset.place);
       if (mode === "map" && travelTo(run, id, profile)) {
+        localWeather();
         return resume();
       }
       return;
@@ -1350,7 +1387,10 @@ document.addEventListener("click", async (e) => {
         clearInputs();
       return;
     case "skip":
-      if (run.ride) advanceLift(run, 30);
+      if (run.ride) {
+        advanceLift(run, 30);
+        localWeather();
+      }
       return;
     case "queue":
       if (mode === "run" && rampAhead()) {
@@ -1368,6 +1408,7 @@ document.addEventListener("click", async (e) => {
     case "recover":
       if (run.ride) {
         advanceLift(run, 30);
+        localWeather();
         return resume();
       }
       if (!run.stun) run.hits++;

@@ -1520,6 +1520,18 @@ dialog.mountain-map {
   width: 42px;
   color: #bfddf6;
 }
+.stop-weather {
+  display: block;
+  margin-top: 2px;
+  color: #bfdcf3;
+  font-size: 11px;
+  font-weight: 500;
+}
+.map-stop button:has(.stop-weather) {
+  height: auto;
+  min-height: 48px;
+  padding-block: 5px;
+}
 .destinations svg {
   width: 18px;
   height: 18px;

@@ -10,15 +10,20 @@ import {
   caveLength,
   caveRadius,
 } from "../src/mountain.js";
-import { newRun } from "../src/run.js";
+import { newRun, step } from "../src/run.js";
+import { zermatt, rockies, regions } from "../src/regions.js";
+import { board, selectRegion, stations, travelTo } from "../src/resort.js";
 import { recorder, sample } from "../src/replay.js";
 import {
   forecast,
   forecasts,
-  stageSeconds,
   updateWeather,
   weatherChoice,
+  weatherLabel,
+  weatherTime,
 } from "../src/weather.js";
+
+test.afterEach(() => selectRegion(zermatt));
 
 test("manual weather stays fixed and previous snow preferences still work", () => {
   assert.equal(weatherChoice(undefined, true), "snowy");
@@ -61,18 +66,103 @@ test("snow settles on clothing, rewinds with a clip and sheds in shelter and sun
   assert.equal(sample(clip, 899).r.clothingSnow, covered);
 });
 
-test("Auto changes one condition per stage, cycles and can be overridden", () => {
-  const stages = ["sunny", "sunnyWind", "snowyWind", "snowy", "sunny"];
-  for (const [i, key] of stages.entries()) {
-    const time = i * stageSeconds;
-    assert.equal(forecast("auto", time), forecasts[key]);
-    assert.equal(forecast("auto", time + stageSeconds - 0.01), forecasts[key]);
-  }
+for (const region of regions) {
+  test(
+    region.name + " storm crosses the valley, middle and summit in order",
+    () => {
+      selectRegion(region);
+      const peaks = [];
+      for (const stop of stations.toReversed()) {
+        let peak = 0,
+          highest = 0;
+        let previous = forecast("auto", 0, stop);
+        assert.equal(weatherLabel(previous), "Clear");
+        for (let i = 1; i <= region.storm.period * 10; i++) {
+          const now = forecast("auto", i / 10, stop);
+          for (const key of ["wind", "mist", "snow"]) {
+            assert.ok(now[key] >= 0 && now[key] <= 1);
+            assert.ok(Math.abs(now[key] - previous[key]) < 0.02);
+          }
+          if (now.snow > highest) {
+            highest = now.snow;
+            peak = i / 10;
+          }
+          previous = now;
+        }
+        assert.ok(highest > 0.5);
+        assert.ok(!peaks.length || peak > peaks.at(-1));
+        peaks.push(peak);
+        assert.deepEqual(previous, forecast("auto", 0, stop));
+      }
+      assert.equal(
+        weatherLabel(forecast("auto", peaks[0], stations[0])),
+        "Clear",
+      );
+      assert.equal(
+        weatherLabel(forecast("auto", peaks.at(-1), stations[0])),
+        "Heavy snow",
+      );
+      assert.equal(
+        weatherLabel(forecast("auto", peaks.at(-1), stations[4])),
+        "Clear",
+      );
+    },
+  );
+}
+
+test("the storm reaches the eastern peaks from opposite directions", () => {
+  selectRegion(zermatt);
+  assert.equal(weatherLabel(forecast("auto", 95, zermatt.eastPeak)), "Fog");
+  assert.equal(weatherLabel(forecast("auto", 95)), "Heavy snow");
+  selectRegion(rockies);
+  assert.equal(
+    weatherLabel(forecast("auto", 85, rockies.eastPeak)),
+    "Heavy snow",
+  );
+  assert.equal(weatherLabel(forecast("auto", 85)), "Fog");
+});
+
+test("altitude changes exposure even above the same patch of snow", () => {
+  const stop = stations[2];
+  const ground = forecast("auto", 65, stop);
+  const airborne = forecast("auto", 65, { ...stop, jump: 500 });
+  assert.ok(ground.snow > airborne.snow);
+  assert.ok(airborne.mist > ground.mist);
+  assert.ok(forecast("auto", 74, { ...stop, jump: 500 }).snow > ground.snow);
+});
+
+test("Auto advances through lift travel and overrides with daylight fixed", () => {
   const r = newRun();
-  updateWeather(r, forecast("auto", stageSeconds));
-  for (let i = 0; i < 540; i++)
-    updateWeather(r, forecast("snowy", stageSeconds), 1 / 90);
-  assert.ok(r.snow > 0.95 && r.wind < 0.05);
+  r.weatherOffset = 51;
+  r.timeMode = "fixed";
+  assert.ok(travelTo(r, 1));
+  assert.ok(board(r, 0));
+  const start = r.minute;
+  for (let i = 0; i < 2701; i++) {
+    updateWeather(r, forecast("sunny", weatherTime(r), r), 1 / 90);
+    step(r, {}, r.snow, 1 / 90);
+  }
+  assert.equal(r.minute, start);
+  assert.equal(r.ride, null);
+  assert.equal(r.snow, 0);
+  assert.equal(weatherLabel(forecast("auto", weatherTime(r), r)), "Fog");
+  const clip = recorder();
+  for (let i = 0; i < 1500; i++) {
+    updateWeather(r, forecast("auto", weatherTime(r), r), 1 / 90);
+    step(r, {}, r.snow, 1 / 90);
+    clip.record(r, {});
+  }
+  assert.ok(r.snow > 0.9 && r.wind > 0.8);
+  const frames = clip.clip();
+  const fog = sample(frames, 320.5).r;
+  assert.ok(fog.mist > 0.5 && fog.snow < 0.18);
+  assert.ok(fog.mist > frames[320].r.mist && fog.mist < frames[321].r.mist);
+  const elapsed = weatherTime(r);
+  assert.ok(travelTo(r, 4));
+  updateWeather(r, forecast("auto", weatherTime(r), r));
+  assert.equal(weatherTime(r), elapsed);
+  assert.equal(weatherLabel(r), "Clear");
+  assert.ok(sample(frames, 1499).r.snow > 0.9);
 });
 
 test("wind lifts powder ahead in sunshine, follows terrain and avoids caves and ice", () => {

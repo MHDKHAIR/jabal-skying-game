@@ -8,6 +8,7 @@ import {
   random,
 } from "./mountain.js";
 import { tracks, bootprints } from "./tracks.js";
+import { sampleSnow } from "./snowpack.js";
 
 // Repeat a seeded field around the rider. Individual eddies move in world
 // space, so riding through one or rewinding a clip leaves its path intact.
@@ -114,9 +115,12 @@ export function effects(scene, height, scale, nodes, tint = new T.Color()) {
   const trace = tracks(scene, height, nodes, tint);
   const prints = bootprints(scene, height, tint);
   let emitted = 0;
-  function update(run, dt, brake, orbit, history = false) {
+  function marks(run, brake) {
     trace(run, run.travel === "tour" ? 0 : brake, scale);
     prints(run, scale);
+  }
+  function update(run, dt, brake, orbit, history = false) {
+    marks(run, brake);
     const { x, d, time, turn, lean, snow: weather, wind, windTravel } = run;
     const flying = run.sport === "wing";
     if (!history) {
@@ -195,7 +199,7 @@ export function effects(scene, height, scale, nodes, tint = new T.Color()) {
       // Throw powder outwards from the tails. A loaded outer edge, braking
       // or a landing generates a wider, taller fan.
       const rand = history ? random(Math.round(run.time * 90)) : Math.random;
-      const loose = run.depth + 0.05 * weather;
+      const loose = run.depth + 0.31 * sampleSnow(run.pack?.depth, x, d);
       const pressure =
         0.085 + Math.abs(lean) + brake + run.impact * 4 + loose * 2.7;
       emitted += pressure * run.speed * dt * 25;
@@ -246,6 +250,7 @@ export function effects(scene, height, scale, nodes, tint = new T.Color()) {
     spray.mat.opacity = 0.34;
     plume.mat.opacity = 0.17 + 0.46 * run.depth;
   }
+  update.marks = marks;
   update.reset = () => {
     trace.reset();
     prints.reset();

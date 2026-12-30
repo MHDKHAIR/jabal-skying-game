@@ -4,7 +4,23 @@ A browser game prototype for skiing, snowboarding and wingsuit flying in Zermatt
 
 See the [release roadmap](ROADMAP.md) for upcoming milestones and the [game design](GAME_DESIGN.md) for the planned v1.0 experience.
 
-## v1.0-alpha.6.dev.3 · Day and night
+## v1.0-alpha.7.dev.2 · Accumulating snow and wind drifts
+
+1. Choose **Snowy**, start a session in Zermatt and travel to **Slalom**. Walk a few steps in boots, stop and watch the prints fill in. On the groomed trail, **Fresh** shows the new layer in centimetres. Heavy snowfall adds about 5 cm in ten seconds.
+2. Switch to **Sunny** in Pause. The sky clears while the fresh snow stays. Ride on skis or a snowboard to feel the extra drag and slower turns. Off the trails, **Powder** includes the underlying loose snow.
+3. Try **Sunny & Windy** for 20 seconds. Open the **Mountain map** to compare fresh snow at different locations as wind moves it into drifts. On **Auto**, the same list also shows local weather.
+
+Each region starts accumulating snow on its first visit and continues while you explore the other region. Fast travel preserves the layer. Pause, the map and replay stop live accumulation. A new session or page reload clears the layer.
+
+### Regional weather
+
+Select **Weather → Auto** on the main menu or in Pause. Wind and fog move up the mountain ahead of the snow. Open the **Mountain map** to compare conditions at unlocked destinations. **Pause** shows the local forecast now and 15 seconds ahead at the same spot.
+
+To follow the first storm in **Zermatt**, start a new session and travel to **Valley**. After about 30 seconds of play, look for snow there and clear skies at **Summit**. At one minute the snow reaches **Midway**. Travel to **Summit** and watch for heavy snow around 1:35, when the valley has cleared. In the **Canadian Rockies**, the storm reaches **Elk Peak** before **Timber Peak**.
+
+Time of day and weather run independently. A fixed weather choice overrides the local conditions. Switch back to **Auto** to rejoin the moving storm. The map, Pause and replay freeze the live storm. Fast travel and region changes preserve its elapsed time. Starting a new session resets it.
+
+## v1.0-alpha.6 · Day and night
 
 Select **Play** for a late afternoon descent. A fresh profile starts at **16:00**. Follow the main run through sunset around 18:00 and look for the illuminated chalets and lift station at Alpine Village or Pine Village. The clock below your speed shows mountain time. The timer beside the gates tracks your run.
 
@@ -161,7 +177,7 @@ The main mountain has **100 animals** across five species, including 24 red deer
 
 #### Weather and forests
 
-Choose **Weather** on the main menu or in **Pause**. Pick **Sunny**, **Sunny & Windy**, **Snowy**, or **Snowy & Windy** to hold those conditions. **Auto** starts sunny and cycles through those four settings every 25 seconds of run time. Your choice is saved.
+Choose **Weather** on the main menu or in **Pause**. Pick **Sunny**, **Sunny & Windy**, **Snowy**, or **Snowy & Windy** to hold those conditions. **Auto** follows the regional storm. A new profile starts on **Sunny**. Your choice is saved.
 
 Try **Sunny & Windy** beside the first turn to see gusts lift snow across your path and bend the treetops. Switch to **Snowy & Windy** to add falling flakes, fog and softer lighting. Changes take about six seconds. Scrub **Instant replay** to see the blowing snow, trees and clouds rewind together.
 
@@ -328,7 +344,7 @@ The game has two regions with about 1,400 metres of vertical drop each. All spor
 - A circular buffer keeps 1,801 samples at 90 Hz including both endpoints. Replay interpolates recorded motion and suspension, reconstructs joint positions on the snow and cuts across fast travel and recovery. Replaying a jump never calls the scoring logic.
 - Wildlife updates every sixth physics tick (15 Hz). Replay frames share immutable poses and up to 1,024 recent animal track events. Graphics settings limit the number of nearby ground animals and prints drawn. The population is the same on every preset.
 - The snow shader combines scanned color, normal and roughness maps and a procedural relief texture with curved grooming grooves, fixed contact shade and a local shadow mask for trees, towers and chalets. Tree crowns use curved, crossed image planes. Branches between the skier and camera fade out. Tracks follow the visible terrain triangles, retaining up to 2,048 recent player track segments and 384 bootprints. They are visual and do not permanently deform the surface.
-- The snow model approximates flotation and resistance using local drift depth, edge load and speed. It is tuned for accessible play. Powder depth is simulated, independent of actual conditions in either region.
+- The snow model uses local drift depth, edge load and speed. Each visited region updates a 39 × 153 grid every half second. The ground material, handling and track burial use the same recorded layers. The underlying collision mesh stays fixed.
 - Web Audio synthesizes the sounds locally from filtered noise and oscillators. The mix follows the live simulation and uses the camera orientation for stereo placement. The closest audible wildlife and the strongest passing rider on each side share a fixed sound budget.
 - The menu art, distant [mountain panoramas](docs/mountain-panoramas.md) and [tree cutouts](docs/tree-textures.md) are generated assets. The downhill and uphill views meet on a fixed sphere with a 14 km radius. Clouds move independently above the peaks. The skier, terrain, markings and particles are procedural. Fonts come from Fontsource and icons from Lucide.
 - Run `npm run tokens -- --files` to reproduce the [phase counts](TOKENS.md).

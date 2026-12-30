@@ -7,6 +7,7 @@ import {
   cornices,
   lanes,
   powderDepth,
+  stormDepth,
   clamp,
   finish,
   westLimit,
@@ -26,6 +27,7 @@ import { advanceLift, walk, setTravel } from "./resort.js";
 import { standUp } from "./recovery.js";
 import { updateIdle } from "./idle.js";
 import { rates, startMinute, dayMinutes } from "./daylight.js";
+import { sampleSnow } from "./snowpack.js";
 const gravity = 9.81;
 export function newRun(
   startAtPark = false,
@@ -67,6 +69,7 @@ export function newRun(
     airtime: 0,
     bestAir: 0,
     time: 0,
+    weatherOffset: 0,
     minute: startMinute,
     timeMode: "auto",
     stillTime: 0,
@@ -74,6 +77,8 @@ export function newRun(
     warmBlend: 0,
     pivotStep: 0,
     snow: 0,
+    pack: null,
+    mist: 0,
     clothingSnow: 0,
     wind: 0,
     windTravel: 0,
@@ -210,8 +215,13 @@ function takeoff(r, ground, slope, boost, pivotHop = false) {
   r.pitch = Math.atan(slope);
   r.vy = r.speed * slope + boost;
 }
+// Standalone fixed-condition simulations pass the reference cover directly.
+// In a live session falling snow only affects the ground via accumulated depth.
+function coverAt(r, snow) {
+  return r.pack ? sampleSnow(r.pack.depth, r.x, r.d) / stormDepth : snow;
+}
 function touchDown(r, snow) {
-  r.depth = powderDepth(r.x, r.d, snow);
+  r.depth = powderDepth(r.x, r.d, coverAt(r, snow));
   const ski = contact(r);
   const hit = Math.max(0, (r.speed * ski.slope - r.vy) * Math.cos(ski.pitch));
   const result = grade(
@@ -249,11 +259,11 @@ function touchDown(r, snow) {
   r.bank = ski.bank;
 }
 
-function glide(r, k, snow, dt) {
+function glide(r, k, cover, dt) {
   const steer = k.steer ?? Number(!!k.right) - Number(!!k.left);
   r.lean += (steer - r.lean) * dt * 7;
 
-  r.depth = powderDepth(r.x, r.d, snow);
+  r.depth = powderDepth(r.x, r.d, cover);
   // Skis plane higher at speed. Loading the edges cuts further into the snow.
   const slick = ice(r.x, r.d);
   const loose = Math.min(1.28, r.depth / 0.58);
@@ -273,7 +283,7 @@ function glide(r, k, snow, dt) {
   const grip =
     (slick ? 0.56 : 1) *
     (board ? 0.84 : 1) *
-    (1 - 0.19 * snow) *
+    (1 - 0.19 * cover) *
     (1 - 0.32 * loose);
   // Quick steering taps keep the slalom response. Stay on the same edge
   // through a carve to point across the fall line, up to a full traverse.
@@ -297,9 +307,10 @@ function glide(r, k, snow, dt) {
     normal *
     (slick
       ? 0.004
-      : 0.018 + 0.016 * snow + 0.055 * Math.abs(r.load) + 0.055 * loose);
+      : 0.018 + 0.016 * cover + 0.055 * Math.abs(r.load) + 0.055 * loose);
   const drag =
-    (0.0041 + snow * 0.0013 - 0.00135 * r.tuck + 0.0048 * loose) * r.speed ** 2;
+    (0.0041 + cover * 0.0013 - 0.00135 * r.tuck + 0.0048 * loose) *
+    r.speed ** 2;
   const thrust = k.brake
     ? slick
       ? -5.4
@@ -371,7 +382,7 @@ function advanceRun(r, k, snow, dt) {
   r.invincible = Math.max(0, r.invincible - dt);
   // Ease from the upright walking stance to the downhill tuck over a few beats.
   r.stance += (Number(r.travel === "ski") - r.stance) * (1 - Math.exp(-dt * 8));
-  if (r.travel !== "ski") return walk(r, k, snow, dt);
+  if (r.travel !== "ski") return walk(r, k, coverAt(r, snow), dt);
   if (r.downhillStart === null && r.d >= 0 && r.d <= 18 && r.x < saddleX) {
     r.downhillStart = r.time - dt;
     r.startHits = r.hits;
@@ -380,7 +391,7 @@ function advanceRun(r, k, snow, dt) {
   r.impact *= Math.exp(-dt * 7);
   r.tuck += (Number(!!k.tuck) - r.tuck) * dt * 7;
   const ground = surface(r.x, r.d);
-  if (!r.air) glide(r, k, snow, dt);
+  if (!r.air) glide(r, k, coverAt(r, snow), dt);
   if (r.air) {
     if (k.switchStance && r.air.switchTime === null) r.air.switchTime = 0;
     r.speed *= Math.exp(-0.0012 * r.speed * dt);

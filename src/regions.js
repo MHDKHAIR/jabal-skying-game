@@ -5,6 +5,8 @@ export const zermatt = {
   name: "Zermatt",
   country: "Switzerland",
   altitude: 3796,
+  // Storm timings in seconds. Crosswind delays the front towards the east.
+  storm: { period: 150, valley: 32, climb: 64, crosswind: 12 },
   description: "Cross the high saddle from Kestrel Peak to Eagle Ridge.",
   stations: ["Summit", "High Pass", "Midway", "Alpine Village", "Valley"],
   trails: ["Glacier", "Larch Forest", "Slalom", "Sun Bowl", "Eagle Ridge"],
@@ -35,6 +37,7 @@ export const rockies = {
   name: "Canadian Rockies",
   country: "Canada",
   altitude: 3180,
+  storm: { period: 136, valley: 49, climb: 50, crosswind: -14 },
   description: "Ride the fir glades below Elk Peak or glide across Bow Lake.",
   stations: ["Timber Peak", "Fir Pass", "Switchback", "Pine Village", "Valley"],
   trails: ["Bow Basin", "Lynx Woods", "Timber Run", "Chinook", "Wolf Ridge"],

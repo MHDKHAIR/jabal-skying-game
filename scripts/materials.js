@@ -65,6 +65,8 @@ try {
     );
     const actual = await page.evaluate(async (requested) => {
       const game = await import("/src/view.js");
+      const { snowSeason } = await import("/src/snowpack.js");
+      const drifted = snowSeason()("snowyWind", 35);
       const { lake, line } = await import("/src/mountain.js");
       const view = await game.createView(
         document.querySelector("canvas"),
@@ -80,6 +82,7 @@ try {
         crossing: [line(2496.1), 2496.1, 0, 0.25, 6],
         revisit: [line(2496.1), 2496.1, 0, 0.25, 6],
         piste: [line(180) + 8, 180, 0, 0.94, 4.5],
+        covered: [line(180) + 8, 180, 0, 0.94, 4.5],
         forest: [-84, 162, 0, -0.12, 4],
         lake: [lake.x, lake.d - 10, 0, 0.14, 5],
         frost: [lake.x, lake.d - 10, 0, 1.1, 5],
@@ -102,6 +105,7 @@ try {
             840,
           wind: forest ? 1 : 0,
           snow: ["frost", "storm", "nightSnow"].includes(name) ? 0.7 : 0,
+          pack: name === "covered" ? drifted : null,
         });
         view.orbit.setAngle(...angle);
         view.draw(r, 0, {});
@@ -120,6 +124,7 @@ try {
         "approach",
         "crossing",
         "piste",
+        "covered",
         "forest",
         "gust",
         "storm",
@@ -148,6 +153,10 @@ try {
           assert.ok(error < limit, key + " mean RGB difference " + error);
         }
       }
+      assert.ok(
+        (await difference(page, shots.piste, shots.covered)) > 1,
+        "Missing accumulated snow on the clear piste",
+      );
       assert.ok(
         (await difference(page, shots.forest, shots.gust)) > 1,
         "Missing wind movement",

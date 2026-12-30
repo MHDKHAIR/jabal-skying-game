@@ -65,10 +65,10 @@ function mountainLights(scene) {
   const cloudy = new T.Color(0xd0dbe7);
   const haze = new T.Color();
   const snowTint = new T.Color();
-  function update(r, y, light) {
+  function update(r, y, light, cover) {
     const { day, dusk, direct, night } = light;
     const sign = light.y < 0 ? -1 : 1;
-    const { x, d, snow, turn } = r;
+    const { x, d, turn } = r;
     const moon = sign < 0;
     sun.target.position.set(x, y, -d);
     sun.position
@@ -77,19 +77,19 @@ function mountainLights(scene) {
       .add(sun.target.position);
     sun.color.set(moon ? 0x94bbff : 0xfff5e4);
     if (!moon) sun.color.lerp(warm, dusk);
-    sun.intensity = direct * (moon ? 0.54 : 2.54) * (1 - 0.88 * snow);
+    sun.intensity = direct * (moon ? 0.54 : 2.54) * (1 - 0.88 * cover);
     ambient.color.set(0x739be2).lerp(clear, dusk).lerp(newDay, day);
     ambient.groundColor.set(0x526fa4).lerp(ground, day);
-    ambient.intensity = 0.55 + 0.97 * day + snow * (0.23 + 1.06 * day);
+    ambient.intensity = 0.55 + 0.97 * day + cover * (0.23 + 1.06 * day);
     // Tracks and spray use unlit materials. Match the surrounding snow
     // without applying the full terrain lighting shader to every particle.
     snowTint.setRGB(0.055, 0.105, 0.22).lerp(newDay, day);
     snowTint.r += dusk * 0.08;
-    haze.copy(clear).lerp(cloudy, snow);
+    haze.copy(clear).lerp(cloudy, cover);
     scene.fog.color
       .set(0x172d51)
       .lerp(haze, day)
-      .lerp(twilight, dusk * (0.52 - 0.33 * snow));
+      .lerp(twilight, dusk * (0.52 - 0.33 * cover));
 
     const dx = Math.sin(turn),
       dd = Math.cos(turn);
@@ -482,10 +482,18 @@ export async function createView(target, initialQuality, requested) {
     return group;
   }
 
-  // The recorder outlives the GPU. Rebuild recent live tracks from its
-  // immutable samples without advancing physics, traffic or player input.
+  // Snow can take the whole clip to bury a print. Restore all contacts on a
+  // seek, but only simulate short-lived spray for the final three seconds.
+  function restoreMarks(group, frames, end) {
+    const first = Math.max(0, end - 3 * fps);
+    for (let i = 0; i < first; i += 3) {
+      const { r, motion } = frames[i];
+      group.update.marks(r, motion.brake);
+    }
+    return first;
+  }
   function restoreTracks(frames) {
-    const first = Math.max(0, frames.length - 3 * fps);
+    const first = restoreMarks(fx, frames, frames.length);
     for (let i = first; i < frames.length; i += 3) {
       const { r, motion } = frames[i];
       fx.update(r, 3 / fps, motion.brake, orbit.active, true);
@@ -531,7 +539,7 @@ export async function createView(target, initialQuality, requested) {
     const tick = Math.floor(position);
     if (cursor < 0 || tick < cursor || tick - cursor > fps) {
       playbackFx.update.reset();
-      cursor = Math.max(0, tick - 3 * fps) - 1;
+      cursor = restoreMarks(playbackFx, frames, tick) - 1;
     }
     while (cursor < tick) {
       const { r, motion } = frames[++cursor];
@@ -592,7 +600,7 @@ export async function createView(target, initialQuality, requested) {
   }
 
   function draw(r, dt, controls, recorded) {
-    const weather = r.snow;
+    const weather = Math.max(r.snow, r.mist);
     adapt(dt);
     size(camera);
     const cameraControl = recorded ? review : orbit;
@@ -601,7 +609,7 @@ export async function createView(target, initialQuality, requested) {
     const { sun, ambient } = light;
     const solar = daylight(r.minute);
     sky.update(r.time, weather, r.windTravel, solar);
-    light.update(r, y, solar);
+    light.update(r, y, solar, weather);
 
     scene.fog.near = 94 - 90 * weather;
     scene.fog.far = T.MathUtils.lerp(quality.reach, 86, weather);

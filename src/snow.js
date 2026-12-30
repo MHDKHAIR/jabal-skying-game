@@ -1,4 +1,5 @@
 import { daylight } from "./daylight.js";
+import { grid, maxDrift } from "./snowpack.js";
 import { alpsShader } from "./sky.js";
 import { chalets, towers } from "./resort.js";
 import * as T from "three";
@@ -221,6 +222,29 @@ export function snowSurface(
   tile.needsUpdate = true;
   const map = shadeMap();
   const shadows = castShadows(treeMaps);
+  // Snapshots share the layer between updates. Reuse one texture across
+  // sessions and replay seeks, sampling the centres of the simulation cells.
+  const { cols, rows, dx, dd, x, d } = grid;
+  const pixels = new Uint8Array(cols * rows);
+  const freshMap = new T.DataTexture(pixels, cols, rows, T.RedFormat);
+  freshMap.magFilter = freshMap.minFilter = T.LinearFilter;
+  freshMap.needsUpdate = true;
+  const freshUV = new T.Vector4(
+    1 / (dx * cols),
+    1 / (dd * rows),
+    (0.5 - x / dx) / cols,
+    (0.5 - d / dd) / rows,
+  );
+  let layer;
+  function updateSnow(pack) {
+    if (pack === layer) return;
+    layer = pack;
+    if (!pack) pixels.fill(0);
+    else
+      for (let i = 0; i < pixels.length; i++)
+        pixels[i] = Math.round((255 * pack.depth[i]) / maxDrift);
+    freshMap.needsUpdate = true;
+  }
   if (nodes) {
     const mat = nodes.snow(
       map,
@@ -228,7 +252,10 @@ export function snowSurface(
       { snowColor, snowNormal, snowArm, rockColor, photo, uphill, tint },
       detailLevel,
       shadows,
+      freshMap,
+      freshUV,
     );
+    mat.userData.updateSnow = updateSnow;
     mat.userData.updateShadows = shadows.update;
     return mat;
   }
@@ -238,9 +265,12 @@ export function snowSurface(
   });
   const basin = new T.Vector4(lake.x, lake.d, lake.rx, lake.rd);
   mat.userData.updateShadows = shadows.update;
+  mat.userData.updateSnow = updateSnow;
   mat.userData.storm = { value: 0 };
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, {
+      freshMap: { value: freshMap },
+      freshUV: { value: freshUV },
       photo: { value: photo },
       uphill: { value: uphill },
       skyTint: tint,
@@ -257,6 +287,7 @@ export function snowSurface(
     shader.uniforms.relief = { value: tile };
     shader.fragmentShader =
       alpsShader +
+      "uniform sampler2D freshMap; uniform vec4 freshUV;\n" +
       "uniform vec3 skyTint; uniform sampler2D castMap; uniform vec2 castCenter;\n" +
       "uniform vec4 basin; uniform sampler2D snowColor,snowNormal,snowArm,cliffRock; uniform float quality; uniform sampler2D relief;\nuniform float storm;\n\n" +
       shader.fragmentShader
@@ -299,13 +330,15 @@ export function snowSurface(
         float berm=1.-smoothstep(.0,1.2,abs(edge-.38));
         float grooves=u*13.4+detail.z*.14;
         float fade=1.-smoothstep(.12,.52,fwidth(grooves));
-        float ribs=sin(grooves*6.283185)*fade*(1.-loose)*(1.-storm*.72);
+        float fresh=texture2D(freshMap,p*freshUV.xy+freshUV.zw).r;
+        float groomed=1.-smoothstep(.0,.54,fresh);
+        float ribs=sin(grooves*6.283185)*fade*(1.-loose)*groomed;
         float seam=1.-smoothstep(.0,.034+fwidth(u)*.06,abs(fract((u+2.)*.25)-.5));
         float seamFade=1.-smoothstep(.09,.46,fwidth(u));
-        float pass=seam*(1.-loose)*seamFade;
-        float blue=.08+loose*.26+berm*.28+.73*shade+storm*.22;
+        float pass=seam*(1.-loose)*seamFade*groomed;
+        float blue=.08+loose*.26+berm*.28+.73*shade+storm*.22+fresh*(.20-.32*loose);
         vec3 base=mix(vec3(.985,.989,1.),vec3(.43,.64,.95),min(.9,blue));
-        float reliefLight=.19*grain.z+.11*detail.z+.17*drift.z+.076*ribs-.075*pass;
+        float reliefLight=.19*grain.z+.11*detail.z+(.17+.22*fresh)*drift.z+.076*ribs-.075*pass;
         vec3 coat=mix(vec3(1.),texel*1.21,.32+loose*.39);
         float occlusion=mix(1.,arm.x,.47);
         diffuseColor.rgb=base*paint*paint*(1.+reliefLight)*coat*occlusion;

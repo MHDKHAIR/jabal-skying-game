@@ -182,6 +182,79 @@ async function play(page, url, touch, route, webgpu) {
     page.screenshot({
       path: `node_modules/.jabal-materials/${webgpu ? "webgpu" : "webgl2"}-${touch ? "touch" : "desktop"}-${name}.png`,
     });
+  const renderer = webgpu ? "webgpu" : "webgl2";
+  if (process.argv.includes("--weather")) {
+    const choice = find("select[name=weather]");
+    await choice.selectOption("auto");
+    await page.reload();
+    assert.equal(await choice.inputValue(), "auto");
+    await action("start");
+    await find("#gates").waitFor();
+    assert.equal(await find("#world").getAttribute("data-renderer"), renderer);
+    await visit("Valley");
+    await advance(240);
+    await capture("valley-snow");
+    const report = (index) =>
+      find(`[data-place="${index}"] .stop-weather`).textContent();
+    await action("map");
+    assert.equal(await report(0), "Clear");
+    const valley = await report(4);
+    assert.match(valley, /^Snow · [1-9]\d* cm fresh$/);
+    await capture("weather-map");
+    await advance(120);
+    await hit(find('.destinations [data-place="4"]'));
+    await advance();
+    await action("pause");
+    assert.match(await find(".local-weather").textContent(), /Here · Snow/);
+    await capture("weather-pause");
+    await choice.selectOption("sunny");
+    assert.equal(await find(".local-weather").count(), 0);
+    await action("resume");
+    await advance(360);
+    await action("pause");
+    await choice.selectOption("auto");
+    await action("resume");
+    await visit("Summit");
+    await advance(120);
+    await capture("summit-snow");
+    await action("map");
+    assert.match(await report(0), /^Heavy snow · [1-9]\d* cm fresh$/);
+    assert.equal(await report(4), valley.replace("Snow", "Clear"));
+    await action("close");
+    await travel("rockies");
+    await action("map");
+    assert.equal(await report(0), "Heavy snow");
+    assert.equal(await report(4), "Clear");
+    await action("close");
+    await travel("zermatt");
+    await action("map");
+    assert.equal(await report(4), valley.replace("Snow", "Clear"));
+    await action("close");
+    await action("pause");
+    await choice.selectOption("snowy");
+    await action("resume");
+    await visit("Slalom");
+    await hold("push", 22);
+    await capture("new-prints");
+    await advance(160);
+    await capture("filled-prints");
+    assert.match(await find("#depth").textContent(), /Fresh · 1[0-6] cm/);
+    await action("pause");
+    await choice.selectOption("sunny");
+    await action("resume");
+    const settled = await find("#depth").textContent();
+    await advance(60);
+    assert.equal(await find("#depth").textContent(), settled);
+    await action("pause");
+    await action("restart");
+    await find("dialog").waitFor({ state: "hidden" });
+    await find("#gates").waitFor();
+    await advance();
+    assert.ok(await find("#depth").isHidden());
+    assert.deepEqual(errors, []);
+    console.log("Regional storms, map, override, travel and Auto passed");
+    return;
+  }
   await capture("menu");
   await action("daylight");
   await hit(find('[data-minute="1320"]'));
@@ -217,8 +290,7 @@ async function play(page, url, touch, route, webgpu) {
   console.log("Fixed night, village travel, Auto and saved time passed");
   await action("start");
   await find("#gates").waitFor();
-  const renderer = await find("#world").getAttribute("data-renderer");
-  assert.equal(renderer, webgpu ? "webgpu" : "webgl2");
+  assert.equal(await find("#world").getAttribute("data-renderer"), renderer);
   if (process.argv.includes("--map")) {
     await advance(10);
     const time = await find("#time").textContent();
@@ -476,9 +548,9 @@ async function play(page, url, touch, route, webgpu) {
   } else await press("1");
   await advance(45);
   await hold("right", 24);
-  await advance(96);
+  await advance(84);
   assert.equal(await find(".hud.flying").count(), 1);
-  await advance(14);
+  await advance(26);
   assert.equal(await find(".hud.flying").count(), 0);
   assert.equal(await find(".hud.recovering").count(), 0);
   assert.ok(Number(await find("#speed").textContent()) > 10);
@@ -492,7 +564,7 @@ async function play(page, url, touch, route, webgpu) {
   assert.match(await find("#hint").textContent(), /Kestrel Peak/);
   await hold("left", 120);
   await advance(24);
-  assert.ok(await find("#depth").isHidden());
+  assert.equal(await find("#depth").textContent(), "Fresh · 16 cm");
   assert.equal(await find(".hud.recovering").count(), 0);
   assert.ok(Number(await find("#speed").textContent()) > 10);
 
@@ -536,9 +608,9 @@ async function play(page, url, touch, route, webgpu) {
   } else await press("1");
   await advance(90);
   assert.match(await find("#hint").textContent(), /Elk Peak.*Wolf Ridge/);
-  await hold("left", 90);
+  await hold("left", 85);
   await advance(23);
-  assert.ok(await find("#depth").isHidden());
+  assert.match(await find("#depth").textContent(), /Fresh · 1[23] cm/);
   assert.equal(await find(".hud.recovering").count(), 0);
   assert.ok(Number(await find("#speed").textContent()) > 10);
   await travel("zermatt");

@@ -5,6 +5,7 @@ import { riderProfile } from "./traffic.js";
 import { skeleton, makeMotion } from "./motion.js";
 import { fallPose } from "./fall.js";
 import { clamp } from "./mountain.js";
+import { sampleSnow } from "./snowpack.js";
 
 // The close pool uses the player's articulated rig. More distant outfits,
 // tracks and spray are each batched for the entire visible group.
@@ -109,7 +110,7 @@ export function trafficView(group, height, nodes, tint = new T.Color()) {
     }
   }
 
-  function trail(a, board, time) {
+  function trail(a, board, time, pack) {
     for (let i = 1; i < a.trail.length; i++) {
       const p = a.trail[i - 1],
         q = a.trail[i];
@@ -123,8 +124,14 @@ export function trafficView(group, height, nodes, tint = new T.Color()) {
       const slope = (height(q.x, q.d) - height(p.x, p.d)) / len;
       part.rotation.set(Math.atan(slope), -turn, 0, "YXZ");
       const boots = q.boots;
+      const fill = pack
+        ? sampleSnow(pack.deposited, q.x, q.d) - q.deposited
+        : 0;
+      const remaining =
+        1 - T.MathUtils.smoothstep(fill, 0, boots ? 0.045 : 0.032);
+      if (!remaining) continue;
       part.scale.set(
-        boots ? 0.13 : board ? 0.28 : 0.086,
+        remaining * (boots ? 0.13 : board ? 0.28 : 0.086),
         1,
         boots ? 0.25 : len * Math.hypot(1, slope) + 0.03,
       );
@@ -241,7 +248,7 @@ export function trafficView(group, height, nodes, tint = new T.Color()) {
         rig.root.quaternion.copy(root.quaternion);
         rig.pose(pose, {}, 0, null, state);
       } else simple(pose, style, state);
-      if (dist < 70) trail(a, board, r.time);
+      if (dist < 70) trail(a, board, r.time, r.pack);
       if (dist < 46 && quality.detail > 0) powder(a, r.time);
     }
     for (const mesh of [far, spray, marks]) uploadInstances(mesh);
