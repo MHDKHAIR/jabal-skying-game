@@ -1,4 +1,5 @@
 import { icon } from "./icons.js";
+import { burialStatus, slideWarning } from "./avalanche.js";
 import { fps, jumps, impacts } from "./replay.js";
 import { clamp } from "./mountain.js";
 import { displayTrick } from "./freestyle.js";
@@ -139,7 +140,10 @@ export function replayPlayer(screen, view, frames, exit, notify, back) {
                   .filter(Boolean)
                   .join("  ·  ")
               : "";
-    if (caption.textContent !== text) caption.textContent = text;
+    const message = r.burial
+      ? burialStatus(r)
+      : (slideWarning(r)?.title ?? text);
+    if (caption.textContent !== message) caption.textContent = message;
     return true;
   }
   function savePhoto() {

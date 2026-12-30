@@ -747,6 +747,11 @@ export async function createView(target, initialQuality, requested) {
       const distance =
         Math.max(5.1, 2.8 / camera.aspect) + pair * (1.6 + separation * 0.66);
       let heading = (r.rising?.turn ?? turn) * 0.49 + pair * 0.55;
+      // Look down across the shoulder so the uphill bank cannot hide the rescue.
+      if (r.burial) {
+        heading = 0.32;
+        focus.y += 0.48 * t;
+      }
       if (r.rising) {
         // Arc around the rider when the nearest pickup is behind them.
         const angle = turn - heading;
@@ -755,7 +760,7 @@ export async function createView(target, initialQuality, requested) {
       camera.position.lerp(
         new T.Vector3(
           focus.x - distance * Math.sin(heading),
-          focus.y + distance * (0.58 + pair * 0.28),
+          focus.y + distance * (r.burial ? 1 : 0.58 + pair * 0.28),
           focus.z + distance * Math.cos(heading),
         ),
         t,

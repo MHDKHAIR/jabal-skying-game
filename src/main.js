@@ -6,6 +6,12 @@ import { cameraGesture, padInput, swipeTrick } from "./touch.js";
 import { presets, qualityKey, activityLevels, activityKey } from "./quality.js";
 import { collectGear, nearestGear, pickupReach } from "./recovery.js";
 import {
+  burialStatus,
+  canDig,
+  finishRescue,
+  slideWarning,
+} from "./avalanche.js";
+import {
   forecast,
   forecasts,
   weatherLabel,
@@ -70,6 +76,7 @@ let canvas = $("#world"),
   loadingView,
   requestedRenderer = new URLSearchParams(location.search).get("renderer");
 const profile = load();
+const releasedByRegion = new Map();
 const chaseScale = () => (matchMedia("(pointer: coarse)").matches ? 1.2 : 1);
 profile.quality = qualityKey(profile.quality);
 profile.activity = activityKey(profile.activity);
@@ -315,6 +322,7 @@ async function changeRegion(id) {
   mode = "loading";
   const minute = run?.minute;
   const elapsed = traveling ? weatherTime(run) : 0;
+  if (traveling) releasedByRegion.set(region, run.releasedSnow);
   dialog(next.name, "<p>Preparing the mountain…</p>", "loading", false);
   // Retire the scene before replacing terrain, so no frame can mix regions.
   if (view) await retireView(view, true);
@@ -367,6 +375,7 @@ function controls() {
     ["Rotate faster", "Shift"],
     ["Stand up after a fall / recover to trail", "R"],
     ["Pick up nearby ski or board", "E"],
+    ["Dig out / skip avalanche rescue", "R / E"],
   ];
   list.push(
     ["Instant replay / return", "V"],
@@ -394,6 +403,7 @@ function controls() {
     <p>Use the map to visit West Cliff or East Cliff. Launch from a standstill, or ride above 80 km/h on snow. Each parachute uses one bag, including automatic openings at low altitude and the valley. Release the first canopy to fly again. The last stays open. Ride the lift to ${stations[0].name} to refill.</p>
     ${touch ? "<h3>Keyboard and mouse</h3>" : ""}${list.map(([text, key]) => `<div class="row">${text}<kbd>${key}</kbd></div>`).join("")}
     <p>On touchscreens, hold Tuck for speed, tap Backflip before a ramp and tap tricks in the air. After a crash, stand up and collect your gear before riding again.</p>
+    <p>Fresh snow can slide on ${region.shoulder.name}. Move clear when the snow cracks. If partially buried, choose Dig out. Ski patrol comes automatically. Skip rescue returns you to your boots with your gear.</p>
     <p>In replay, drag the timeline to rewind up to 20 seconds. Select a diamond for a jump or a red × for a crash.</p>`,
     "controls",
   );
@@ -624,7 +634,7 @@ function pause() {
     <nav>${button("resume", "Play", "Resume", "primary")}
     ${button("replay", "Clapperboard", "Instant replay")}
     ${button("restart", "RotateCcw", "New session")}
-    ${run.sport === "wing" || run.dropped ? "" : button("recover", "Mountain", run.ride ? "Finish ride" : run.fall ? "Stand up" : "Recover to trail")}
+    ${run.sport === "wing" || run.dropped || run.burial ? "" : button("recover", "Mountain", run.ride ? "Finish ride" : run.fall ? "Stand up" : "Recover to trail")}
     ${button("menu", "House", "Main menu")}</nav>`,
     "pause",
     false,
@@ -658,7 +668,10 @@ async function start(arrival = false, minute = profile.minute, elapsed = 0) {
     run = game.newRun(false, game.skiers[profile.skier]);
     run.minute = minute;
     run.weatherOffset = elapsed;
-    if (!arrival) snowfields = snowSeason();
+    if (!arrival) {
+      snowfields = snowSeason();
+      releasedByRegion.clear();
+    } else run.releasedSnow = releasedByRegion.get(region) ?? 0;
     run.timeMode = profile.timeMode;
     if (arrival) travelTo(run, 0);
     previousTick = null;
@@ -705,6 +718,7 @@ async function start(arrival = false, minute = profile.minute, elapsed = 0) {
       <div class="gear-guide" hidden><span>↑</span><b></b></div>
       <button data-action="stand" hidden>Stand up</button>
       <button data-action="pickup" hidden>Pick up</button>
+      <button data-action="rescue" hidden>Skip rescue</button>
     </div>
     <div class="flight-guide" hidden></div>
     <button class="carry deploy" data-action="deploy" hidden></button>
@@ -800,7 +814,13 @@ function switchMode(travel) {
   travelHud();
 }
 function toggleCarry() {
-  if (mode !== "run" || run.ride || run.dropped || run.travel !== "boots")
+  if (
+    mode !== "run" ||
+    run.ride ||
+    run.stun ||
+    run.dropped ||
+    run.travel !== "boots"
+  )
     return;
   run.carry = !run.carry;
   travelHud();
@@ -822,13 +842,28 @@ function stand() {
   clearInputs();
   game.recover(run);
 }
+function skipRescue() {
+  if (mode !== "run" || !run.burial) return;
+  clearInputs();
+  finishRescue(run);
+}
 function recoveryHud(touch) {
   const panel = $(".recovery");
   panel.hidden = !run.fall && !run.dropped;
   if (panel.hidden) return;
   const up = $('[data-action="stand"]'),
     take = $('[data-action="pickup"]'),
+    skip = $('[data-action="rescue"]'),
     guide = $(".gear-guide");
+  skip.hidden = !run.burial || run.time < run.burial.settled;
+  if (run.burial) {
+    guide.hidden = take.hidden = true;
+    up.hidden = !canDig(run);
+    up.disabled = false;
+    up.textContent = (touch ? "" : "R · ") + "Dig out";
+    skip.textContent = (touch ? "" : "E · ") + "Skip rescue";
+    return;
+  }
   up.hidden = !run.fall;
   up.disabled = !!run.requested;
   up.textContent = run.requested
@@ -901,7 +936,8 @@ function travelHud() {
   $('[data-action="swap"] span').textContent = snowboard
     ? "Get skis"
     : "Get board";
-  $('[data-action="carry"]').hidden = !boots || !!run.ride || !!run.dropped;
+  $('[data-action="carry"]').hidden =
+    !boots || !!run.ride || !!run.dropped || !!run.stun;
   $('[data-action="carry"] span').textContent =
     (run.carry ? "Hide " : "Carry ") +
     (run.sport === "board" ? "board" : "skis");
@@ -1141,6 +1177,29 @@ function updateRunHud() {
       : "A / D  Steer    ·    Space  Jump    ·    M  Map    ·    L  Wingsuit above 80 km/h";
   $("#hint").textContent = hint;
   const card = $("#trick");
+  const warning = slideWarning(run);
+  if (run.burial || warning) {
+    $("#hint").textContent = "";
+    card.hidden = false;
+    card.className = "fall avalanche";
+    const b = run.burial;
+    card.querySelector("b").textContent = b ? burialStatus(run) : warning.title;
+    const tumbling = b && run.time < b.settled;
+    card.querySelector("small").textContent = !b
+      ? warning.detail
+      : tumbling
+        ? "Ski patrol alerted"
+        : (b.dig ? "Clear in " : "Ski patrol · ") +
+          Math.ceil(b.rescue - run.time) +
+          " s";
+    const progress = !b
+      ? warning.progress
+      : tumbling
+        ? run.stun / landing.duration
+        : (b.rescue - run.time) / (b.rescue - (b.dig ?? b.settled));
+    card.querySelector("i").style.width = 100 * progress + "%";
+    return;
+  }
   card.hidden =
     !air &&
     (!landing ||
@@ -1386,6 +1445,8 @@ document.addEventListener("click", async (e) => {
       )
         clearInputs();
       return;
+    case "rescue":
+      return skipRescue();
     case "skip":
       if (run.ride) {
         advanceLift(run, 30);
@@ -1541,6 +1602,7 @@ window.addEventListener("keydown", (e) => {
     return mode === "map" ? resume() : openMap();
   if (mode !== "run") return;
   if (e.code === "KeyC") return recenter();
+  if (e.code === "KeyE" && run.burial) return skipRescue();
   if (e.code === "KeyE" && run.dropped) return pickup();
   if (e.code === "KeyL") return requestLaunch();
   if (e.code === "KeyG") return changeGear();

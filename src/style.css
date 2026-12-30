@@ -916,6 +916,9 @@ dialog .weather button {
 .fall small {
   color: #ffad98;
 }
+body:has(#trick.avalanche:not([hidden])) #toast {
+  visibility: hidden;
+}
 body:has(#trick:not([hidden])) #toast {
   top: auto;
   bottom: 16%;

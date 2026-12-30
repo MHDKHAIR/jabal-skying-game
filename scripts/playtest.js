@@ -73,7 +73,7 @@ async function play(page, url, touch, route, webgpu) {
   async function hold(control, frames) {
     if (!control) return advance(frames);
     if (!touch) {
-      const key = { left: "a", right: "d", push: "w" }[control];
+      const key = { left: "a", right: "d", push: "w", brake: "s" }[control];
       await page.keyboard.down(key);
       await advance(frames);
       return page.keyboard.up(key);
@@ -183,6 +183,84 @@ async function play(page, url, touch, route, webgpu) {
       path: `node_modules/.jabal-materials/${webgpu ? "webgpu" : "webgl2"}-${touch ? "touch" : "desktop"}-${name}.png`,
     });
   const renderer = webgpu ? "webgpu" : "webgl2";
+  if (process.argv.includes("--avalanche")) {
+    const title = () => find("#trick b").textContent();
+    const reset = async () => {
+      await action("pause");
+      await action("restart");
+      await find("dialog").waitFor({ state: "hidden" });
+      await visit("West Shoulder");
+    };
+    await find("select[name=weather]").selectOption("snowy");
+    await action("start");
+    await find("#gates").waitFor();
+    assert.equal(await find("#world").getAttribute("data-renderer"), renderer);
+    await visit("West Shoulder");
+    await advance(188);
+    assert.equal(await title(), "Snow cracking");
+    await capture("fracture");
+    await advance(17);
+    assert.equal(await title(), "Caught in avalanche");
+    await capture("slide");
+    await advance(20);
+    assert.equal(await title(), "Fully buried");
+    assert.ok(await find('[data-action="stand"]').isHidden());
+    assert.ok(await find("#toast").isHidden());
+    await capture("buried");
+    await advance(36);
+    await capture("patrol");
+    if (touch) await action("rescue");
+    else await advance(25);
+    await advance();
+    assert.equal(await find(".hud.recovering").count(), 0);
+    await action("pause");
+    await action("replay");
+    assert.deepEqual(errors, []);
+    await advance(20);
+    assert.match(await find(".film-caption").textContent(), /avalanche/i);
+    await hit(find("[data-control=exit]"));
+    await action("resume");
+    await reset();
+    await advance(105);
+    if (touch) await action("swap");
+    await hold("push", 6);
+    assert.equal(await title(), "Slab triggered");
+    await advance(32);
+    assert.equal(await title(), "Partially buried");
+    await capture("partial");
+    if (touch) await action("stand");
+    else await press("r");
+    await advance();
+    assert.equal(await title(), "Digging out");
+    await advance(24);
+    assert.equal(await find(".hud.recovering").count(), 0);
+    await hit(find("[data-travel=ski]"));
+    await advance(18);
+    assert.ok(Number(await find("#speed").textContent()) > 5);
+    await reset();
+    await advance(185);
+    assert.equal(await title(), "Snow cracking");
+    await hold("brake", 20);
+    await capture("escape");
+    await advance(35);
+    assert.equal(await find(".hud.recovering").count(), 0);
+    assert.ok(await find("#trick").isHidden());
+    await travel("rockies");
+    await travel("zermatt");
+    await visit("West Shoulder");
+    await advance(30);
+    assert.ok(await find("#trick").isHidden());
+    assert.equal(await find(".hud.recovering").count(), 0);
+    await travel("rockies");
+    await visit("Bow Shoulder");
+    await advance(210);
+    assert.equal(await title(), "Snow cracking");
+    assert.deepEqual(errors, []);
+    console.log(
+      "Avalanche warning, patrol, replay, partial burial, self-rescue and escape passed",
+    );
+    return;
+  }
   if (process.argv.includes("--weather")) {
     const choice = find("select[name=weather]");
     await choice.selectOption("auto");

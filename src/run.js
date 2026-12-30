@@ -28,6 +28,7 @@ import { standUp } from "./recovery.js";
 import { updateIdle } from "./idle.js";
 import { rates, startMinute, dayMinutes } from "./daylight.js";
 import { sampleSnow } from "./snowpack.js";
+import { advanceSlide, bury, digOut, finishRescue } from "./avalanche.js";
 const gravity = 9.81;
 export function newRun(
   startAtPark = false,
@@ -78,6 +79,9 @@ export function newRun(
     pivotStep: 0,
     snow: 0,
     pack: null,
+    releasedSnow: 0,
+    slide: null,
+    burial: null,
     mist: 0,
     blizzard: 0,
     clothingSnow: 0,
@@ -125,6 +129,7 @@ export function newPlayerRun(...args) {
   return { ...newRun(...args), manualRecovery: true };
 }
 export function recover(run) {
+  if (run.burial) return digOut(run);
   if (run.ride || run.sport === "wing" || run.dropped) return;
   if (run.manualRecovery && run.fall) {
     run.requested = true;
@@ -338,6 +343,11 @@ export function step(r, k, snow, dt) {
     busy = r.stun || r.ride || r.air,
     resets = r.resets;
   advanceRun(r, k, snow, dt);
+  const hit = advanceSlide(r);
+  if (hit) {
+    crash(r, "Avalanche", 10 + hit.front.speed * 0.45);
+    bury(r, hit);
+  }
   if (
     r.parkSport &&
     !r.air &&
@@ -360,6 +370,14 @@ function advanceRun(r, k, snow, dt) {
   if (r.sport === "wing") return fly(r, k, snow, dt);
   if (r.ride) return advanceLift(r, dt);
   if (r.stun > 0) {
+    if (r.burial) {
+      if (r.time >= r.burial.rescue) finishRescue(r);
+      else if (r.time < r.burial.settled) {
+        r.fall = advanceFall(r, dt);
+        r.stun = r.burial.settled - r.time;
+      } else r.stun = Number.EPSILON;
+      return;
+    }
     if (r.rising) {
       r.stun = Math.max(0, r.stun - dt);
       if (!r.stun) {

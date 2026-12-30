@@ -1,11 +1,19 @@
 import * as T from "three";
 import { uploadInstances } from "./instances.js";
-import { createSkier } from "./skier.js";
+import { createSkier, skiers } from "./skier.js";
 import { riderProfile } from "./traffic.js";
-import { skeleton, makeMotion } from "./motion.js";
+import { skeleton, makeMotion, previewPose } from "./motion.js";
 import { fallPose } from "./fall.js";
 import { clamp } from "./mountain.js";
 import { sampleSnow } from "./snowpack.js";
+
+const patrol = {
+  ...skiers[0],
+  coat: "#dc1426",
+  yoke: "#ffffff",
+  helmet: "#ffffff",
+  pack: "#b30017",
+};
 
 // The close pool uses the player's articulated rig. More distant outfits,
 // tracks and spray are each batched for the entire visible group.
@@ -175,18 +183,42 @@ export function trafficView(group, height, nodes, tint = new T.Color()) {
     rig.root.visible = true;
     return rig;
   }
+  function drawPatrol(r) {
+    const b = r.burial;
+    if (!b || b.dig || r.time < b.settled) return;
+    const hips = r.fall.points.hips;
+    const remaining = Math.max(0, b.rescue - r.time - 2);
+    const distance = 1.5 + remaining * 1.65;
+    const x = hips.x + distance * 0.8,
+      d = -hips.z + distance * 0.6;
+    const rig = model(patrol);
+    const pose = {
+      ...previewPose("boots", r.time),
+      x,
+      d,
+      sport: "ski",
+      carry: false,
+      turn: Math.atan2(-0.8, -0.6),
+      gait: Math.min(1, remaining * 3),
+      pitch: Math.atan(height(x - 0.8, d - 0.6) - height(x, d)),
+    };
+    rig.root.position.set(x, height(x, d) + 0.022, -d);
+    rig.root.rotation.set(0, -pose.turn, 0);
+    rig.pose(pose, {}, 0);
+  }
   const nearby = [];
   return function draw(r, quality) {
-    group.visible = !!r.traffic;
+    group.visible = !!r.traffic || !!r.burial;
     if (!group.visible) return;
     marks.material.color.set(0x7192af).multiply(tint);
     spray.material.color.set(0xe4f4ff).multiply(tint);
     const budget = quality.riders;
     for (const pool of pools.values())
       for (const o of pool) o.root.visible = false;
+    drawPatrol(r);
     far.count = marks.count = spray.count = 0;
     nearby.length = 0;
-    for (const a of r.traffic.riders) {
+    for (const a of r.traffic?.riders ?? []) {
       const dist = Math.hypot(a.x - r.x, a.d - r.d);
       if (dist < budget.reach) nearby.push({ a, dist });
     }

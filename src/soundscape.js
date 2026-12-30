@@ -1,6 +1,7 @@
 import { clamp, firstTree, ice, region, surface, trees } from "./mountain.js";
 import { stations, towers } from "./resort.js";
 import { gustStrength, sheltered } from "./weather.js";
+import { slideFront, warningSeconds } from "./avalanche.js";
 
 const unit = (n) => clamp(n, 0, 1);
 
@@ -70,6 +71,7 @@ export function soundscape(r, right, brake) {
       (slick ? 3550 : r.sport === "board" ? 860 : 1250) + 740 * edge,
     ],
     powder: [glide * powder * (0.24 + 0.09 * edge), 560 + 440 * speed],
+    avalanche: [0, 120, 0],
     fabric: [
       canopy * (0.085 + 0.035 * Math.sin(17 * r.time)),
       740 + 330 * gust,
@@ -79,6 +81,16 @@ export function soundscape(r, right, brake) {
     right: [0, 1000, 0],
   };
   if (!r.ride) {
+    if (r.slide && r.time < r.slide.end) {
+      const front = slideFront(r.slide, r.time);
+      const { level, pan } = locate(r, right, front, 125);
+      const moving = r.time >= r.slide.start + warningSeconds;
+      layers.avalanche = [
+        level * (moving ? 0.95 : 0.43),
+        moving ? 220 + 8 * front.speed : 120,
+        pan,
+      ];
+    }
     for (const station of stations) {
       const { level, pan } = locate(r, right, station, 44);
       if (level) layers.motor = [level * 0.052, 82, pan];
@@ -128,6 +140,7 @@ export function soundEvents() {
       ride: !!r.ride,
       canopy: r.canopy,
       landing: r.landing,
+      slide: r.slide,
       resets: r.resets,
     };
     if (!before) {
@@ -135,6 +148,10 @@ export function soundEvents() {
       return;
     }
     if (r.canopy && !before.canopy) play("open");
+    if (r.slide && r.slide !== before.slide) {
+      const { level, pan } = locate(r, right, r.slide.path[0], 95);
+      if (level) play("fracture", level, pan);
+    }
     if (r.ride && tower >= 0 && before.tower !== tower) play("pulley");
     if (!r.ride && before.ride) play("pulley");
     if (r.sport !== "wing" && r.landing && r.landing !== before.landing)

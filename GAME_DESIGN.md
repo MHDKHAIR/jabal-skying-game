@@ -1,6 +1,6 @@
 # JABAL · Game design
 
-**Last reviewed 29 December 2026** · [Release roadmap](ROADMAP.md) · [Current game](README.md)
+**Last reviewed 30 December 2026** · [Release roadmap](ROADMAP.md) · [Current game](README.md)
 
 JABAL is a single-player mountain sports game for desktop and mobile browsers. The player chooses a line by reading the mountain. A groomed trail offers a predictable descent. A snowfield beyond the markers might lead to a natural jump, a hidden cabin or a flight into the next valley.
 
@@ -93,6 +93,10 @@ Mountain time advances while riding, walking, flying and using lifts. Map travel
 ### Avalanches and rescue
 
 Avalanches can start naturally or when a rider crosses unstable snow. Slope shape and accumulated snow influence where a slide starts and how it travels.
+
+**Alpha.8 Dev.1** limits releases to West Shoulder and Bow Shoulder. From 6.5 cm of new deposits, crossing the upper slab on foot, on skis or on a board can trigger a slide. Steeper slopes release naturally with less snow. The warning gives 2.5 seconds to move clear. The debris front travels 120 m, and the remaining deposits are visual for up to 12 seconds. Spent snow stays excluded from the next trigger across fast travel and region changes.
+
+The centre of a deep slide can fully bury a rider. Partial burial allows a three-second dig while that is faster than waiting for patrol. Patrol arrives automatically within eight seconds of settling. Players can skip the wait after the tumble. Recovery returns the rider to reachable snow in boots with all equipment. An avalanche impact counts as one crash and ends the timed descent.
 
 1. **Warning** — Cracking snow, fractures and rumbling signal a release. Nearby AI riders react and try to escape.
 2. **Movement** — Snow follows the terrain, with a moving debris front, powder cloud and temporary deposits. The player retains control while clear of the slide.

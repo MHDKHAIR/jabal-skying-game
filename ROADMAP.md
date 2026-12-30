@@ -2,7 +2,7 @@
 
 **Last reviewed 30 December 2026** · [Game design](GAME_DESIGN.md) · [Playable build and controls](README.md) · [Benchmark results](docs/performance.md)
 
-**Current build** — v1.0-alpha.7.dev.3 (`1.0.0-alpha.7.dev.3`) adds blizzards and directional wind audio. The latest accepted release is v1.0-alpha.6.
+**Current build** — v1.0-alpha.8.dev.1 (`1.0.0-alpha.8.dev.1`) adds avalanches and rescue on two powder faces. The latest accepted release is v1.0-alpha.6.
 
 **v1.0 goal** — Deliver a single-player mountain sports game on mobile and desktop. A player can pick a summit, ride an unmarked line, fly across a valley, land on another mountain and reach a village without a loading screen inside the region.
 
@@ -103,6 +103,10 @@ All 234 tests, 45 [visual comparisons](scripts/materials.js) and the production 
 **Dev.3** — Auto brings brief blizzards to the upper peaks. A saved Blizzard preset works at any elevation. Gusts change visibility, lift blowing powder and strengthen the wind sound. Caves and gondolas muffle the weather. See the [blizzard playtest guide](README.md#v10-alpha7dev3--blizzards-and-weather-audio).
 
 All 238 tests, 51 visual comparisons and the production build passed. The Chrome weather route passed on WebGL 2 and WebGPU with keyboard and emulated touch. A separate Chrome audio check verified that storms sound louder than heavy snow, shelter reduces volume and muting ambience silences the weather. Physical phone performance remains unmeasured.
+
+**v1.0-alpha.8 · Dev.1** — West Shoulder and Bow Shoulder now support natural and rider-triggered slides. Fractures, sound and a countdown warn the player. A moving debris front can cause a tumble and partial or full burial. Recovery includes digging out, waiting for ski patrol and skipping the wait. See the [avalanche playtest guide](README.md#v10-alpha8dev1--avalanches-and-rescue).
+
+All 248 tests and the production build passed. The [avalanche tests](tests/avalanche.test.js) check both regions, ski and board escape, reachable recovery, replay, sound and nearby riders. The [Chrome playtest](scripts/playtest.js) passed on WebGL 2 and WebGPU with keyboard and emulated touch. It covered both triggers, escape, patrol, skipping rescue, digging out, replay and returning to a spent slope after changing regions. Physical phone performance and player feedback on warning and rescue timing remain open.
 
 | Milestone    | Deliverable                                 | Completion check                                                                                                                                                               |
 | ------------ | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |

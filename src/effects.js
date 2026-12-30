@@ -10,6 +10,7 @@ import {
 import { tracks, bootprints } from "./tracks.js";
 import { sampleSnow } from "./snowpack.js";
 import { gustStrength } from "./weather.js";
+import { avalancheView } from "./avalancheView.js";
 
 // Repeat a seeded field around the rider. Individual eddies move in world
 // space, so riding through one or rewinding a clip leaves its path intact.
@@ -98,6 +99,12 @@ function particles(scene, nodes, n, size, aspect = 1) {
 }
 export function effects(scene, height, scale, nodes, tint = new T.Color()) {
   const pattern = random(1978);
+  const slide = avalancheView(
+    scene,
+    height,
+    particles(scene, nodes, 240, 5.2),
+    tint,
+  );
   const snow = particles(scene, nodes, 2400, 0.081);
   const grains = particles(scene, nodes, grainCount, 0.095, 0.65);
   const mist = particles(scene, nodes, grainCount / 4, 2.3, 0.36);
@@ -126,6 +133,7 @@ export function effects(scene, height, scale, nodes, tint = new T.Color()) {
     const { x, d, time, turn, lean, snow: weather, wind, windTravel } = run;
     const flying = run.sport === "wing";
     if (!history) {
+      slide(run);
       const visible = wind > 0.015 && !run.ride && run.jump < 18;
       grains.cloud.visible = mist.cloud.visible = visible;
       if (visible) {

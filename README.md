@@ -4,6 +4,16 @@ A browser game prototype for skiing, snowboarding and wingsuit flying in Zermatt
 
 See the [release roadmap](ROADMAP.md) for upcoming milestones and the [game design](GAME_DESIGN.md) for the planned v1.0 experience.
 
+## v1.0-alpha.8.dev.1 · Avalanches and rescue
+
+Choose **Snowy**, start a fresh session in Zermatt and use the map to visit **West Shoulder**. Try each route in a new session. Times below use the game clock from the start of play.
+
+1. **Escape a natural slide.** Stay in boots until the snow cracks around 0:24. Hold **S** or **Back** immediately for about three seconds. Watch the snow move downhill. In the Canadian Rockies, try **Bow Shoulder** around 0:31.
+2. **Trigger a slide.** At 0:14, walk forward for one second and stop. After the tumble, press **R** or tap **Dig out** to free yourself in three seconds. To try escaping on skis or a snowboard, start riding at 0:14, push straight ahead for about 1.5 seconds, then keep pushing and steer right for three seconds.
+3. **Wait for patrol.** Stay still through the natural release. A full burial needs ski patrol. Wait eight seconds after the tumble, or press **E** or tap **Skip rescue**. You return in boots with your gear. Press **1** to ride again or **V** to replay the slide.
+
+These are the two avalanche zones in this build. The warning lasts 2.5 seconds. Local accumulation and slope determine the release, so wind and Auto weather change the timing. A spent slope needs more snow before it can slide again.
+
 ## v1.0-alpha.7.dev.3 · Blizzards and weather audio
 
 Choose **Weather → Blizzard** for a storm anywhere on the mountain. Compare it with **Snowy & Windy** at the same spot. Gusts lift loose snow higher, push it into deeper drifts and hide the distant peaks. Visibility changes with each gust. Wingsuit pilots can see farther ahead than riders on the ground.
@@ -155,7 +165,7 @@ Design reference — [Ubisoft’s overview of Steep](https://www.ubisoft.com/en-
 
 #### Environmental sound
 
-Open **Pause → Sound** to adjust **Ambience** (weather, wildlife, passing riders and lifts) and **Effects** (your equipment, footsteps, landings and parachute). Resume to hear the mix. The speaker button in Pause or on the main menu mutes both channels without changing either level. Your browser saves the settings. The map, menus and instant replay stay silent.
+Open **Pause → Sound** to adjust **Ambience** (weather, wildlife, passing riders and lifts) and **Effects** (your equipment, footsteps, landings, avalanches and parachute). Resume to hear the mix. The speaker button in Pause or on the main menu mutes both channels without changing either level. Your browser saves the settings. The map, menus and instant replay stay silent.
 
 - Choose **Map → Larch Forest** and **Snowy & Windy**. Listen to the trees as gusts pass. Stand still for the visiting eagle, then approach a clearing to hear startled animals.
 - Ride from a groomed trail into deep powder, then try carving across **Crystal Lake**. Compare the soft rush of snow with the sharper scrape on ice. Jump to hear the edges lift clear of the ground.
@@ -223,6 +233,7 @@ Open the URL Vite prints. For a production build, run `npm run build` and serve 
 
 - Run `npm test` for the simulation, rendering and progression checks.
 - Run `npm run materials` to compare WebGL 2 and WebGPU on all three presets. The 51 comparisons include heavy snow, blizzards, drifts, sunset, moonlight, night snow and the village in the afternoon and at midnight.
+- Run `npm run playtest -- --avalanche` for natural and rider-triggered slides, escape, burial, rescue, replay and region changes. Add `--webgpu` to repeat on WebGPU.
 - Run `npm run playtest -- --weather` for regional storms, the summit forecast, snow accumulation, travel and saved weather choices. Add `--webgpu` to repeat on WebGPU.
 - Run `npm run playtest -- --map` for rotation, zoom, discovery, travel after a reload and changing regions. Add `--webgpu` to run with WebGPU gameplay. The map uses a separate WebGL 2 canvas. The destination list remains available if the map renderer cannot start.
 - Run `npm run playtest` with Chrome installed to build and play through the production game using keyboard and emulated touch controls. Each run uses a fresh browser profile, Performance graphics and Private activity. It checks the full descent, gondola, flight, gear changes, recovery, replay and saved progress. Snowy runs cover West Shoulder, Kestrel Peak and Elk Peak. The test travels back to Zermatt and checks the saved region after a reload. It controls the game clock for repeatable inputs.
@@ -307,6 +318,7 @@ For a first trick, choose **Map → Freestyle Park** and press **1** to ride. St
 | Jump                                                       | Space                 |
 | Ride switch or turn forward again                          | T                     |
 | Stand up after a crash or reset to the trail when equipped | R                     |
+| Dig out after partial burial / skip rescue                 | R / E                 |
 | Pick up a nearby ski or snowboard                          | E                     |
 | Pause or resume                                            | Escape                |
 

@@ -111,6 +111,7 @@ export function mountainAudio(ctx, noise, profile) {
     motor: layer(ambience, "triangle"),
     edge: layer(effects, "bandpass", 0, 1.6),
     powder: layer(effects, "lowpass"),
+    avalanche: layer(effects, "lowpass", 0, 1.5),
     fabric: layer(effects, "bandpass"),
     left: layer(ambience, "bandpass"),
     right: layer(ambience, "bandpass"),
@@ -132,6 +133,11 @@ export function mountainAudio(ctx, noise, profile) {
       v.input.stop(t + length);
     }
     switch (name) {
+      case "fracture":
+        hit("bandpass", 4200, 720, 0.56, 0.18);
+        hit("lowpass", 2300, 120, 0.65, 0.55, 0.08);
+        hit("bandpass", 2900, 350, 0.4, 0.37, 0.33);
+        break;
       case "open":
         hit("lowpass", 3200, 400, 0.39, 0.7, 0, 0.09);
         hit("sine", 118, 46, 0.18, 0.43, 0.1);
