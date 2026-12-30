@@ -94,7 +94,14 @@ try {
       };
       window.setQuality = view.setQuality;
       window.drawShot = async (name) => {
-        const forest = ["forest", "gust", "storm"].includes(name);
+        const forest = [
+          "forest",
+          "gust",
+          "storm",
+          "heavy",
+          "blizzard",
+        ].includes(name);
+        const heavy = name === "heavy" || name === "blizzard";
         const [x, d, ...angle] = shots[forest ? "forest" : name];
         Object.assign(r, {
           x,
@@ -104,7 +111,12 @@ try {
             { sunset: 1040, midnight: 0, moon: 280, nightSnow: 1320 }[name] ??
             840,
           wind: forest ? 1 : 0,
-          snow: ["frost", "storm", "nightSnow"].includes(name) ? 0.7 : 0,
+          snow: heavy
+            ? 1
+            : ["frost", "storm", "nightSnow"].includes(name)
+              ? 0.7
+              : 0,
+          blizzard: name === "blizzard" ? 1 : 0,
           pack: name === "covered" ? drifted : null,
         });
         view.orbit.setAngle(...angle);
@@ -128,6 +140,8 @@ try {
         "forest",
         "gust",
         "storm",
+        "heavy",
+        "blizzard",
         "lake",
         "frost",
         "sunset",
@@ -156,6 +170,10 @@ try {
       assert.ok(
         (await difference(page, shots.piste, shots.covered)) > 1,
         "Missing accumulated snow on the clear piste",
+      );
+      assert.ok(
+        (await difference(page, shots.heavy, shots.blizzard)) > 1,
+        "Blizzard looks identical to ordinary heavy snow",
       );
       assert.ok(
         (await difference(page, shots.forest, shots.gust)) > 1,

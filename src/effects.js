@@ -9,6 +9,7 @@ import {
 } from "./mountain.js";
 import { tracks, bootprints } from "./tracks.js";
 import { sampleSnow } from "./snowpack.js";
+import { gustStrength } from "./weather.js";
 
 // Repeat a seeded field around the rider. Individual eddies move in world
 // space, so riding through one or rewinding a clip leaves its path intact.
@@ -28,13 +29,14 @@ const grainCount = gusts.length * gusts[0].grains.length;
 
 export function writeSpindrift(run, height, grains, mist) {
   const { x, d, wind, windTravel } = run;
+  const strength = wind * (1 + run.blizzard * gustStrength(run));
   let count = 0,
     wisps = 0;
   for (const gust of gusts) {
     const cx = x + wrap(gust.x + windTravel - x + 20, 40) - 20;
     const cd = d + wrap(gust.d + windTravel * 0.16 - d + 9, 36) - 9;
     const phase = gust.phase + windTravel * 0.42;
-    const lift = wind * (0.96 + 0.68 * Math.sin(phase));
+    const lift = strength * (0.96 + 0.68 * Math.sin(phase));
     for (let i = 0; i < gust.grains.length; i++) {
       const [dx, dd, rise] = gust.grains[i];
       const px = cx + dx,
@@ -138,7 +140,7 @@ export function effects(scene, height, scale, nodes, tint = new T.Color()) {
         grains.pos.needsUpdate = mist.pos.needsUpdate = true;
         const strength = wind * (1 - T.MathUtils.smoothstep(run.jump, 9, 18));
         grains.mat.opacity = 0.64 * strength;
-        mist.mat.opacity = 0.34 * strength;
+        mist.mat.opacity = (0.34 + 0.24 * run.blizzard) * strength;
       }
       snow.cloud.visible = weather > 0.01;
       snow.mat.opacity = weather * 0.98;

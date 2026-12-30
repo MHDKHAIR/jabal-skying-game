@@ -116,10 +116,11 @@ export function sky(map, uphill, clouds, storm, drift, atmosphere) {
     clear,
     smoothstep(-0.55, -0.18, ray.y),
   );
+  const horizon = smoothstep(0, 0.46, ray.y);
   const grey = mix(
     vec3(0.65, 0.72, 0.81),
     vec3(0.34, 0.44, 0.56),
-    smoothstep(0, 0.46, ray.y),
+    horizon,
   );
   const base = mix(
     haze,
@@ -149,12 +150,17 @@ export function sky(map, uphill, clouds, storm, drift, atmosphere) {
   const body = facing
     .greaterThan(0)
     .select(vec3(1, 0.86, 0.55), vec3(0.62, 0.79, 1));
-  mat.colorNode = base.add(glow).add(
+  const skyColor = base.add(glow).add(
     body
       .mul(disc.add(halo))
       .mul(openSky)
       .add(star.mul(live(atmosphere.night)).mul(smoothstep(0.79, 0.84, v)))
       .mul(live(storm).oneMinus()),
+  );
+  mat.colorNode = mix(
+    skyColor,
+    live(atmosphere.hazeColor),
+    live(atmosphere.whiteout).mul(horizon.mul(0.35).oneMinus()),
   );
   return mat;
 }

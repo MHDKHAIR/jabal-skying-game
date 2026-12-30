@@ -4,6 +4,14 @@ A browser game prototype for skiing, snowboarding and wingsuit flying in Zermatt
 
 See the [release roadmap](ROADMAP.md) for upcoming milestones and the [game design](GAME_DESIGN.md) for the planned v1.0 experience.
 
+## v1.0-alpha.7.dev.3 · Blizzards and weather audio
+
+Choose **Weather → Blizzard** for a storm anywhere on the mountain. Compare it with **Snowy & Windy** at the same spot. Gusts lift loose snow higher, push it into deeper drifts and hide the distant peaks. Visibility changes with each gust. Wingsuit pilots can see farther ahead than riders on the ground.
+
+Turn up **Pause → Sound → Ambience** and rotate the camera to hear which side the wind comes from. Try a gondola or walk into an ice cave to hear the wind and snowfall soften.
+
+For an **Auto** blizzard, start a new session in Zermatt and travel to **Summit**. Wait in boots. At about 1:20, open **Pause** to see the 15-second forecast. Resume and watch for a short blizzard around 1:35. Check the map while it passes. The valley should be clear, and Kestrel Peak gets the blizzard next.
+
 ## v1.0-alpha.7.dev.2 · Accumulating snow and wind drifts
 
 1. Choose **Snowy**, start a session in Zermatt and travel to **Slalom**. Walk a few steps in boots, stop and watch the prints fill in. On the groomed trail, **Fresh** shows the new layer in centimetres. Heavy snowfall adds about 5 cm in ten seconds.
@@ -16,7 +24,7 @@ Each region starts accumulating snow on its first visit and continues while you 
 
 Select **Weather → Auto** on the main menu or in Pause. Wind and fog move up the mountain ahead of the snow. Open the **Mountain map** to compare conditions at unlocked destinations. **Pause** shows the local forecast now and 15 seconds ahead at the same spot.
 
-To follow the first storm in **Zermatt**, start a new session and travel to **Valley**. After about 30 seconds of play, look for snow there and clear skies at **Summit**. At one minute the snow reaches **Midway**. Travel to **Summit** and watch for heavy snow around 1:35, when the valley has cleared. In the **Canadian Rockies**, the storm reaches **Elk Peak** before **Timber Peak**.
+To follow the first storm in **Zermatt**, start a new session and travel to **Valley**. After about 30 seconds of play, look for snow there and clear skies at **Summit**. At one minute the snow reaches **Midway**. Travel to **Summit** and watch for heavy snow around 1:30, followed by a blizzard. In the **Canadian Rockies**, the storm reaches **Elk Peak** before **Timber Peak**.
 
 Time of day and weather run independently. A fixed weather choice overrides the local conditions. Switch back to **Auto** to rejoin the moving storm. The map, Pause and replay freeze the live storm. Fast travel and region changes preserve its elapsed time. Starting a new session resets it.
 
@@ -177,7 +185,7 @@ The main mountain has **100 animals** across five species, including 24 red deer
 
 #### Weather and forests
 
-Choose **Weather** on the main menu or in **Pause**. Pick **Sunny**, **Sunny & Windy**, **Snowy**, or **Snowy & Windy** to hold those conditions. **Auto** follows the regional storm. A new profile starts on **Sunny**. Your choice is saved.
+Choose **Weather** on the main menu or in **Pause**. Pick **Sunny**, **Sunny & Windy**, **Snowy**, **Snowy & Windy** or **Blizzard** to hold those conditions. **Auto** follows the regional storm. A new profile starts on **Sunny**. Your choice is saved.
 
 Try **Sunny & Windy** beside the first turn to see gusts lift snow across your path and bend the treetops. Switch to **Snowy & Windy** to add falling flakes, fog and softer lighting. Changes take about six seconds. Scrub **Instant replay** to see the blowing snow, trees and clouds rewind together.
 
@@ -214,7 +222,8 @@ Open the URL Vite prints. For a production build, run `npm run build` and serve 
 ### Release checks
 
 - Run `npm test` for the simulation, rendering and progression checks.
-- Run `npm run materials` to compare WebGL 2 and WebGPU on all three presets. The 42 comparisons include sunset, moonlight, night snow and the village in the afternoon and at midnight.
+- Run `npm run materials` to compare WebGL 2 and WebGPU on all three presets. The 51 comparisons include heavy snow, blizzards, drifts, sunset, moonlight, night snow and the village in the afternoon and at midnight.
+- Run `npm run playtest -- --weather` for regional storms, the summit forecast, snow accumulation, travel and saved weather choices. Add `--webgpu` to repeat on WebGPU.
 - Run `npm run playtest -- --map` for rotation, zoom, discovery, travel after a reload and changing regions. Add `--webgpu` to run with WebGPU gameplay. The map uses a separate WebGL 2 canvas. The destination list remains available if the map renderer cannot start.
 - Run `npm run playtest` with Chrome installed to build and play through the production game using keyboard and emulated touch controls. Each run uses a fresh browser profile, Performance graphics and Private activity. It checks the full descent, gondola, flight, gear changes, recovery, replay and saved progress. Snowy runs cover West Shoulder, Kestrel Peak and Elk Peak. The test travels back to Zermatt and checks the saved region after a reload. It controls the game clock for repeatable inputs.
 - Run `npm run playtest -- --webgpu` to repeat the production playtest with native WebGPU. The check fails if the browser falls back to WebGL 2.

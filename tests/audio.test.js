@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { park, lake, surface } from "../src/mountain.js";
+import { caves, park, lake, surface } from "../src/mountain.js";
 import { load } from "../src/progress.js";
 import { newRun } from "../src/run.js";
 import { stations, towers } from "../src/resort.js";
@@ -41,6 +41,26 @@ test("wind in the forest, snowfall and canopy follow live conditions", () => {
   assert.ok(flight.fabric[0] > 0);
   assert.ok(mix(stations[0]).motor[0] > 0);
   assert.equal(mix(park).motor[0], 0);
+});
+
+test("blizzard wind follows the camera and softens in caves and gondolas", () => {
+  const storm = { snow: 1, wind: 1, blizzard: 1 };
+  const outside = mix(storm);
+  const ordinary = mix({ ...storm, blizzard: 0 });
+  assert.equal(ordinary.howl[0], 0);
+  const turned = soundscape({ ...newRun(), ...storm }, { x: -1, d: 0 });
+  assert.ok(outside.howl[2] < 0);
+  assert.equal(turned.howl[2], -outside.howl[2]);
+  assert.ok(mix({ ...storm, time: 1 }).howl[0] > outside.howl[0]);
+  for (const key of ["howl", "breeze", "snowfall"]) {
+    assert.ok(outside[key][0] > ordinary[key][0]);
+    for (const shelter of [caves[0], { ride: {} }])
+      assert.ok(mix({ ...storm, ...shelter })[key][0] < outside[key][0] / 4);
+  }
+  assert.equal(
+    mix({ ...storm, ...caves[0], sport: "wing" }).howl[0],
+    outside.howl[0],
+  );
 });
 
 test("passing riders fade with distance and change sides as the camera turns", () => {

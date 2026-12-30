@@ -72,7 +72,7 @@ function field(place) {
     for (let k = 0; k < size; k++) {
       if (!exposure[k]) continue;
       const col = k % cols;
-      const { snow, wind } =
+      const local =
         fixed ??
         stormAt(
           place,
@@ -81,6 +81,7 @@ function field(place) {
           grid.d + Math.floor(k / cols) * dd,
           heights[k],
         );
+      const { snow, wind, blizzard = 0 } = local;
       const fall = snow * 0.005 * interval;
       // Older powder settles into the base at saturation. The total falling
       // through the air keeps rising so even a full drift can bury new marks.
@@ -93,7 +94,8 @@ function field(place) {
         !exposure[k + direction]
       )
         continue;
-      transport[k] = depth[k] * wind * exposure[k] * 0.12 * interval;
+      transport[k] =
+        depth[k] * wind * exposure[k] * (0.12 + 0.08 * blizzard) * interval;
     }
     // All fluxes use the pre-transport layer. A gust can only move snow one
     // cell per step, and snow that cannot fit downwind stays at its source.

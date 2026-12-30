@@ -34,6 +34,7 @@ import {
 
 import { alpineSky } from "./sky.js";
 import { daylight } from "./daylight.js";
+import { visibility } from "./weather.js";
 import { presets, qualityKey } from "./quality.js";
 
 // Keep decoded source images across a renderer reset. GPU texture objects
@@ -608,11 +609,11 @@ export async function createView(target, initialQuality, requested) {
       y = surface(x, d);
     const { sun, ambient } = light;
     const solar = daylight(r.minute);
-    sky.update(r.time, weather, r.windTravel, solar);
     light.update(r, y, solar, weather);
+    sky.update(r.time, weather, r.windTravel, solar, r.blizzard);
 
     scene.fog.near = 94 - 90 * weather;
-    scene.fog.far = T.MathUtils.lerp(quality.reach, 86, weather);
+    scene.fog.far = visibility(r, quality.reach);
     const cave =
       jump < 8 &&
       caves.find(
@@ -633,7 +634,6 @@ export async function createView(target, initialQuality, requested) {
     if (wing) {
       sun.position.y += jump;
       sun.target.position.y += jump;
-      scene.fog.far = T.MathUtils.lerp(quality.reach + 15, 155, weather);
     }
     const fallen = r.fall?.points.hips;
     terrain(

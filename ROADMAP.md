@@ -2,7 +2,7 @@
 
 **Last reviewed 30 December 2026** · [Game design](GAME_DESIGN.md) · [Playable build and controls](README.md) · [Benchmark results](docs/performance.md)
 
-**Current build** — v1.0-alpha.7.dev.2 (`1.0.0-alpha.7.dev.2`) adds accumulating snow and wind drifts. The latest accepted release is v1.0-alpha.6.
+**Current build** — v1.0-alpha.7.dev.3 (`1.0.0-alpha.7.dev.3`) adds blizzards and directional wind audio. The latest accepted release is v1.0-alpha.6.
 
 **v1.0 goal** — Deliver a single-player mountain sports game on mobile and desktop. A player can pick a summit, ride an unmarked line, fly across a valley, land on another mountain and reach a village without a loading screen inside the region.
 
@@ -100,7 +100,9 @@ All 227 tests and the production build passed. The [Chrome weather playtest](scr
 
 All 234 tests, 45 [visual comparisons](scripts/materials.js) and the production build passed. Simulated Auto descents cleared all 24 gates without collisions on skis and a snowboard in both regions. The [Chrome playtests](scripts/playtest.js) covered the full route and the separate weather route with desktop and emulated touch controls on WebGL 2 and WebGPU. Physical phone performance remains unmeasured.
 
-**Next** — Dev.3 will cover blizzards, weather audio and tuning.
+**Dev.3** — Auto brings brief blizzards to the upper peaks. A saved Blizzard preset works at any elevation. Gusts change visibility, lift blowing powder and strengthen the wind sound. Caves and gondolas muffle the weather. See the [blizzard playtest guide](README.md#v10-alpha7dev3--blizzards-and-weather-audio).
+
+All 238 tests, 51 visual comparisons and the production build passed. The Chrome weather route passed on WebGL 2 and WebGPU with keyboard and emulated touch. A separate Chrome audio check verified that storms sound louder than heavy snow, shelter reduces volume and muting ambience silences the weather. Physical phone performance remains unmeasured.
 
 | Milestone    | Deliverable                                 | Completion check                                                                                                                                                               |
 | ------------ | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |

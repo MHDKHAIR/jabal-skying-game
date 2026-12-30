@@ -1,5 +1,6 @@
-import { clamp, firstTree, ice, surface, trees } from "./mountain.js";
+import { clamp, firstTree, ice, region, surface, trees } from "./mountain.js";
 import { stations, towers } from "./resort.js";
+import { gustStrength, sheltered } from "./weather.js";
 
 const unit = (n) => clamp(n, 0, 1);
 
@@ -35,9 +36,11 @@ function forest(r, right) {
 // Keep the audio graph bounded even on a busy trail. Mix the strongest
 // pass on each side and fade moving sources across the centre.
 export function soundscape(r, right, brake) {
-  const gust =
-    0.78 + 0.15 * Math.sin(r.time * 1.45) + 0.07 * Math.sin(r.time * 0.63);
+  const gust = gustStrength(r);
   const wind = r.wind * gust;
+  const exposure = sheltered(r) ? 0.18 : 1;
+  const squall = r.blizzard * gust ** 2;
+  const upwind = -Math.sign(region.storm.crosswind) * right.x;
   const speed = unit(r.speed / 36);
   const grounded = !r.air && !r.stun && !r.ride && r.sport !== "wing";
   const glide = grounded && r.travel === "ski" ? Math.sqrt(speed) : 0;
@@ -49,15 +52,19 @@ export function soundscape(r, right, brake) {
   const woods = forest(r, right);
   const layers = {
     breeze: [
-      0.055 + wind * 0.14 + speed * 0.21,
-      300 + speed * 860 + 440 * wind,
+      exposure * (0.055 + wind * 0.14 + speed * 0.21 + squall * 0.12),
+      300 + exposure * (speed * 860 + 440 * wind + 300 * squall),
     ],
+    howl: [exposure * squall * 0.24, 240 + 420 * gust, upwind * 0.65],
     trees: [
-      woods.density * (0.015 + wind * 0.089),
+      exposure * woods.density * (0.015 + wind * 0.089 + squall * 0.04),
       1200 + 800 * gust,
       woods.pan,
     ],
-    snowfall: [r.snow * (0.023 + 0.018 * wind), 3100 + 500 * gust],
+    snowfall: [
+      exposure * r.snow * (0.023 + 0.018 * wind + 0.035 * squall),
+      3100 + 500 * gust,
+    ],
     edge: [
       scrape * (1 - powder) * (slick ? 0.21 : 0.13),
       (slick ? 3550 : r.sport === "board" ? 860 : 1250) + 740 * edge,

@@ -18,6 +18,7 @@ import {
   forecast,
   forecasts,
   updateWeather,
+  visibility,
   weatherChoice,
   weatherLabel,
   weatherTime,
@@ -79,7 +80,7 @@ for (const region of regions) {
         assert.equal(weatherLabel(previous), "Clear");
         for (let i = 1; i <= region.storm.period * 10; i++) {
           const now = forecast("auto", i / 10, stop);
-          for (const key of ["wind", "mist", "snow"]) {
+          for (const key of ["wind", "mist", "snow", "blizzard"]) {
             assert.ok(now[key] >= 0 && now[key] <= 1);
             assert.ok(Math.abs(now[key] - previous[key]) < 0.02);
           }
@@ -100,7 +101,7 @@ for (const region of regions) {
       );
       assert.equal(
         weatherLabel(forecast("auto", peaks.at(-1), stations[0])),
-        "Heavy snow",
+        "Blizzard",
       );
       assert.equal(
         weatherLabel(forecast("auto", peaks.at(-1), stations[4])),
@@ -113,13 +114,57 @@ for (const region of regions) {
 test("the storm reaches the eastern peaks from opposite directions", () => {
   selectRegion(zermatt);
   assert.equal(weatherLabel(forecast("auto", 95, zermatt.eastPeak)), "Fog");
-  assert.equal(weatherLabel(forecast("auto", 95)), "Heavy snow");
+  assert.equal(weatherLabel(forecast("auto", 95)), "Blizzard");
   selectRegion(rockies);
   assert.equal(
     weatherLabel(forecast("auto", 85, rockies.eastPeak)),
-    "Heavy snow",
+    "Blizzard",
   );
   assert.equal(weatherLabel(forecast("auto", 85)), "Fog");
+});
+
+test("Auto blizzards briefly interrupt heavy snow high above the valley", () => {
+  for (const region of regions) {
+    selectRegion(region);
+    const here = (time) => weatherLabel(forecast("auto", time, stations[0]));
+    assert.equal(here(92), "Heavy snow");
+    assert.equal(here(97), "Blizzard");
+    assert.equal(here(104), "Heavy snow");
+    assert.equal(here(97 + region.storm.period), "Blizzard");
+    for (let t = 0; t < region.storm.period; t++)
+      assert.equal(forecast("auto", t, stations[4]).blizzard, 0);
+  }
+});
+
+test("blizzard gusts shorten visibility, move flakes faster and rewind with replay", () => {
+  const r = newRun();
+  const clip = recorder();
+  updateWeather(r, forecasts.snowyWind);
+  assert.equal(weatherLabel(r), "Heavy snow");
+  assert.equal(visibility(r, 255), 86);
+  updateWeather(r, forecasts.snowyWind, 1);
+  const travel = r.windTravel;
+  updateWeather(r, forecasts.blizzard);
+  updateWeather(r, forecasts.blizzard, 1);
+  assert.ok(r.windTravel > 2 * travel);
+  const distance = visibility(r, 255);
+  assert.ok(distance >= 42 && distance < 60);
+  assert.equal(visibility(r, 410), distance);
+  assert.ok(visibility({ ...r, sport: "wing" }, 255) > 85);
+  clip.record(r, {});
+  r.time = 1;
+  assert.ok(visibility(r, 255) < distance);
+  for (let i = 0; i < 540; i++) {
+    updateWeather(r, forecasts.sunny, 1 / 90);
+    r.time += 1 / 90;
+    clip.record(r, {});
+  }
+  assert.equal(weatherLabel(r), "Clear");
+  assert.ok(visibility(r, 255) > 230);
+  const frames = clip.clip();
+  const mid = sample(frames, 0.5).r;
+  assert.ok(mid.blizzard < 1 && mid.blizzard > frames[1].r.blizzard);
+  assert.equal(visibility(sample(frames, 0).r, 255), distance);
 });
 
 test("altitude changes exposure even above the same patch of snow", () => {

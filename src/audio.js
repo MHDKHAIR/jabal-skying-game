@@ -106,6 +106,7 @@ export function mountainAudio(ctx, noise, profile) {
       windRight([level * 0.8, pitch], now);
     },
     trees: layer(ambience, "bandpass"),
+    howl: layer(ambience, "bandpass", 0, 3.2),
     snowfall: layer(ambience, "bandpass"),
     motor: layer(ambience, "triangle"),
     edge: layer(effects, "bandpass", 0, 1.6),

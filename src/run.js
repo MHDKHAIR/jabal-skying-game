@@ -79,6 +79,7 @@ export function newRun(
     snow: 0,
     pack: null,
     mist: 0,
+    blizzard: 0,
     clothingSnow: 0,
     wind: 0,
     windTravel: 0,

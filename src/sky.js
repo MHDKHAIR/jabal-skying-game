@@ -28,7 +28,9 @@ export function alpineSky(scene, map, uphill, clouds, nodes) {
   const solar = { value: new T.Vector3() };
   const dusk = { value: 0 };
   const night = { value: 0 };
-  const atmosphere = { tint, solar, dusk, night };
+  const whiteout = { value: 0 };
+  const hazeColor = { value: new T.Color() };
+  const atmosphere = { tint, solar, dusk, night, whiteout, hazeColor };
   const material =
     nodes?.sky(map, uphill, clouds, storm, drift, atmosphere) ??
     new T.ShaderMaterial({
@@ -58,6 +60,8 @@ export function alpineSky(scene, map, uphill, clouds, nodes) {
       uniform float drift;
       uniform vec3 tint,solar;
       uniform float dusk,night;
+      uniform float whiteout;
+      uniform vec3 hazeColor;
       varying vec3 landmark;
       varying vec3 direction;
       void main(){
@@ -90,6 +94,8 @@ export function alpineSky(scene, map, uphill, clouds, nodes) {
         float halo=pow(abs(facing),160.)*.24+pow(abs(facing),1800.)*.29;
         vec3 body=facing>0.?vec3(1.,.86,.55):vec3(.62,.79,1.);
         result+=(body*(disc+halo)*openSky+star*night*smoothstep(.79,.84,v))*(1.-storm);
+        // Fade the distant peaks into the same fog as the foreground.
+        result=mix(result,hazeColor,whiteout*(1.-.35*horizon));
         gl_FragColor=vec4(result,1.);
         #include <colorspace_fragment>
       }`,
@@ -105,10 +111,13 @@ export function alpineSky(scene, map, uphill, clouds, nodes) {
     weather,
     windTravel = 0,
     light = daylight(startMinute),
+    blizzard = 0,
   ) {
     // Let gusts speed up the cloud layer without jumping when the wind drops.
     drift.value = (time / 1200 + windTravel / 12000) % 1;
     storm.value = weather;
+    whiteout.value = scene.fog ? blizzard : 0;
+    if (whiteout.value) hazeColor.value.copy(scene.fog.color);
     solar.value.set(light.x, light.y, light.z);
     dusk.value = light.dusk;
     night.value = light.night;

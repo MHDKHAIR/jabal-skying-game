@@ -215,15 +215,21 @@ async function play(page, url, touch, route, webgpu) {
     await choice.selectOption("auto");
     await action("resume");
     await visit("Summit");
+    await action("pause");
+    assert.match(
+      await find(".local-weather").textContent(),
+      /In 15 s · Blizzard/,
+    );
+    await action("resume");
     await advance(120);
-    await capture("summit-snow");
+    await capture("summit-blizzard");
     await action("map");
-    assert.match(await report(0), /^Heavy snow · [1-9]\d* cm fresh$/);
+    assert.match(await report(0), /^Blizzard · [1-9]\d* cm fresh$/);
     assert.equal(await report(4), valley.replace("Snow", "Clear"));
     await action("close");
     await travel("rockies");
     await action("map");
-    assert.equal(await report(0), "Heavy snow");
+    assert.equal(await report(0), "Blizzard");
     assert.equal(await report(4), "Clear");
     await action("close");
     await travel("zermatt");
@@ -251,8 +257,18 @@ async function play(page, url, touch, route, webgpu) {
     await find("#gates").waitFor();
     await advance();
     assert.ok(await find("#depth").isHidden());
+    await action("pause");
+    await choice.selectOption("blizzard");
+    await action("resume");
+    await advance(60);
+    assert.equal((await saved()).weather, "blizzard");
+    await capture("manual-blizzard");
+    await page.reload();
+    assert.equal(await choice.inputValue(), "blizzard");
     assert.deepEqual(errors, []);
-    console.log("Regional storms, map, override, travel and Auto passed");
+    console.log(
+      "Regional storms, blizzards, map, override, travel and Auto passed",
+    );
     return;
   }
   await capture("menu");

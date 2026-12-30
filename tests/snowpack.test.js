@@ -41,6 +41,16 @@ test("wind redistributes a finite layer without manufacturing or losing snow", (
   assert.ok(season("snowyWind", 170).depth.every((x) => x <= maxDrift + 1e-6));
 });
 
+test("blizzards form deeper drifts without increasing total snowfall", () => {
+  const normal = snowSeason()("snowyWind", 10);
+  const storm = snowSeason()("blizzard", 10);
+  const total = (pack) => pack.depth.reduce((a, b) => a + b, 0);
+  assert.ok(Math.max(...storm.depth) > Math.max(...normal.depth));
+  assert.ok(Math.abs(total(storm) - total(normal)) < 0.001);
+  const deep = snowSeason()("blizzard", 100);
+  assert.ok(deep.depth.every((x) => x >= 0 && x <= maxDrift + 1e-6));
+});
+
 test("regional layers remain independent and continue to collect snow while away", () => {
   const season = snowSeason();
   const first = season("snowy", 8);
