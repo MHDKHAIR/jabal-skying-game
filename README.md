@@ -6,7 +6,7 @@ See the [release roadmap](ROADMAP.md) for upcoming milestones and the [game desi
 
 ## v1.0-alpha.8.dev.3 · Avalanche playtest
 
-For a quick night rescue, choose **Zermatt**, **Blizzard** and **Night**. Start a fresh session, press **M** or tap **Map**, then pick **Kestrel Chute** under **Avalanche danger**. Stay still in boots. Around 0:17 the slab cracks. Watch the countdown, the tumble and the patrol searchlight. Let the rescuer finish digging, then press **1** or tap **Ski** to ride away. Press **V** to replay.
+For a quick night rescue, choose **Zermatt**, **Blizzard** and **Night**. Start a fresh session, press **M** or tap **Map**, then pick **Kestrel Chute** under **Avalanche danger**. Stay still in boots. Around 0:17 the slab cracks. After the tumble, press **E** or tap **Call patrol**. Watch the air and arrival timers, then look for the rescuer's searchlight. Once you're free, press **1** or tap **Ski** to ride away. Press **V** to replay.
 
 The map uses the same snow and slope measurements as the slide. **Low** means the slab needs more snow. At **Moderate**, crossing the upper slab can trigger a release. At **High**, a slide can start naturally when you approach. **Active** includes the warning and moving snow. **Settling** lasts 12 seconds after the front stops.
 
@@ -27,8 +27,10 @@ Choose **Snowy**, start a fresh session in Zermatt and use the map to visit **We
 
 1. **Escape a natural slide.** Stay in boots until the snow cracks around 0:24. Hold **S** or **Back** immediately for about three seconds. Watch the snow move downhill. In the Canadian Rockies, try **Bow Shoulder** around 0:31.
 2. **Trigger a slide.** At 0:14, walk forward for one second and stop. After the tumble, press **R** or tap **Dig out** to free yourself in three seconds. To try escaping on skis or a snowboard, start riding at 0:14, push straight ahead for about 1.5 seconds, then keep pushing and steer right for three seconds.
-3. **Wait for patrol.** Stay still through the natural release. A full burial needs ski patrol. Wait eight seconds after the tumble, or press **E** or tap **Skip rescue**. You return in boots with your gear. Press **1** to ride again or **V** to replay the slide.
+3. **Try a full burial.** Stay still through the natural release. Once the tumble stops, you have 20 seconds of air. Press **R** to dig out in 12 seconds or **E** to call patrol. Try calling on one run and digging on another.
 4. **Inspect the slide path.** After escaping, switch to **Sunny** in Pause. Follow the fracture down the stripped snow to the debris fan. The loose layer is thinner near the top and thicker at the foot. Visit another region and return to check the same slope. New deposits cover the marks and can make the slope unstable again.
+
+The air countdown starts when you settle. Partial burial gives you 30 seconds. Patrol only leaves when called and takes 6 seconds to arrive, increasing to 9 in a blizzard. Allow another 3 seconds for shoveling. You can dig while patrol travels, and calling while digging keeps your progress. Whichever finishes first frees you in boots with your gear. If your air runs out, press **R** or tap **Return to summit** to keep playing.
 
 The warning lasts 2.5 seconds. Nearby moving snow shakes the camera unless your device requests reduced motion. Sound and visibility fade during burial and return as the snow clears.
 
@@ -336,7 +338,8 @@ For a first trick, choose **Map → Freestyle Park** and press **1** to ride. St
 | Jump                                                       | Space                 |
 | Ride switch or turn forward again                          | T                     |
 | Stand up after a crash or reset to the trail when equipped | R                     |
-| Dig out after partial burial / skip rescue                 | R / E                 |
+| Dig out or return to the summit after running out of air   | R                     |
+| Call ski patrol while buried                               | E                     |
 | Pick up a nearby ski or snowboard                          | E                     |
 | Pause or resume                                            | Escape                |
 

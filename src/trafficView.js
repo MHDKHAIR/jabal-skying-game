@@ -16,6 +16,16 @@ const patrol = {
   pack: "#b30017",
 };
 
+// Approach across the slope so the snow mound doesn't hide the shovel.
+export function patrolPosition(r) {
+  const b = r.burial;
+  if (!b || b.arrival === Infinity || r.time >= b.deadline) return;
+  const hips = r.fall.points.hips;
+  const remaining = Math.max(0, b.arrival - r.time);
+  const distance = 1.25 + remaining * 1.65;
+  return { x: hips.x + distance, d: -hips.z, remaining };
+}
+
 // The close pool uses the player's articulated rig. More distant outfits,
 // tracks and spray are each batched for the entire visible group.
 export function trafficView(group, height, nodes, tint = new T.Color()) {
@@ -185,13 +195,9 @@ export function trafficView(group, height, nodes, tint = new T.Color()) {
     return rig;
   }
   function drawPatrol(r) {
-    const b = r.burial;
-    if (!b || b.dig || r.time < b.settled) return;
-    const hips = r.fall.points.hips;
-    const remaining = Math.max(0, b.rescue - r.time - shovelSeconds);
-    const distance = 1.14 + remaining * 1.65;
-    const x = hips.x + distance * 0.8,
-      d = -hips.z + distance * 0.6;
+    const position = patrolPosition(r);
+    if (!position) return;
+    const { x, d, remaining } = position;
     const rig = model(patrol);
     const pose = {
       ...previewPose("boots", r.time),
@@ -202,12 +208,14 @@ export function trafficView(group, height, nodes, tint = new T.Color()) {
       shovel: {
         blend: 1 - T.MathUtils.smoothstep(remaining, 0, 0.5),
         phase:
-          6 * Math.PI * Math.max(0, 1 - (b.rescue - r.time) / shovelSeconds),
+          6 *
+          Math.PI *
+          Math.max(0, (r.time - r.burial.arrival) / shovelSeconds),
       },
-      turn: Math.atan2(-0.8, -0.6),
+      turn: -Math.PI / 2,
       gait: Math.min(1, remaining * 3),
-      pitch: Math.atan(height(x - 0.8, d - 0.6) - height(x, d)),
-      bank: Math.atan(height(x - 0.6, d + 0.8) - height(x, d)),
+      pitch: Math.atan(height(x - 1, d) - height(x, d)),
+      bank: Math.atan(height(x, d + 1) - height(x, d)),
     };
     rig.root.position.set(x, height(x, d) + 0.022, -d);
     rig.root.rotation.set(0, -pose.turn, 0);

@@ -8,12 +8,11 @@ import {
 } from "./mountain.js";
 import { sampleSnow } from "./snowpack.js";
 import { recoverySite } from "./recovery.js";
+import { travelTo } from "./resort.js";
 
 export const warningSeconds = 2.5;
-export const shovelSeconds = 2.4;
+export const shovelSeconds = 3;
 const settlingSeconds = 12;
-const patrolSeconds = 8;
-const digSeconds = 3;
 export const maximumRunout = 180;
 const triggerDepth = 0.065;
 
@@ -173,11 +172,16 @@ export function bury(r, { front, full }) {
   for (const velocity of Object.values(r.fall.velocities))
     velocity.z -= Math.min(7, front.speed * 0.65);
   r.downhillStart = null;
+  const settled = r.time + r.stun;
   r.burial = {
     safeX: front.x + (front.x > 0 ? -1 : 1) * (front.width + 17),
     full,
-    settled: r.time + r.stun,
-    rescue: r.time + r.stun + patrolSeconds,
+    settled,
+    deadline: settled + (full ? 20 : 30),
+    digSeconds: full ? 12 : 3,
+    travelSeconds: 6 + Math.round(3 * r.blizzard),
+    dugOut: Infinity,
+    arrival: Infinity,
   };
 }
 
@@ -185,30 +189,55 @@ export function canDig(r) {
   const b = r.burial;
   return (
     b &&
-    !b.full &&
-    !b.dig &&
+    b.dugOut === Infinity &&
     r.time >= b.settled &&
-    b.rescue > r.time + digSeconds
+    r.time < b.arrival &&
+    r.time < b.deadline
   );
 }
 
-export function digOut(r) {
-  if (!canDig(r)) return;
+export function canCallPatrol(r) {
   const b = r.burial;
-  r.burial = { ...b, dig: r.time, rescue: r.time + digSeconds };
+  return (
+    b && b.arrival === Infinity && r.time >= b.settled && r.time < b.deadline
+  );
 }
 
-export function finishRescue(r) {
-  if (!r.burial || r.time < r.burial.settled) return;
+export function callPatrol(r) {
+  if (!canCallPatrol(r)) return;
+  const b = r.burial;
+  // Replace the object so earlier replay samples keep their original clocks.
+  r.burial = { ...b, arrival: r.time + b.travelSeconds };
+}
+
+export function recoverBurial(r) {
+  const b = r.burial;
+  if (r.time >= b.deadline) {
+    clearBurial(r);
+    travelTo(r, 0);
+  } else if (canDig(r)) {
+    r.burial = { ...b, dugOut: r.time + b.digSeconds };
+  }
+}
+
+export function advanceRescue(r) {
+  const b = r.burial;
+  const assisted = b.arrival + shovelSeconds;
+  const finish = Math.min(b.dugOut, assisted);
+  // Compare scheduled times even when one tick crosses both deadlines.
+  if (finish > b.deadline || r.time < finish) return;
   const hips = r.fall.points.hips;
   // Patrol brings the rider and equipment clear of the moving snow.
-  const spot = recoverySite(
-    r,
-    r.burial.dig ? hips : { x: r.burial.safeX, z: hips.z },
-  );
+  const location = b.dugOut <= assisted ? hips : { x: b.safeX, z: hips.z };
+  const spot = recoverySite(r, location);
+  clearBurial(r);
+  r.x = spot.x;
+  r.d = spot.d;
+  r.resets++;
+}
+
+function clearBurial(r) {
   Object.assign(r, {
-    x: spot.x,
-    d: spot.d,
     treeIndex: 0,
     travel: "boots",
     carry: true,
@@ -237,13 +266,15 @@ export function finishRescue(r) {
     bank: 0,
     pitch: 0,
   });
-  r.resets++;
 }
 
 export function burialStatus(r) {
   const b = r.burial;
   if (r.time < b.settled) return "Caught in avalanche";
-  if (b.dig) return "Digging out";
+  if (r.time >= b.deadline) return "Out of air";
+  if (r.time >= b.arrival) return "Patrol digging";
+  if (b.dugOut !== Infinity) return "Digging out";
+  if (b.arrival !== Infinity) return "Patrol en route";
   return b.full ? "Fully buried" : "Partially buried";
 }
 
@@ -253,12 +284,12 @@ export function burialCover(r) {
   const b = r.burial;
   if (!b) return 0;
   const settling = clamp((r.time - b.settled + 0.65) / 0.9, 0, 1);
-  const clearing = clamp(
-    (b.rescue - r.time) / (b.dig ? digSeconds : shovelSeconds),
-    0,
-    1,
+  const time = Math.min(r.time, b.deadline);
+  const remaining = Math.min(
+    (b.dugOut - time) / b.digSeconds,
+    (b.arrival + shovelSeconds - time) / shovelSeconds,
   );
-  return settling * clearing;
+  return settling * clamp(remaining, 0, 1);
 }
 
 export function slideShake(r) {

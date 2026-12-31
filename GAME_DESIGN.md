@@ -98,12 +98,14 @@ Avalanches can start naturally or when a rider crosses unstable snow. Slope shap
 
 From 6.5 cm of new deposits, crossing the upper slab on foot, on skis or on a board can trigger a slide. Steeper slopes release naturally with less snow. The warning gives 2.5 seconds to move clear. Snow depth and terrain determine the speed, width and distance of the front, up to 180 m. After the front stops, loose snow moves from the upper path into the debris fan. The underlying terrain stays fixed. The face settles for 12 seconds. Spent snow stays excluded from the next trigger across fast travel and region changes. New deposits cover the fracture and debris.
 
-The centre of a deep slide can fully bury a rider. Partial burial allows a three-second dig while that is faster than waiting for patrol. Patrol arrives automatically within eight seconds of settling. Players can skip the wait after the tumble. Recovery returns the rider to reachable snow in boots with all equipment. An avalanche impact counts as one crash and ends the timed descent.
+The centre of a deep slide can fully bury a rider. An avalanche impact counts as one crash and ends the timed descent. Once the tumble stops, full burial gives the rider 20 seconds of air and takes 12 seconds to dig out. Partial burial gives 30 seconds of air and takes 3 seconds to dig out.
+
+Players can call patrol at either depth. Travel takes 6 to 9 seconds depending on blizzard intensity at impact. The HUD shows the estimate before a call, counts down to arrival and then counts down 3 seconds of shoveling. Digging and patrol can overlap. Neither action replenishes air. The first rescue completed by the deadline returns the rider to reachable snow in boots with all equipment. If time runs out, the player can return to the summit with their gear.
 
 1. **Warning** — Cracking snow, fractures and rumbling signal a release. Nearby AI riders react and try to escape.
 2. **Movement** — Snow follows the terrain, with a moving debris front, powder cloud and a scoured path. The player retains control while clear of the slide.
 3. **Impact** — A caught rider can tumble through the existing ragdoll system and become partially or fully buried.
-4. **Recovery** — Offer self-rescue when possible. Ski patrol or a rescue helicopter assists when needed. Allow the player to skip the recovery sequence and return to reachable terrain.
+4. **Recovery** — Offer self-rescue and a call for ski patrol. Show remaining air throughout the rescue.
 
 Avalanches and rescue exist in standard play. Optional survival settings can increase the consequences of exposure and the difficulty of recovery.
 

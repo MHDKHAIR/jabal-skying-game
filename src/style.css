@@ -916,6 +916,21 @@ dialog .weather button {
 .fall small {
   color: #ffad98;
 }
+#trick.burial small {
+  display: block;
+  margin-top: 5px;
+  white-space: pre-line;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.45;
+  color: #fff;
+}
+#trick.burial small::first-line {
+  color: #ffad98;
+  font-weight: 800;
+}
+.recovery button[data-action="rescue"] {
+  background: #0b2139ed;
+}
 body:has(#trick.avalanche:not([hidden])) #toast {
   visibility: hidden;
 }

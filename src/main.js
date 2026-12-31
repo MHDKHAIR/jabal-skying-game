@@ -7,8 +7,9 @@ import { presets, qualityKey, activityLevels, activityKey } from "./quality.js";
 import { collectGear, nearestGear, pickupReach } from "./recovery.js";
 import {
   burialStatus,
+  callPatrol,
+  canCallPatrol,
   canDig,
-  finishRescue,
   shovelSeconds,
   slideWarning,
 } from "./avalanche.js";
@@ -376,7 +377,7 @@ function controls() {
     ["Rotate faster", "Shift"],
     ["Stand up after a fall / recover to trail", "R"],
     ["Pick up nearby ski or board", "E"],
-    ["Dig out / skip avalanche rescue", "R / E"],
+    ["Dig out / call ski patrol", "R / E"],
   ];
   list.push(
     ["Instant replay / return", "V"],
@@ -404,7 +405,7 @@ function controls() {
     <p>Use the map to visit West Cliff or East Cliff. Launch from a standstill, or ride above 80 km/h on snow. Each parachute uses one bag, including automatic openings at low altitude and the valley. Release the first canopy to fly again. The last stays open. Ride the lift to ${stations[0].name} to refill.</p>
     ${touch ? "<h3>Keyboard and mouse</h3>" : ""}${list.map(([text, key]) => `<div class="row">${text}<kbd>${key}</kbd></div>`).join("")}
     <p>On touchscreens, hold Tuck for speed, tap Backflip before a ramp and tap tricks in the air. After a crash, stand up and collect your gear before riding again.</p>
-    <p>Check Avalanche danger on the map. At Moderate, crossing a slab can trigger a slide. At High, snow can release on its own. Move clear when the snow cracks. Dig out of partial burial or wait for ski patrol. Skip rescue returns you to your boots with your gear.</p>
+    <p>Check Avalanche danger on the map. At Moderate, crossing a slab can trigger a slide. At High, snow can release on its own. Move clear when the snow cracks. If buried, dig out or call patrol before your air runs out. Allow three seconds for patrol to dig after arrival. You can dig while they travel.</p>
     <p>In replay, drag the timeline to rewind up to 20 seconds. Select a diamond for a jump or a red × for a crash.</p>`,
     "controls",
   );
@@ -719,7 +720,7 @@ async function start(arrival = false, minute = profile.minute, elapsed = 0) {
       <div class="gear-guide" hidden><span>↑</span><b></b></div>
       <button data-action="stand" hidden>Stand up</button>
       <button data-action="pickup" hidden>Pick up</button>
-      <button data-action="rescue" hidden>Skip rescue</button>
+      <button data-action="rescue" hidden>Call patrol</button>
     </div>
     <div class="flight-guide" hidden></div>
     <button class="carry deploy" data-action="deploy" hidden></button>
@@ -843,10 +844,10 @@ function stand() {
   clearInputs();
   game.recover(run);
 }
-function skipRescue() {
+function requestPatrol() {
   if (mode !== "run" || !run.burial) return;
   clearInputs();
-  finishRescue(run);
+  callPatrol(run);
 }
 function recoveryHud(touch) {
   const panel = $(".recovery");
@@ -854,15 +855,19 @@ function recoveryHud(touch) {
   if (panel.hidden) return;
   const up = $('[data-action="stand"]'),
     take = $('[data-action="pickup"]'),
-    skip = $('[data-action="rescue"]'),
+    call = $('[data-action="rescue"]'),
     guide = $(".gear-guide");
-  skip.hidden = !run.burial || run.time < run.burial.settled;
-  if (run.burial) {
+  const b = run.burial;
+  call.hidden = !canCallPatrol(run);
+  if (b) {
+    const expired = run.time >= b.deadline;
     guide.hidden = take.hidden = true;
-    up.hidden = !canDig(run);
+    up.hidden = !expired && !canDig(run);
     up.disabled = false;
-    up.textContent = (touch ? "" : "R · ") + "Dig out";
-    skip.textContent = (touch ? "" : "E · ") + "Skip rescue";
+    up.textContent =
+      (touch ? "" : "R · ") +
+      (expired ? "Return to summit" : "Dig out · " + b.digSeconds + " s");
+    call.textContent = (touch ? "" : "E · ") + "Call patrol";
     return;
   }
   up.hidden = !run.fall;
@@ -979,6 +984,25 @@ function travelHud() {
           )
           .join("");
 }
+function burialDetail(b, time) {
+  if (time < b.settled) return "Wait for the snow to settle";
+  if (time >= b.deadline) return "Rescue failed · Return to the summit";
+  const seconds = (end) => Math.ceil(end - time) + " s";
+  const left = b.deadline - time;
+  const air = "Air left " + (Math.ceil(left * 10) / 10).toFixed(1) + " s";
+  const dig = b.dugOut === Infinity ? "" : " · Dig out in " + seconds(b.dugOut);
+  const patrol =
+    time >= b.arrival
+      ? "Patrol clears snow in " + seconds(b.arrival + shovelSeconds)
+      : (b.arrival === Infinity
+          ? "Patrol estimate " + b.travelSeconds + " s"
+          : "Patrol arrives in " + seconds(b.arrival)) +
+        " + " +
+        shovelSeconds +
+        " s to dig";
+  return air + dig + "\n" + patrol;
+}
+
 function updateRunHud() {
   updateSound(run, view.cameraRight, keys.brake, profile);
   $("#speed").textContent = num(run.speed * 3.6);
@@ -1182,27 +1206,19 @@ function updateRunHud() {
   if (run.burial || warning) {
     $("#hint").textContent = "";
     card.hidden = false;
-    card.className = "fall avalanche";
     const b = run.burial;
+    card.className = b ? "fall avalanche burial" : "fall avalanche";
     card.querySelector("b").textContent = b ? burialStatus(run) : warning.title;
     const tumbling = b && run.time < b.settled;
-    card.querySelector("small").textContent = !b
-      ? warning.detail +
-        (warning.remaining ? " · " + warning.remaining.toFixed(1) + " s" : "")
-      : tumbling
-        ? "Ski patrol alerted"
-        : (b.dig
-            ? "Clear in "
-            : b.rescue - run.time <= shovelSeconds
-              ? "Patrol digging · "
-              : "Ski patrol · ") +
-          Math.ceil(b.rescue - run.time) +
-          " s";
+    card.querySelector("small").textContent = b
+      ? burialDetail(b, run.time)
+      : warning.detail +
+        (warning.remaining ? " · " + warning.remaining.toFixed(1) + " s" : "");
     const progress = !b
       ? warning.progress
       : tumbling
         ? run.stun / landing.duration
-        : (b.rescue - run.time) / (b.rescue - (b.dig ?? b.settled));
+        : Math.max(0, b.deadline - run.time) / (b.deadline - b.settled);
     card.querySelector("i").style.width = 100 * progress + "%";
     return;
   }
@@ -1452,7 +1468,7 @@ document.addEventListener("click", async (e) => {
         clearInputs();
       return;
     case "rescue":
-      return skipRescue();
+      return requestPatrol();
     case "skip":
       if (run.ride) {
         advanceLift(run, 30);
@@ -1608,7 +1624,7 @@ window.addEventListener("keydown", (e) => {
     return mode === "map" ? resume() : openMap();
   if (mode !== "run") return;
   if (e.code === "KeyC") return recenter();
-  if (e.code === "KeyE" && run.burial) return skipRescue();
+  if (e.code === "KeyE" && run.burial) return requestPatrol();
   if (e.code === "KeyE" && run.dropped) return pickup();
   if (e.code === "KeyL") return requestLaunch();
   if (e.code === "KeyG") return changeGear();

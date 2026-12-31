@@ -16,7 +16,7 @@ export { snapshot, interpolate } from "./suspension.js";
 import { previewPose } from "./motion.js";
 import { landscape } from "./landscape.js";
 import { wildlifeView } from "./wildlifeView.js";
-import { trafficView } from "./trafficView.js";
+import { patrolPosition, trafficView } from "./trafficView.js";
 export { traffic } from "./traffic.js";
 export { wildlife } from "./wildlife.js";
 import { cable, chalets } from "./resort.js";
@@ -35,7 +35,7 @@ import {
 import { alpineSky } from "./sky.js";
 import { daylight } from "./daylight.js";
 import { visibility } from "./weather.js";
-import { burialCover, shovelSeconds, slideShake } from "./avalanche.js";
+import { burialCover, slideShake } from "./avalanche.js";
 import { presets, qualityKey } from "./quality.js";
 
 // Keep decoded source images across a renderer reset. GPU texture objects
@@ -101,14 +101,20 @@ function mountainLights(scene) {
       td = d + dd * ahead;
     lamp.target.position.set(tx, surface(tx, td), -td);
     lamp.intensity = r.ride || r.fall || r.sport === "wing" ? 0 : night * 21;
-    if (r.burial && !r.burial.dig && r.time >= r.burial.settled) {
+    const patrol = patrolPosition(r);
+    if (patrol) {
       // Reuse the headlamp as patrol's search beam as they approach.
-      const hips = r.fall.points.hips;
-      const approach = Math.max(0, r.burial.rescue - r.time - shovelSeconds);
-      lamp.position.set(hips.x + 1.2 + approach, hips.y + 2.8, hips.z + 1.8);
-      lamp.target.position.copy(hips);
+      const b = r.burial;
+      lamp.position.set(
+        patrol.x,
+        surface(patrol.x, patrol.d) + 1.75,
+        -patrol.d,
+      );
+      lamp.target.position.copy(r.fall.points.hips);
       lamp.intensity =
-        night * 18 * T.MathUtils.smoothstep(r.time - r.burial.settled, 0, 1.2);
+        night *
+        18 *
+        T.MathUtils.smoothstep(r.time - b.arrival + b.travelSeconds, 0, 1.2);
     }
   }
   const newDay = new T.Color(0xe9f3ff);

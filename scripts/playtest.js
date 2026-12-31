@@ -185,6 +185,8 @@ async function play(page, url, touch, route, webgpu) {
   const renderer = webgpu ? "webgpu" : "webgl2";
   if (process.argv.includes("--avalanche")) {
     const title = () => find("#trick b").textContent();
+    const detail = () => find("#trick small").textContent();
+    const call = () => (touch ? action("rescue") : press("e"));
     const reset = async () => {
       await action("pause");
       await action("restart");
@@ -201,17 +203,38 @@ async function play(page, url, touch, route, webgpu) {
     await capture("fracture");
     await advance(17);
     assert.equal(await title(), "Caught in avalanche");
+    assert.ok(await find('[data-action="rescue"]').isHidden());
     await capture("slide");
     await advance(20);
     assert.equal(await title(), "Fully buried");
-    assert.ok(await find('[data-action="stand"]').isHidden());
+    assert.match(
+      await find('[data-action="stand"]').textContent(),
+      /Dig out · 12 s/,
+    );
+    assert.match(
+      await detail(),
+      /Air left 1\d\.\d s\nPatrol estimate 6 s \+ 3 s to dig/,
+    );
     assert.ok(await find("#toast").isHidden());
     await capture("buried");
-    await advance(36);
-    await capture("patrol");
-    if (touch) await action("rescue");
-    else await advance(25);
+    await advance(12);
+    assert.equal(await title(), "Fully buried");
+    await call();
     await advance();
+    assert.equal(await title(), "Patrol en route");
+    assert.match(await detail(), /Patrol arrives in 6 s/);
+    assert.ok(await find('[data-action="rescue"]').isHidden());
+    const clocks = await detail();
+    await action("pause");
+    await advance(20);
+    await action("resume");
+    assert.equal(await detail(), clocks);
+    await advance(35);
+    assert.match(await detail(), /Patrol arrives in 2 s/);
+    await capture("patrol");
+    await advance(12);
+    assert.equal(await title(), "Patrol digging");
+    await advance(21);
     assert.equal(await find(".hud.recovering").count(), 0);
     await action("pause");
     await action("replay");
@@ -227,11 +250,13 @@ async function play(page, url, touch, route, webgpu) {
     assert.equal(await title(), "Slab triggered");
     await advance(32);
     assert.equal(await title(), "Partially buried");
+    assert.match(await detail(), /Air left (2[89]|30)\.\d s/);
     await capture("partial");
     if (touch) await action("stand");
     else await press("r");
     await advance();
     assert.equal(await title(), "Digging out");
+    assert.match(await detail(), /Dig out in 3 s/);
     await advance(24);
     assert.equal(await find(".hud.recovering").count(), 0);
     await hit(find("[data-travel=ski]"));
@@ -278,8 +303,11 @@ async function play(page, url, touch, route, webgpu) {
     await capture("night-warning");
     await advance(36);
     assert.equal(await title(), "Fully buried");
-    await advance(41);
-    assert.match(await find("#trick small").textContent(), /Patrol digging/);
+    await call();
+    await advance();
+    assert.match(await detail(), /Patrol arrives in 9 s/);
+    await advance(72);
+    assert.equal(await title(), "Patrol digging");
     await capture("night-rescue");
     await advance(22);
     assert.equal(await find(".hud.recovering").count(), 0);
@@ -290,9 +318,18 @@ async function play(page, url, touch, route, webgpu) {
     );
     await advance(3);
     assert.equal(await title(), "Snow cracking");
+    await advance(185);
+    assert.equal(await title(), "Out of air");
+    assert.ok(await find('[data-action="rescue"]').isHidden());
+    await capture("timeout");
+    if (touch) await action("stand");
+    else await press("r");
+    await advance(2);
+    assert.equal(await find(".hud.recovering").count(), 0);
+    assert.ok(await find('[data-action="map"]').isVisible());
     assert.deepEqual(errors, []);
     console.log(
-      "Avalanche warning, patrol, replay, self-rescue, escape, map danger and night blizzard passed",
+      "Avalanche warning, patrol call, countdowns, replay, self-rescue, escape, map danger, night blizzard and timeout passed",
     );
     return;
   }

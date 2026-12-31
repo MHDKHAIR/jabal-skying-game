@@ -20,8 +20,10 @@ import { maxDrift, sampleSnow, snowSeason } from "../src/snowpack.js";
 import {
   avalancheRisk,
   burialCover,
+  burialStatus,
+  callPatrol,
   canDig,
-  finishRescue,
+  shovelSeconds,
   slideFront,
   slideShake,
   slideWarning,
@@ -30,6 +32,7 @@ import {
 import { soundscape, soundEvents } from "../src/soundscape.js";
 import { impacts, recorder, sample } from "../src/replay.js";
 import { traffic } from "../src/traffic.js";
+import { patrolPosition } from "../src/trafficView.js";
 
 test.afterEach(() => selectRegion(zermatt));
 const dt = 1 / 90;
@@ -131,7 +134,9 @@ for (const place of regions) {
         advance(r, 5);
         assert.ok(r.burial.full, face.name);
         assert.equal(burialCover(r), 1);
-        advance(r, r.burial.rescue - r.time - 1);
+        callPatrol(r);
+        assert.equal(r.burial.arrival, r.time + 9);
+        advance(r, r.burial.arrival + shovelSeconds - r.time - 1);
         assert.ok(burialCover(r) > 0 && burialCover(r) < 0.5);
         advance(r, 1.1);
         assert.equal(burialCover(r), 0);
@@ -227,7 +232,9 @@ for (const place of regions) {
       assert.ok(!travelTo(r, 0) && !setTravel(r, "ski"));
       const before = r.burial;
       recover(r);
-      assert.ok(r.burial.dig && !before.dig);
+      assert.equal(before.deadline, before.settled + 30);
+      assert.equal(before.dugOut, Infinity);
+      assert.equal(r.burial.dugOut, r.time + 3);
       advance(r, 3.1);
       assert.equal(r.sport, "board");
       assert.ok(Math.abs(r.x - shoulder.x) < 8);
@@ -236,26 +243,112 @@ for (const place of regions) {
   );
 
   test(
-    place.name + " patrol and skip restore control after full burial",
+    place.name +
+      " full burial waits for a decision, then patrol travels and digs",
     () => {
       selectRegion(place);
-      for (const skip of [true, false]) {
-        const r = arrive(35, skip ? "ski" : "board");
-        advance(r, warningSeconds + 0.2);
-        assert.ok(r.burial.full && r.fall);
-        finishRescue(r);
-        assert.ok(r.stun);
-        advance(r, 2.5);
-        recover(r);
-        assert.ok(!r.requested && !r.burial.dig);
-        if (skip) finishRescue(r);
-        else advance(r, 8);
-        assert.ok(r.x > shoulder.x + 18);
-        checkRecovery(r);
-      }
+      const r = arrive(35, "board");
+      advance(r, warningSeconds + 0.2);
+      const initial = r.burial;
+      assert.ok(initial.full && r.fall);
+      assert.equal(initial.deadline, initial.settled + 20);
+      callPatrol(r);
+      recover(r);
+      assert.equal(r.burial, initial);
+      advance(r, 11);
+      assert.equal(burialStatus(r), "Fully buried");
+      assert.equal(burialCover(r), 1);
+      assert.equal(patrolPosition(r), undefined);
+      callPatrol(r);
+      assert.ok(Math.abs(patrolPosition(r).remaining - 6) < 1e-6);
+      assert.equal(initial.arrival, Infinity);
+      const dispatched = r.burial;
+      assert.equal(dispatched.arrival, r.time + 6);
+      advance(r, 5.9);
+      callPatrol(r);
+      assert.equal(r.burial, dispatched);
+      assert.equal(burialStatus(r), "Patrol en route");
+      assert.equal(burialCover(r), 1);
+      advance(r, 0.2);
+      assert.equal(burialStatus(r), "Patrol digging");
+      assert.equal(patrolPosition(r).remaining, 0);
+      assert.ok(!canDig(r));
+      advance(r, 3);
+      assert.ok(r.x > shoulder.x + 18);
+      checkRecovery(r);
     },
   );
 }
+
+test("full burial allows a slower self-rescue without a call", () => {
+  const r = arrive(35);
+  advance(r, 5);
+  assert.ok(canDig(r));
+  recover(r);
+  const digging = r.burial;
+  assert.equal(digging.dugOut, r.time + 12);
+  advance(r, 6);
+  recover(r);
+  assert.equal(r.burial, digging);
+  assert.ok(Math.abs(burialCover(r) - 0.5) < 1e-6);
+  advance(r, 6.1);
+  assert.ok(Math.abs(r.x - shoulder.x) < 8);
+  checkRecovery(r);
+});
+
+test("digging and calling in either order preserve the faster exit and air deadline", () => {
+  for (const full of [true, false]) {
+    const r = arrive(full ? 35 : 15);
+    advance(r, 0.6, { push: true });
+    advance(r, 4.5);
+    const deadline = r.burial.deadline;
+    if (full) recover(r);
+    else callPatrol(r);
+    advance(r, 1);
+    if (full) callPatrol(r);
+    else recover(r);
+    assert.equal(r.burial.deadline, deadline);
+    assert.ok(
+      Number.isFinite(r.burial.arrival) && Number.isFinite(r.burial.dugOut),
+    );
+    advance(r, full ? 9.1 : 3.1);
+    assert.equal(r.x > shoulder.x + 18, full);
+    checkRecovery(r);
+  }
+});
+
+test("a rescue must finish by the air deadline even within a single tick", () => {
+  for (const delay of [0, dt / 4]) {
+    const r = arrive(35);
+    advance(r, 5);
+    callPatrol(r);
+    const finish = r.burial.arrival + shovelSeconds;
+    r.burial = { ...r.burial, deadline: finish - delay };
+    r.time = finish - dt / 2;
+    step(r, {}, 0, dt);
+    if (delay) assert.equal(burialStatus(r), "Out of air");
+    else checkRecovery(r);
+  }
+});
+
+test("inaction or a late rescue runs out of air and allows a summit reset", () => {
+  for (const action of [null, callPatrol, recover]) {
+    const r = arrive(35);
+    advance(r, 5);
+    advance(r, r.burial.deadline - r.time - 7);
+    action?.(r);
+    advance(r, 13);
+    assert.equal(burialStatus(r), "Out of air");
+    const expired = r.burial;
+    callPatrol(r);
+    assert.equal(r.burial, expired);
+    assert.ok(!canDig(r) && r.stun);
+    recover(r);
+    assert.equal(r.x, destinations[0].x);
+    assert.equal(r.d, destinations[0].d);
+    checkRecovery(r);
+  }
+});
 
 test("a rider can steer clear of their own slide on skis or a board", () => {
   for (const sport of ["ski", "board"]) {
@@ -281,7 +374,7 @@ test("a replay seek restores the warning, single impact and rescue without chang
   }
   const frames = tape.clip();
   assert.equal(impacts(frames).length, 1);
-  assert.ok(sample(frames, 520).r.burial.dig);
+  assert.ok(Number.isFinite(sample(frames, 520).r.burial.dugOut));
   const warning = sample(frames, 100.5).r;
   assert.equal(warning.burial, null);
   assert.equal(warning.slide, r.slide);
