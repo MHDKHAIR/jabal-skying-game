@@ -17,6 +17,7 @@ import { skiers } from "./skier.js";
 import { pivotSteps, stations } from "./resort.js";
 import { updateIdle } from "./idle.js";
 import { sampleSnow } from "./snowpack.js";
+import { weatherTime } from "./weather.js";
 import { slideFront } from "./avalanche.js";
 
 const dt = 1 / 90;
@@ -194,14 +195,14 @@ function choose(a, run, others) {
   a.target = stop ? 0 : Math.max(1.4, speed);
   if (
     run.slide &&
-    run.time < run.slide.end &&
-    a.lane === -2 &&
+    weatherTime(run) < run.slide.end &&
+    Math.abs(a.lane) === 2 &&
     nearest === Infinity
   ) {
-    const front = slideFront(run.slide, run.time);
+    const front = slideFront(run.slide, weatherTime(run));
     if (Math.abs(a.d - front.d) < 60 && Math.abs(a.x - front.x) < 65) {
       // Move to the sheltered edge of the piste and keep going past the slide.
-      a.goal = path.x + path.width;
+      a.goal = path.x + Math.sign(path.x - front.x) * path.width;
       a.target = Math.max(12, speed);
     }
   }

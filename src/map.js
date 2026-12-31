@@ -1,4 +1,11 @@
-import { region, eastPeak, altitude, height } from "./mountain.js";
+import {
+  region,
+  eastPeak,
+  altitude,
+  height,
+  avalancheZones,
+} from "./mountain.js";
+import { avalancheRisk } from "./avalanche.js";
 import {
   routes,
   stations,
@@ -25,6 +32,8 @@ export function resortMap(r, profile) {
       return `<div class="map-clue">${icon("Lock")}<span>${p.clue}</span></div>`;
     const route = routes[i - stops];
     let symbol = symbols[p.id] ?? "Snowflake";
+    const danger = avalancheZones.includes(p) && avalancheRisk(r, p).level;
+    if (danger) symbol = "TriangleAlert";
     if (i < stops) symbol = "CableCar";
     if (p === eastPeak || p.name.endsWith("Cliff")) symbol = "Mountain";
     const badge = route
@@ -32,6 +41,10 @@ export function resortMap(r, profile) {
       : icon(symbol);
     const fresh = Math.round(sampleSnow(r.pack?.depth, p.x, p.d) * 100);
     const conditions = [];
+    if (danger)
+      conditions.push(
+        `<strong class="risk" data-risk="${danger}">${danger}</strong>`,
+      );
     if (profile.weather === "auto")
       conditions.push(weatherLabel(forecast("auto", weatherTime(r), p)));
     if (fresh) conditions.push(`${fresh} cm fresh`);
@@ -58,6 +71,7 @@ export function resortMap(r, profile) {
     </figure>
     <div class="destinations">
       <h3>Summits</h3>${pick(destinations[0])}${pick(eastPeak)}
+      <h3>Avalanche danger</h3>${avalancheZones.map(pick).join("")}
       <h3>Discoveries · ${found} / ${discoverySites.length}</h3>${discoverySites
         .toSorted(
           (a, b) => Number(unlocked(b, profile)) - Number(unlocked(a, profile)),
@@ -71,7 +85,7 @@ export function resortMap(r, profile) {
         .join("")}
       <h3>Landmarks</h3>${destinations
         .slice(stops + routes.length)
-        .filter((p) => p !== eastPeak && !p.id)
+        .filter((p) => p !== eastPeak && !p.id && !avalancheZones.includes(p))
         .map(pick)
         .join("")}
     </div>

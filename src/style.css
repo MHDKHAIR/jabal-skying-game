@@ -1530,6 +1530,24 @@ dialog.mountain-map {
   font-size: 11px;
   font-weight: 500;
 }
+.risk {
+  color: #b7e5ef;
+}
+.risk[data-risk="Moderate"],
+.risk[data-risk="Settling"] {
+  color: #ffd28b;
+}
+.risk[data-risk="High"],
+.risk[data-risk="Active"] {
+  color: #ff9988;
+}
+.map-pin[data-risk="High"],
+.map-pin[data-risk="Active"] {
+  background: #a42e1e;
+}
+.map-pin[data-risk="Moderate"] {
+  background: #864b12;
+}
 .map-stop button:has(.stop-weather) {
   height: auto;
   min-height: 48px;

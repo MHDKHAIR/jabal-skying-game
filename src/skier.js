@@ -255,7 +255,8 @@ function limbs(parent, style, s) {
     foot.position.copy(state.foot);
     foot.quaternion.copy(state.orient);
     const carry = r.travel === "boots";
-    const bare = r.sport === "wing" || r.sport === "board" || !!r.dropped;
+    const bare =
+      r.sport === "wing" || r.sport === "board" || !!r.dropped || !!r.shovel;
     board.visible =
       r.sport === "ski" &&
       (!carry || r.carry) &&
@@ -317,7 +318,7 @@ export function createSkier(style, nodes, player = true) {
   const rack = new T.Group();
   rack.name = "Lumbar ski carrier";
   root.add(rack);
-  let straps, deck, suit;
+  let straps, deck, suit, shovel;
   function flightGear() {
     return (suit ??= wingsuit(root, style));
   }
@@ -372,6 +373,22 @@ export function createSkier(style, nodes, player = true) {
     }
     if (suit) suit.group.visible = r.sport === "wing";
     for (let i = 0; i < 2; i++) legs[i](joints.sides[i], r, rack);
+    if (r.shovel) {
+      shovel ??= part(root, "Rescue shovel", ({ box }) => {
+        box(black, [0, 0, 0], [0.18, 0.038, 0.038]);
+        box(steel, [0, -0.4, 0], [0.037, 0.8, 0.037]);
+        box("#ff620f", [0, -0.85, 0], [0.29, 0.31, 0.04]);
+        for (const s of [-1, 1])
+          box("#fe4b00", [s * 0.14, -0.85, 0.025], [0.018, 0.3, 0.07]);
+      });
+      const [lower, upper] = joints.sides;
+      shovel.position.copy(upper.wrist);
+      shovel.quaternion.setFromUnitVectors(
+        new T.Vector3(0, 1, 0),
+        upper.wrist.clone().sub(lower.wrist).normalize(),
+      );
+    }
+    if (shovel) shovel.visible = !!r.shovel;
     return state;
   }
   return { root, pose, flightGear };

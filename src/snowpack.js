@@ -45,6 +45,61 @@ export function sampleSnow(values, x, d) {
   return a + (b - a) * (v - j);
 }
 
+// Transfer loose snow from the top of the path to its fan. Sample the
+// coarse weather grid once per row. A full fan leaves snow at the source.
+function settle(pack, slide) {
+  const { path } = slide;
+  const start = path[0],
+    end = path.at(-1);
+  const sources = [],
+    sinks = [];
+  let loose = 0,
+    room = 0;
+  for (
+    let row = Math.round((start.d - grid.d) / dd);
+    row <= Math.round((end.d - grid.d) / dd);
+    row++
+  ) {
+    const along = clamp(
+      (grid.d + row * dd - start.d) / (end.d - start.d),
+      0,
+      1,
+    );
+    const p = path[Math.round(along * (path.length - 1))];
+    const fan = along >= 0.65;
+    const radius = p.width + dx * 0.65;
+    for (let col = 0; col < cols; col++) {
+      const weight = clamp(
+        1 - Math.abs(grid.x + col * dx - p.x) / radius,
+        0,
+        1,
+      );
+      if (!weight) continue;
+      const k = row * cols + col;
+      if (fan) {
+        const capacity = Math.max(0, maxDrift - pack.depth[k]) * weight;
+        sinks.push([k, capacity]);
+        room += capacity;
+      } else {
+        const amount = Math.min(slide.depth, pack.depth[k]) * weight * 0.85;
+        sources.push([k, amount]);
+        loose += amount;
+      }
+    }
+  }
+  const moved = Math.min(loose, room);
+  if (!moved) return pack;
+  const depth = pack.depth.slice(),
+    deposited = pack.deposited.slice();
+  for (const [k, amount] of sources) depth[k] -= (amount * moved) / loose;
+  for (const [k, capacity] of sinks) {
+    const amount = (capacity * moved) / room;
+    depth[k] += amount;
+    deposited[k] += amount;
+  }
+  return { depth, deposited };
+}
+
 function field(place) {
   const heights = new Float32Array(size);
   const exposure = new Float32Array(size);
@@ -109,7 +164,28 @@ function field(place) {
     }
     pack = { depth, deposited };
   }
-  return { advance, current: () => pack };
+  // Continue pending slides when the player changes region. A replay seek
+  // only reads the snapshots and can never apply a deposit twice.
+  const pending = new Set();
+  let previous = {};
+  return {
+    observe(slides) {
+      if (!slides || slides === previous) return;
+      for (const [name, slide] of Object.entries(slides)) {
+        if (previous[name] !== slide) pending.add(slide);
+      }
+      previous = slides;
+    },
+    advance(choice, time) {
+      advance(choice, time);
+      for (const slide of pending) {
+        if (time + interval / 2 < slide.end) continue;
+        pack = settle(pack, slide);
+        pending.delete(slide);
+      }
+    },
+    current: () => pack,
+  };
 }
 
 // Cache the terrain of each visited region. Its storm continues while away.
@@ -117,8 +193,9 @@ function field(place) {
 export function snowSeason() {
   const fields = new Map();
   let tick = 0;
-  return (choice, time) => {
+  return (choice, time, slides) => {
     if (!fields.has(region)) fields.set(region, field(region));
+    fields.get(region).observe(slides);
     const target = Math.floor((time + 1e-8) / interval);
     while (tick < target) {
       const middle = (tick++ + 0.5) * interval;

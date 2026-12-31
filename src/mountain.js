@@ -35,6 +35,7 @@ export let region,
   caves,
   cornices,
   shoulder,
+  avalancheZones,
   features,
   gates,
   trees;
@@ -46,6 +47,7 @@ let waterline;
 export function loadMountain(next) {
   region = next;
   ({ altitude, eastPeak, lake, caves, cornices, shoulder } = region);
+  avalancheZones = [...region.gullies, shoulder];
   features = [...caves, ...cornices];
   waterline = slope(lake.x, lake.d);
   gates = Array.from({ length: 24 }, (_, i) => {
@@ -63,6 +65,16 @@ export function loadMountain(next) {
   cornices = [...cornices, jumps, { ...jumps, d: jumps.d + jumpGap }];
   features = [...caves, ...cornices];
   trees = trees.filter(({ x, d }) => {
+    // Keep an open approach, escape edges and a tapering debris fan.
+    for (const face of region.gullies) {
+      const u = d - face.d;
+      if (
+        u > -18 &&
+        u < 196 &&
+        Math.abs(x - face.x) < 27 + 3 * Math.cos(u / 16)
+      )
+        return false;
+    }
     if (d < 0 && x > -90 && x < 166) return false;
     if (
       d < 30 &&

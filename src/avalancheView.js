@@ -1,10 +1,72 @@
 import * as T from "three";
 import { clamp, random } from "./mountain.js";
-import { slideFront, warningSeconds, depositSeconds } from "./avalanche.js";
+import {
+  slideFront,
+  warningSeconds,
+  maximumRunout,
+  burialCover,
+} from "./avalanche.js";
+import { weatherTime } from "./weather.js";
+import { sampleSnow } from "./snowpack.js";
 import { uploadInstances } from "./instances.js";
+
+// Reveal the scoured bed a row at a time behind the front. Reuse a single
+// strip for the nearest face, including when seeking across a map jump.
+function slideBed(group, height) {
+  const cols = 19,
+    rows = maximumRunout / 2 + 1;
+  const geometry = new T.BufferGeometry();
+  const pos = new T.BufferAttribute(new Float32Array(rows * cols * 3), 3);
+  geometry.setAttribute("position", pos);
+  const indices = [];
+  for (let i = 0; i < rows - 1; i++)
+    for (let j = 0; j < cols - 1; j++) {
+      const k = i * cols + j;
+      indices.push(k, k + 1, k + cols, k + 1, k + cols + 1, k + cols);
+    }
+  geometry.setIndex(indices);
+  const bed = new T.Mesh(
+    geometry,
+    new T.MeshLambertMaterial({
+      color: 0x7094ae,
+      transparent: true,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -2,
+    }),
+  );
+  bed.frustumCulled = false;
+  group.add(bed);
+  let current;
+  return (slide, front, remaining) => {
+    bed.visible = !!slide && remaining > 0;
+    if (!bed.visible) return;
+    if (current !== slide) {
+      current = slide;
+      let k = 0;
+      for (const p of slide.path) {
+        for (let j = 0; j < cols; j++) {
+          const side = (2 * j) / (cols - 1) - 1;
+          const x =
+            p.x + side * p.width * (0.9 + 0.045 * Math.sin(p.d * 1.3 + side));
+          pos.setXYZ(k++, x, height(x, p.d) + 0.029, -p.d);
+        }
+      }
+      // Collapse unused rows so they cannot affect the last row's normals.
+      for (; k < pos.count; k++) pos.copyAt(k, pos, k - cols);
+      geometry.computeVertexNormals();
+      pos.needsUpdate = true;
+    }
+    const revealed = Math.floor((front.d - slide.path[0].d) / 2);
+    geometry.setDrawRange(0, revealed * (cols - 1) * 6);
+    bed.material.opacity = 0.36 * remaining;
+  };
+}
 
 // Evaluate the whole slide at the recorded time, including on backwards seeks.
 export function avalancheView(group, height, cloud, tint) {
+  const bed = slideBed(group, height);
   const seed = random(461);
   const grains = Array.from({ length: cloud.pos.count }, () => ({
     side: seed() * 2 - 1,
@@ -78,22 +140,27 @@ export function avalancheView(group, height, cloud, tint) {
     }
   }
   return function draw(r) {
-    const { slide, time, burial } = r;
+    const { burial } = r;
+    const time = weatherTime(r);
+    const slide = Object.values(r.slides ?? {}).find(
+      ({ path: [p] }) => Math.abs(r.x - p.x) < 220 && Math.abs(r.d - p.d) < 310,
+    );
     blocks.count = cracks.count = 0;
     cloud.setCount(0);
     const origin = slide?.path[0];
-    if (
-      slide &&
-      Math.abs(r.x - origin.x) < 220 &&
-      Math.abs(r.d - origin.d) < 310
-    ) {
+    bed(null);
+    if (slide) {
       const age = Math.max(0, time - slide.start);
       const moving = age - warningSeconds;
-      if (moving < 0.7) fracture(origin, Math.min(1, age * 2.5));
-      if (moving >= 0) {
+      const fill =
+        sampleSnow(r.pack?.deposited, origin.x, origin.d) - slide.deposited;
+      const settled =
+        time < slide.end ? 1 : clamp(1 - (fill - 0.08) / 0.1, 0, 1);
+      if (settled) fracture(origin, Math.min(1, age * 2.5) * settled);
+      if (moving >= 0 && settled) {
         const front = slideFront(slide, time);
+        bed(slide, front, settled);
         const force = clamp((slide.end - time) * 0.85, 0, 1);
-        const settled = clamp((slide.end + depositSeconds - time) / 4, 0, 1);
         const power = clamp(slide.depth / 0.13, 0.55, 1.35);
         for (let i = 0; i < grains.length; i++) {
           const { side, phase, radius, turn, rise } = grains[i];
@@ -118,14 +185,18 @@ export function avalancheView(group, height, cloud, tint) {
               roll * 3 + turn,
             );
           } else {
-            const point = slide.path[Math.floor(phase * slide.path.length)];
+            const point =
+              slide.path[
+                Math.floor((1 - phase * phase) * (slide.path.length - 1))
+              ];
             if (point.d < front.d - 3)
               block(
-                point.x + side * point.width,
+                point.x +
+                  (phase > 0.6 ? Math.sign(side) * 0.94 : side) * point.width,
                 point.d,
                 0,
                 radius * 1.35,
-                radius * 0.38 * settled,
+                radius * (0.18 + 0.37 * (1 - phase)) * settled,
                 turn,
                 0,
               );
@@ -153,12 +224,7 @@ export function avalancheView(group, height, cloud, tint) {
       const { hips, head } = r.fall.points;
       // Pile shallow debris towards the legs, leaving the head exposed.
       const center = burial.full ? hips : a.copy(hips).lerp(head, -0.65);
-      const cover =
-        T.MathUtils.smoothstep(
-          time,
-          burial.settled - 0.65,
-          burial.settled + 0.25,
-        ) * clamp((burial.rescue - time) / 2, 0, 1);
+      const cover = burialCover(r);
       for (let i = 0; i < 32 && cover; i++) {
         const { side, phase, radius, turn } = grains[i];
         const extent = Math.sqrt(i / 32);

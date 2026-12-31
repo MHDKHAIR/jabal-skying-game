@@ -79,7 +79,7 @@ export function newRun(
     pivotStep: 0,
     snow: 0,
     pack: null,
-    releasedSnow: 0,
+    slides: {},
     slide: null,
     burial: null,
     mist: 0,

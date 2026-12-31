@@ -1,5 +1,12 @@
 import * as T from "three";
-import { altitude, clamp, eastPeak, height } from "./mountain.js";
+import {
+  altitude,
+  avalancheZones,
+  clamp,
+  eastPeak,
+  height,
+} from "./mountain.js";
+import { avalancheRisk } from "./avalanche.js";
 import { destinations, routes, stations, unlocked } from "./resort.js";
 import { mapPoint, relief } from "./relief.js";
 
@@ -24,6 +31,11 @@ export function mountMap(dialog, rider, profile) {
     const button = document.createElement("button");
     button.className = "map-pin";
     button.textContent = p.name;
+    if (avalancheZones.includes(p)) {
+      const level = avalancheRisk(rider, p).level;
+      button.dataset.risk = level;
+      button.textContent += " · " + level;
+    }
     button.dataset.inspect = i;
     button.setAttribute("aria-label", "Inspect " + p.name);
     const route = routes[i - stations.length];
@@ -103,6 +115,8 @@ export function mountMap(dialog, rider, profile) {
     zoom = 3;
     const elevation = Math.round(altitude + height(p.x, p.d));
     caption.textContent = `${i === -1 ? "Your position" : p.name} · ${elevation} m`;
+    if (avalancheZones.includes(p))
+      caption.textContent = p.name + " · " + avalancheRisk(rider, p).level;
     if (i !== -1) {
       const go = document.createElement("button");
       go.textContent = "Fast travel";

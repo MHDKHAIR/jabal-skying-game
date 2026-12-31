@@ -35,6 +35,7 @@ import {
 import { alpineSky } from "./sky.js";
 import { daylight } from "./daylight.js";
 import { visibility } from "./weather.js";
+import { burialCover, shovelSeconds, slideShake } from "./avalanche.js";
 import { presets, qualityKey } from "./quality.js";
 
 // Keep decoded source images across a renderer reset. GPU texture objects
@@ -100,6 +101,15 @@ function mountainLights(scene) {
       td = d + dd * ahead;
     lamp.target.position.set(tx, surface(tx, td), -td);
     lamp.intensity = r.ride || r.fall || r.sport === "wing" ? 0 : night * 21;
+    if (r.burial && !r.burial.dig && r.time >= r.burial.settled) {
+      // Reuse the headlamp as patrol's search beam as they approach.
+      const hips = r.fall.points.hips;
+      const approach = Math.max(0, r.burial.rescue - r.time - shovelSeconds);
+      lamp.position.set(hips.x + 1.2 + approach, hips.y + 2.8, hips.z + 1.8);
+      lamp.target.position.copy(hips);
+      lamp.intensity =
+        night * 18 * T.MathUtils.smoothstep(r.time - r.burial.settled, 0, 1.2);
+    }
   }
   const newDay = new T.Color(0xe9f3ff);
   const ground = new T.Color(0xa7bada);
@@ -107,6 +117,7 @@ function mountainLights(scene) {
 }
 
 export async function createView(target, initialQuality, requested) {
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   const orbit = orbitCamera(),
     review = orbitCamera(),
     focus = new T.Vector3();
@@ -614,6 +625,13 @@ export async function createView(target, initialQuality, requested) {
 
     scene.fog.near = 94 - 90 * weather;
     scene.fog.far = visibility(r, quality.reach);
+    const cover = burialCover(r) * (r.burial?.full ? 1 : 0.6);
+    if (cover) {
+      scene.fog.near = T.MathUtils.lerp(scene.fog.near, 4, cover);
+      scene.fog.far = T.MathUtils.lerp(scene.fog.far, 16, cover);
+      sun.intensity *= 1 - cover * 0.65;
+      ambient.intensity *= 1 - cover * 0.3;
+    }
     const cave =
       jump < 8 &&
       caves.find(
@@ -791,6 +809,11 @@ export async function createView(target, initialQuality, requested) {
       }
     }
     cameraControl.apply(camera, focus, !!r.ride);
+    const shake = reducedMotion.matches ? 0 : slideShake(r);
+    if (shake) {
+      camera.rotateX(shake * 0.009 * Math.sin(47 * r.time));
+      camera.rotateZ(shake * 0.012 * Math.sin(33 * r.time));
+    }
     if (
       !wing &&
       caves.some((c) => Math.abs(x - c.x) < 32 && Math.abs(d - c.d) < 40)

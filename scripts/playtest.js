@@ -255,9 +255,44 @@ async function play(page, url, touch, route, webgpu) {
     await visit("Bow Shoulder");
     await advance(210);
     assert.equal(await title(), "Snow cracking");
+    await travel("zermatt");
+    await page.reload();
+    await find("select[name=weather]").selectOption("blizzard");
+    await action("daylight");
+    await hit(find('[data-minute="1320"]'));
+    await action("apply-time");
+    await action("start");
+    await find("#gates").waitFor();
+    await advance(132);
+    assert.equal(await mountainTime(), "22:00");
+    await action("map");
+    const zones = find(".destinations .risk");
+    assert.equal(await zones.count(), 3);
+    assert.equal(await zones.first().textContent(), "High");
+    await capture("danger");
+    await hit(
+      find(".destinations [data-place]").filter({ hasText: "Kestrel Chute" }),
+    );
+    await advance(6);
+    assert.equal(await title(), "Snow cracking");
+    await capture("night-warning");
+    await advance(36);
+    assert.equal(await title(), "Fully buried");
+    await advance(41);
+    assert.match(await find("#trick small").textContent(), /Patrol digging/);
+    await capture("night-rescue");
+    await advance(22);
+    assert.equal(await find(".hud.recovering").count(), 0);
+    await action("map");
+    assert.equal(await zones.first().textContent(), "Settling");
+    await hit(
+      find(".destinations [data-place]").filter({ hasText: "Larch Couloir" }),
+    );
+    await advance(3);
+    assert.equal(await title(), "Snow cracking");
     assert.deepEqual(errors, []);
     console.log(
-      "Avalanche warning, patrol, replay, partial burial, self-rescue and escape passed",
+      "Avalanche warning, patrol, replay, self-rescue, escape, map danger and night blizzard passed",
     );
     return;
   }

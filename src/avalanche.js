@@ -1,32 +1,48 @@
-import { clamp, shoulder, surface, westLimit } from "./mountain.js";
+import { weatherTime } from "./weather.js";
+import {
+  avalancheZones,
+  clamp,
+  eastLimit,
+  surface,
+  westLimit,
+} from "./mountain.js";
 import { sampleSnow } from "./snowpack.js";
 import { recoverySite } from "./recovery.js";
 
 export const warningSeconds = 2.5;
-export const depositSeconds = 12;
+export const shovelSeconds = 2.4;
+const settlingSeconds = 12;
 const patrolSeconds = 8;
 const digSeconds = 3;
-const runout = 120;
+export const maximumRunout = 180;
+const triggerDepth = 0.065;
 
 // Follow the gully in two-metre steps. Momentum smooths out small bumps.
 // The path is fixed at release and shared by every replay frame.
-function release(r, depth, natural) {
-  let x = shoulder.x,
+function release(face, start, { depth, natural, deposited, grade }) {
+  const load = clamp((depth - triggerDepth) / 0.13, 0, 1);
+  const runout = Math.min(maximumRunout, 80 + 78 * load + 66 * (grade - 0.5));
+  let x = face.x,
     drift = 0,
-    speed = 5,
+    speed = 4.6 + 2.8 * load,
     elapsed = 0;
   const path = [];
+  const widthAt = (u) => 6 + depth * 14 + u * (0.034 + 0.025 * load);
   for (let u = 0; u <= runout; u += 2) {
-    const d = shoulder.d + u;
-    const width = 6 + depth * 14 + u * 0.045;
-    path.push({ x, d, width, speed, elapsed });
+    const d = face.d + u;
+    path.push({ x, d, width: widthAt(u), speed, elapsed });
     const cross = (surface(x - 2, d) - surface(x + 2, d)) / 4;
     drift += (cross - drift) * 0.23;
-    const next = clamp(x + drift, westLimit + width, shoulder.x + 14);
+    const nextWidth = widthAt(u + 2);
+    const next = clamp(
+      x + drift,
+      Math.max(westLimit + nextWidth, face.x - 14),
+      Math.min(eastLimit - nextWidth, face.x + 14),
+    );
     const drop = surface(x, d) - surface(next, d + 2);
     // Gravitational energy minus drag and friction on the flatter apron.
     const v = Math.sqrt(
-      Math.max(4, speed ** 2 * 0.985 + 2 * 9.81 * (drop - 0.19)),
+      Math.max(4, speed ** 2 * 0.985 + 2 * 9.81 * (drop - 0.215 + load * 0.06)),
     );
     elapsed += 4 / (speed + v);
     x = next;
@@ -36,8 +52,9 @@ function release(r, depth, natural) {
     path,
     depth,
     natural,
-    start: r.time,
-    end: r.time + warningSeconds + path.at(-1).elapsed,
+    deposited,
+    start,
+    end: start + warningSeconds + path.at(-1).elapsed,
   };
 }
 
@@ -58,52 +75,79 @@ export function slideFront(slide, time) {
   };
 }
 
-function checkRelease(r) {
-  const u = r.d - shoulder.d;
-  if (!r.pack || Math.abs(r.x - shoulder.x) > 85 || u < -60 || u > runout + 60)
-    return;
-  const { x, d } = shoulder;
-  const deposited = sampleSnow(r.pack.deposited, x, d);
-  // A spent slab needs new deposits, even when the visible layer is saturated.
-  const depth = Math.min(
-    sampleSnow(r.pack.depth, x, d),
-    deposited - r.releasedSnow,
+// The map and the simulation use the same release thresholds. Each face
+// remembers its last slab, even after the visible layer saturates again.
+export function avalancheRisk(r, face) {
+  const { x, d } = face;
+  const last = r.slides?.[face.name];
+  const deposited = sampleSnow(r.pack?.deposited, x, d);
+  const depth = Math.max(
+    0,
+    Math.min(
+      sampleSnow(r.pack?.depth, x, d),
+      deposited - (last?.deposited ?? 0),
+    ),
   );
-  if (depth + 1e-6 < 0.065) return;
-  const cross = surface(x - 0.5, d) - surface(x + 0.5, d);
-  const slope = surface(x, d - 0.5) - surface(x, d + 0.5);
-  const grade = Math.hypot(slope, cross);
-  if (grade < 0.5) return;
-  const natural = depth * grade >= 0.088;
-  if (
-    !natural &&
-    (r.ride ||
-      r.stun ||
-      r.dropped ||
-      r.sport === "wing" ||
-      r.air ||
-      r.speed < 0.65 ||
-      Math.abs(r.x - x) > 7 ||
-      u < 0 ||
-      u > 26)
-  )
-    return;
-  r.slide = release(r, depth, natural);
-  r.releasedSnow = deposited;
+  const grade = Math.hypot(
+    surface(x - 0.5, d) - surface(x + 0.5, d),
+    surface(x, d - 0.5) - surface(x, d + 0.5),
+  );
+  const unstable = grade >= 0.5 && depth + 1e-6 >= triggerDepth;
+  const natural = unstable && depth * grade >= 0.088;
+  const time = weatherTime(r);
+  const level =
+    last && time <= last.end
+      ? "Active"
+      : last && time <= last.end + settlingSeconds
+        ? "Settling"
+        : natural
+          ? "High"
+          : unstable
+            ? "Moderate"
+            : "Low";
+  return { depth, grade, deposited, natural, unstable, level };
+}
+
+function nearbySlide(r, time) {
+  if (!r.pack) return null;
+  for (const face of avalancheZones) {
+    const u = r.d - face.d;
+    const dx = Math.abs(r.x - face.x);
+    if (dx > 85 || u < -60 || u > maximumRunout + 60) continue;
+    const last = r.slides[face.name];
+    if (last && time <= last.end + settlingSeconds) return last;
+    const risk = avalancheRisk(r, face);
+    if (!risk.unstable) continue;
+    if (
+      !risk.natural &&
+      (r.ride ||
+        r.stun ||
+        r.dropped ||
+        r.sport === "wing" ||
+        r.air ||
+        r.speed < 0.65 ||
+        dx > 7 ||
+        u < 0 ||
+        u > 26)
+    )
+      continue;
+    const slide = release(face, time, risk);
+    // Previous replay samples keep the earlier dictionary and paths.
+    r.slides = { ...r.slides, [face.name]: slide };
+    return slide;
+  }
+  return r.slide && time <= r.slide.end + settlingSeconds ? r.slide : null;
 }
 
 // The moving front is dangerous. The powder behind it is visual only.
 export function advanceSlide(r) {
-  if (!r.slide) checkRelease(r);
-  const slide = r.slide;
+  const time = weatherTime(r);
+  const slide = nearbySlide(r, time);
+  r.slide = slide;
   if (!slide) return;
-  if (r.time > slide.end + depositSeconds) {
-    r.slide = null;
-    return;
-  }
   if (
-    r.time < slide.start + warningSeconds ||
-    r.time > slide.end ||
+    time < slide.start + warningSeconds ||
+    time > slide.end ||
     r.ride ||
     r.stun ||
     r.dropped ||
@@ -112,11 +156,12 @@ export function advanceSlide(r) {
     r.jump > 1.6
   )
     return;
-  const front = slideFront(slide, r.time);
+  const front = slideFront(slide, time);
   const side = Math.abs(r.x - front.x) / front.width;
   if (
     side > 1 ||
-    r.d < shoulder.d - 0.65 ||
+    // One uphill step clears the crown, even in deep powder.
+    r.d < slide.path[0].d - 0.3 ||
     r.d > front.d + 0.5 ||
     r.d < front.d - 5
   )
@@ -129,6 +174,7 @@ export function bury(r, { front, full }) {
     velocity.z -= Math.min(7, front.speed * 0.65);
   r.downhillStart = null;
   r.burial = {
+    safeX: front.x + (front.x > 0 ? -1 : 1) * (front.width + 17),
     full,
     settled: r.time + r.stun,
     rescue: r.time + r.stun + patrolSeconds,
@@ -158,7 +204,7 @@ export function finishRescue(r) {
   // Patrol brings the rider and equipment clear of the moving snow.
   const spot = recoverySite(
     r,
-    r.burial.dig ? hips : { x: shoulder.x + 25, z: hips.z },
+    r.burial.dig ? hips : { x: r.burial.safeX, z: hips.z },
   );
   Object.assign(r, {
     x: spot.x,
@@ -201,9 +247,34 @@ export function burialStatus(r) {
   return b.full ? "Fully buried" : "Partially buried";
 }
 
+// Shared by the camera, sound and debris. The player can still see the
+// rescuer at close range as the mound is cleared.
+export function burialCover(r) {
+  const b = r.burial;
+  if (!b) return 0;
+  const settling = clamp((r.time - b.settled + 0.65) / 0.9, 0, 1);
+  const clearing = clamp(
+    (b.rescue - r.time) / (b.dig ? digSeconds : shovelSeconds),
+    0,
+    1,
+  );
+  return settling * clearing;
+}
+
+export function slideShake(r) {
+  if (!r.slide || r.ride || r.sport === "wing") return 0;
+  const t = weatherTime(r);
+  const age = t - r.slide.start - warningSeconds;
+  if (age <= 0 || t >= r.slide.end) return 0;
+  const front = slideFront(r.slide, t);
+  const distance = Math.hypot(r.x - front.x, r.d - front.d, r.jump);
+  return clamp(1 - distance / 40, 0, 1) * Math.min(1, age * 5, r.slide.end - t);
+}
+
 export function slideWarning(r) {
-  if (!r.slide || r.time > r.slide.end || r.stun || r.ride || r.dropped) return;
-  const front = slideFront(r.slide, r.time);
+  if (!r.slide || weatherTime(r) > r.slide.end || r.stun || r.ride || r.dropped)
+    return;
+  const front = slideFront(r.slide, weatherTime(r));
   if (
     r.sport === "wing" ||
     r.d < front.d - 6 ||
@@ -211,7 +282,7 @@ export function slideWarning(r) {
     Math.abs(r.x - front.x) > front.width + 12
   )
     return;
-  const remaining = r.slide.start + warningSeconds - r.time;
+  const remaining = r.slide.start + warningSeconds - weatherTime(r);
   const warning = remaining > 0;
   return {
     title: warning
@@ -219,8 +290,9 @@ export function slideWarning(r) {
         ? "Snow cracking"
         : "Slab triggered"
       : "Avalanche",
+    remaining: Math.max(0, remaining),
     detail:
-      r.travel !== "ski" && r.d < shoulder.d + 1
+      r.travel !== "ski" && r.d < r.slide.path[0].d + 1
         ? "Back away from the fracture"
         : "Steer clear of the slide",
     progress: warning ? remaining / warningSeconds : 1,

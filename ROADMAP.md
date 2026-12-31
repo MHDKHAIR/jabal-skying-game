@@ -2,7 +2,7 @@
 
 **Last reviewed 30 December 2026** · [Game design](GAME_DESIGN.md) · [Playable build and controls](README.md) · [Benchmark results](docs/performance.md)
 
-**Current build** — v1.0-alpha.8.dev.1 (`1.0.0-alpha.8.dev.1`) adds avalanches and rescue on two powder faces. The latest accepted release is v1.0-alpha.6.
+**Current build** — v1.0-alpha.8.dev.3 (`1.0.0-alpha.8.dev.3`) is ready for [avalanche playtesting](README.md#v10-alpha8dev3--avalanche-playtest) across six faces. The latest accepted release is v1.0-alpha.6.
 
 **v1.0 goal** — Deliver a single-player mountain sports game on mobile and desktop. A player can pick a summit, ride an unmarked line, fly across a valley, land on another mountain and reach a village without a loading screen inside the region.
 
@@ -104,9 +104,15 @@ All 234 tests, 45 [visual comparisons](scripts/materials.js) and the production 
 
 All 238 tests, 51 visual comparisons and the production build passed. The Chrome weather route passed on WebGL 2 and WebGPU with keyboard and emulated touch. A separate Chrome audio check verified that storms sound louder than heavy snow, shelter reduces volume and muting ambience silences the weather. Physical phone performance remains unmeasured.
 
-**v1.0-alpha.8 · Dev.1** — West Shoulder and Bow Shoulder now support natural and rider-triggered slides. Fractures, sound and a countdown warn the player. A moving debris front can cause a tumble and partial or full burial. Recovery includes digging out, waiting for ski patrol and skipping the wait. See the [avalanche playtest guide](README.md#v10-alpha8dev1--avalanches-and-rescue).
+**v1.0-alpha.8 · Dev.1** — West Shoulder and Bow Shoulder now support natural and rider-triggered slides. Fractures, sound and a countdown warn the player. A moving debris front can cause a tumble and partial or full burial. Recovery includes digging out, waiting for ski patrol and skipping the wait. See the [avalanche playtest guide](README.md#v10-alpha8dev3--avalanche-playtest).
 
 All 248 tests and the production build passed. The [avalanche tests](tests/avalanche.test.js) check both regions, ski and board escape, reachable recovery, replay, sound and nearby riders. The [Chrome playtest](scripts/playtest.js) passed on WebGL 2 and WebGPU with keyboard and emulated touch. It covered both triggers, escape, patrol, skipping rescue, digging out, replay and returning to a spent slope after changing regions. Physical phone performance and player feedback on warning and rescue timing remain open.
+
+**Dev.2** — Kestrel Chute, Larch Couloir, Elk Chute and Fir Couloir join the two shoulders. The map shows local avalanche danger. Deeper slabs spread and travel farther. Each slide leaves a fracture, a scoured path and a debris fan. The loose layer changes underfoot and persists through travel. Patrol shovels the rider out as visibility and sound return.
+
+**Dev.3** — The warning shows seconds remaining. A rider in boots can start backing away 1.5 seconds into the 2.5-second warning at all six starting points in Snowy. Camera shake respects reduced motion. A searchlight illuminates night rescues.
+
+All 256 tests and the production build passed. The [avalanche tests](tests/avalanche.test.js) check escape timing, slide boundaries, recovery in night blizzards, conservation of displaced snow and regional history. The [Chrome avalanche route](scripts/playtest.js) passed on WebGL 2 and WebGPU with keyboard and emulated touch, including a night rescue in a blizzard. The full resort route passed on WebGL 2 with both inputs. A Chrome offline audio check confirmed that burial muffles the storm and recovery restores it. Physical phone performance and player feedback on timing remain open.
 
 | Milestone    | Deliverable                                 | Completion check                                                                                                                                                               |
 | ------------ | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |

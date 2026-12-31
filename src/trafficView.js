@@ -6,6 +6,7 @@ import { skeleton, makeMotion, previewPose } from "./motion.js";
 import { fallPose } from "./fall.js";
 import { clamp } from "./mountain.js";
 import { sampleSnow } from "./snowpack.js";
+import { shovelSeconds } from "./avalanche.js";
 
 const patrol = {
   ...skiers[0],
@@ -187,8 +188,8 @@ export function trafficView(group, height, nodes, tint = new T.Color()) {
     const b = r.burial;
     if (!b || b.dig || r.time < b.settled) return;
     const hips = r.fall.points.hips;
-    const remaining = Math.max(0, b.rescue - r.time - 2);
-    const distance = 1.5 + remaining * 1.65;
+    const remaining = Math.max(0, b.rescue - r.time - shovelSeconds);
+    const distance = 1.14 + remaining * 1.65;
     const x = hips.x + distance * 0.8,
       d = -hips.z + distance * 0.6;
     const rig = model(patrol);
@@ -198,9 +199,15 @@ export function trafficView(group, height, nodes, tint = new T.Color()) {
       d,
       sport: "ski",
       carry: false,
+      shovel: {
+        blend: 1 - T.MathUtils.smoothstep(remaining, 0, 0.5),
+        phase:
+          6 * Math.PI * Math.max(0, 1 - (b.rescue - r.time) / shovelSeconds),
+      },
       turn: Math.atan2(-0.8, -0.6),
       gait: Math.min(1, remaining * 3),
       pitch: Math.atan(height(x - 0.8, d - 0.6) - height(x, d)),
+      bank: Math.atan(height(x - 0.6, d + 0.8) - height(x, d)),
     };
     rig.root.position.set(x, height(x, d) + 0.022, -d);
     rig.root.rotation.set(0, -pose.turn, 0);

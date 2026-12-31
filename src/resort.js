@@ -105,6 +105,7 @@ export function selectRegion(next) {
     shoulder,
     eastPeak,
     ...discoverySites,
+    ...region.gullies,
   ];
   chalets = stations.flatMap(({ x, d }, i) =>
     [

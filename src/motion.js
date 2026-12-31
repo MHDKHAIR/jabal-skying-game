@@ -160,7 +160,7 @@ function footCycle(stride, s) {
 
 function walkingPose(style, r, support) {
   const boots = r.travel === "boots",
-    poles = r.sport !== "board" && !r.dropped;
+    poles = r.sport !== "board" && !r.dropped && !r.shovel;
   const stride = r.stride,
     gait = r.gait,
     pivot = r.pivotStep ?? 0;
@@ -233,15 +233,25 @@ function walkingPose(style, r, support) {
     );
     return { s, foot, orient, ankle, socket, board, boardRotation };
   });
+  const dig = r.shovel?.blend ?? 0;
+  const scoop = dig ? (dig * (1 - Math.cos(r.shovel.phase))) / 2 : 0;
+  const toss = dig ? dig * Math.sin(r.shovel.phase) : 0;
+  hips.y -= 0.15 * dig + 0.14 * scoop;
   const spine = q(
     -0.07 -
+      0.32 * dig -
+      0.35 * scoop -
       0.17 * stance -
       0.105 * gait -
       0.085 * rush -
       0.14 * Math.max(0, slope) -
       0.014 * idle.breath -
       0.105 * idle.shrug,
-    -0.12 * swing - 1.03 * twist + 0.065 * idle.shift + 0.036 * idle.shiver,
+    -0.12 * swing -
+      1.03 * twist +
+      0.065 * idle.shift +
+      0.036 * idle.shiver +
+      0.32 * toss,
     -0.052 * transfer - 0.043 * idle.shift,
   );
   const head = q(
@@ -271,6 +281,20 @@ function walkingPose(style, r, support) {
       (poles ? -0.19 : -0.113) + (0.25 + 0.065 * rush) * arc,
     );
     warmHands(hand, hips, spine, s, idle, poles);
+    if (r.shovel) {
+      // The upper hand guides the grip while the lower hand lifts the blade.
+      hand.set(
+        0.13 - 0.17 * toss,
+        hips.y + 0.24 - 0.06 * scoop,
+        -0.31 - 0.11 * dig,
+      );
+      if (s < 0)
+        hand.add(
+          vec(-0.15, -0.2 - 0.11 * scoop, -0.29 + 0.1 * scoop)
+            .normalize()
+            .multiplyScalar(0.38),
+        );
+    }
     const arm = bend(
       shoulder,
       hand,

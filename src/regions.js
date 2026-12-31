@@ -30,6 +30,10 @@ export const zermatt = {
     { name: "Glacier Drop", x: -166, d: 4240 },
   ],
   shoulder: { name: "West Shoulder", x: -194, d: 4000 },
+  gullies: [
+    { name: "Kestrel Chute", x: 368, d: 608 },
+    { name: "Larch Couloir", x: -192, d: 1024 },
+  ],
 };
 
 export const rockies = {
@@ -61,6 +65,10 @@ export const rockies = {
     { name: "Bow Drop", x: -166, d: 3880 },
   ],
   shoulder: { name: "Bow Shoulder", x: -194, d: 3640 },
+  gullies: [
+    { name: "Elk Chute", x: 328, d: 544 },
+    { name: "Fir Couloir", x: -184, d: 2256 },
+  ],
 };
 export const regions = [zermatt, rockies];
 export function regionById(id) {

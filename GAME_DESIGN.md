@@ -94,12 +94,14 @@ Mountain time advances while riding, walking, flying and using lifts. Map travel
 
 Avalanches can start naturally or when a rider crosses unstable snow. Slope shape and accumulated snow influence where a slide starts and how it travels.
 
-**Alpha.8 Dev.1** limits releases to West Shoulder and Bow Shoulder. From 6.5 cm of new deposits, crossing the upper slab on foot, on skis or on a board can trigger a slide. Steeper slopes release naturally with less snow. The warning gives 2.5 seconds to move clear. The debris front travels 120 m, and the remaining deposits are visual for up to 12 seconds. Spent snow stays excluded from the next trigger across fast travel and region changes.
+**Alpha.8 Dev.3** has three release zones in each region. Zermatt has Kestrel Chute, Larch Couloir and West Shoulder. The Canadian Rockies have Elk Chute, Fir Couloir and Bow Shoulder. The map shows Low, Moderate, High, Active or Settling for each zone.
+
+From 6.5 cm of new deposits, crossing the upper slab on foot, on skis or on a board can trigger a slide. Steeper slopes release naturally with less snow. The warning gives 2.5 seconds to move clear. Snow depth and terrain determine the speed, width and distance of the front, up to 180 m. After the front stops, loose snow moves from the upper path into the debris fan. The underlying terrain stays fixed. The face settles for 12 seconds. Spent snow stays excluded from the next trigger across fast travel and region changes. New deposits cover the fracture and debris.
 
 The centre of a deep slide can fully bury a rider. Partial burial allows a three-second dig while that is faster than waiting for patrol. Patrol arrives automatically within eight seconds of settling. Players can skip the wait after the tumble. Recovery returns the rider to reachable snow in boots with all equipment. An avalanche impact counts as one crash and ends the timed descent.
 
 1. **Warning** — Cracking snow, fractures and rumbling signal a release. Nearby AI riders react and try to escape.
-2. **Movement** — Snow follows the terrain, with a moving debris front, powder cloud and temporary deposits. The player retains control while clear of the slide.
+2. **Movement** — Snow follows the terrain, with a moving debris front, powder cloud and a scoured path. The player retains control while clear of the slide.
 3. **Impact** — A caught rider can tumble through the existing ragdoll system and become partially or fully buried.
 4. **Recovery** — Offer self-rescue when possible. Ski patrol or a rescue helicopter assists when needed. Allow the player to skip the recovery sequence and return to reachable terrain.
 

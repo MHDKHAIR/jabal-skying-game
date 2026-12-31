@@ -9,6 +9,7 @@ import {
   burialStatus,
   canDig,
   finishRescue,
+  shovelSeconds,
   slideWarning,
 } from "./avalanche.js";
 import {
@@ -322,7 +323,7 @@ async function changeRegion(id) {
   mode = "loading";
   const minute = run?.minute;
   const elapsed = traveling ? weatherTime(run) : 0;
-  if (traveling) releasedByRegion.set(region, run.releasedSnow);
+  if (traveling) releasedByRegion.set(region, run.slides);
   dialog(next.name, "<p>Preparing the mountain…</p>", "loading", false);
   // Retire the scene before replacing terrain, so no frame can mix regions.
   if (view) await retireView(view, true);
@@ -403,7 +404,7 @@ function controls() {
     <p>Use the map to visit West Cliff or East Cliff. Launch from a standstill, or ride above 80 km/h on snow. Each parachute uses one bag, including automatic openings at low altitude and the valley. Release the first canopy to fly again. The last stays open. Ride the lift to ${stations[0].name} to refill.</p>
     ${touch ? "<h3>Keyboard and mouse</h3>" : ""}${list.map(([text, key]) => `<div class="row">${text}<kbd>${key}</kbd></div>`).join("")}
     <p>On touchscreens, hold Tuck for speed, tap Backflip before a ramp and tap tricks in the air. After a crash, stand up and collect your gear before riding again.</p>
-    <p>Fresh snow can slide on ${region.shoulder.name}. Move clear when the snow cracks. If partially buried, choose Dig out. Ski patrol comes automatically. Skip rescue returns you to your boots with your gear.</p>
+    <p>Check Avalanche danger on the map. At Moderate, crossing a slab can trigger a slide. At High, snow can release on its own. Move clear when the snow cracks. Dig out of partial burial or wait for ski patrol. Skip rescue returns you to your boots with your gear.</p>
     <p>In replay, drag the timeline to rewind up to 20 seconds. Select a diamond for a jump or a red × for a crash.</p>`,
     "controls",
   );
@@ -649,7 +650,7 @@ function localWeather(dt = 0) {
   if (!dt) clearWeatherNotice();
   const time = weatherTime(run);
   updateWeather(run, forecast(profile.weather, time, run), dt);
-  run.pack = snowfields(profile.weather, time + dt);
+  run.pack = snowfields(profile.weather, time + dt, run.slides);
 }
 async function start(arrival = false, minute = profile.minute, elapsed = 0) {
   close();
@@ -671,7 +672,7 @@ async function start(arrival = false, minute = profile.minute, elapsed = 0) {
     if (!arrival) {
       snowfields = snowSeason();
       releasedByRegion.clear();
-    } else run.releasedSnow = releasedByRegion.get(region) ?? 0;
+    } else run.slides = releasedByRegion.get(region) ?? {};
     run.timeMode = profile.timeMode;
     if (arrival) travelTo(run, 0);
     previousTick = null;
@@ -1186,10 +1187,15 @@ function updateRunHud() {
     card.querySelector("b").textContent = b ? burialStatus(run) : warning.title;
     const tumbling = b && run.time < b.settled;
     card.querySelector("small").textContent = !b
-      ? warning.detail
+      ? warning.detail +
+        (warning.remaining ? " · " + warning.remaining.toFixed(1) + " s" : "")
       : tumbling
         ? "Ski patrol alerted"
-        : (b.dig ? "Clear in " : "Ski patrol · ") +
+        : (b.dig
+            ? "Clear in "
+            : b.rescue - run.time <= shovelSeconds
+              ? "Patrol digging · "
+              : "Ski patrol · ") +
           Math.ceil(b.rescue - run.time) +
           " s";
     const progress = !b

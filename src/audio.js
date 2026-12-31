@@ -1,4 +1,5 @@
 import { soundEvents, soundscape } from "./soundscape.js";
+import { burialCover } from "./avalanche.js";
 
 let ctx, noise, scene;
 
@@ -46,7 +47,10 @@ export function gearSound() {
 export function mountainAudio(ctx, noise, profile) {
   const master = ctx.createGain();
   master.gain.value = 0.8;
-  master.connect(ctx.destination);
+  const snow = ctx.createBiquadFilter();
+  snow.type = "lowpass";
+  snow.frequency.value = 20000;
+  master.connect(snow).connect(ctx.destination);
   function bus(percent) {
     const node = ctx.createGain();
     node.gain.value = (percent / 100) ** 2;
@@ -188,6 +192,8 @@ export function mountainAudio(ctx, noise, profile) {
       const now = ctx.currentTime;
       if (now - last < 1 / 32) return;
       last = now;
+      const cover = burialCover(run) * (run.burial?.full ? 1 : 0.72);
+      snow.frequency.setTargetAtTime(20000 * 0.013 ** cover, now, 0.09);
       const mix = soundscape(run, right, brake);
       for (const key in layers) layers[key](mix[key], now);
     },
@@ -195,7 +201,10 @@ export function mountainAudio(ctx, noise, profile) {
       const end = ctx.currentTime + 0.035;
       master.gain.setValueAtTime(master.gain.value, ctx.currentTime);
       master.gain.linearRampToValueAtTime(0, end);
-      loops[0].onended = () => master.disconnect();
+      loops[0].onended = () => {
+        master.disconnect();
+        snow.disconnect();
+      };
       for (const loop of loops) loop.stop(end);
     },
   };

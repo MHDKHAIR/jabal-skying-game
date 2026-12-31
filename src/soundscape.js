@@ -1,6 +1,6 @@
 import { clamp, firstTree, ice, region, surface, trees } from "./mountain.js";
 import { stations, towers } from "./resort.js";
-import { gustStrength, sheltered } from "./weather.js";
+import { gustStrength, sheltered, weatherTime } from "./weather.js";
 import { slideFront, warningSeconds } from "./avalanche.js";
 
 const unit = (n) => clamp(n, 0, 1);
@@ -81,10 +81,10 @@ export function soundscape(r, right, brake) {
     right: [0, 1000, 0],
   };
   if (!r.ride) {
-    if (r.slide && r.time < r.slide.end) {
-      const front = slideFront(r.slide, r.time);
+    if (r.slide && weatherTime(r) < r.slide.end) {
+      const front = slideFront(r.slide, weatherTime(r));
       const { level, pan } = locate(r, right, front, 125);
-      const moving = r.time >= r.slide.start + warningSeconds;
+      const moving = weatherTime(r) >= r.slide.start + warningSeconds;
       layers.avalanche = [
         level * (moving ? 0.95 : 0.43),
         moving ? 220 + 8 * front.speed : 120,

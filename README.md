@@ -4,15 +4,33 @@ A browser game prototype for skiing, snowboarding and wingsuit flying in Zermatt
 
 See the [release roadmap](ROADMAP.md) for upcoming milestones and the [game design](GAME_DESIGN.md) for the planned v1.0 experience.
 
-## v1.0-alpha.8.dev.1 · Avalanches and rescue
+## v1.0-alpha.8.dev.3 · Avalanche playtest
+
+For a quick night rescue, choose **Zermatt**, **Blizzard** and **Night**. Start a fresh session, press **M** or tap **Map**, then pick **Kestrel Chute** under **Avalanche danger**. Stay still in boots. Around 0:17 the slab cracks. Watch the countdown, the tumble and the patrol searchlight. Let the rescuer finish digging, then press **1** or tap **Ski** to ride away. Press **V** to replay.
+
+The map uses the same snow and slope measurements as the slide. **Low** means the slab needs more snow. At **Moderate**, crossing the upper slab can trigger a release. At **High**, a slide can start naturally when you approach. **Active** includes the warning and moving snow. **Settling** lasts 12 seconds after the front stops.
+
+| Region | Avalanche zone | First warning in Snowy |
+| --- | --- | --- |
+| Zermatt | Kestrel Chute | 0:30 |
+| Zermatt | Larch Couloir | 0:28 |
+| Zermatt | West Shoulder | 0:24 |
+| Canadian Rockies | Elk Chute | 0:26 |
+| Canadian Rockies | Fir Couloir | 0:29 |
+| Canadian Rockies | Bow Shoulder | 0:31 |
+
+These are approximate times from the start of play in a fresh session in that region. Wind changes the timing. Pause, map and replay stop the live clock.
+
+### Escape, trigger and recover
 
 Choose **Snowy**, start a fresh session in Zermatt and use the map to visit **West Shoulder**. Try each route in a new session. Times below use the game clock from the start of play.
 
 1. **Escape a natural slide.** Stay in boots until the snow cracks around 0:24. Hold **S** or **Back** immediately for about three seconds. Watch the snow move downhill. In the Canadian Rockies, try **Bow Shoulder** around 0:31.
 2. **Trigger a slide.** At 0:14, walk forward for one second and stop. After the tumble, press **R** or tap **Dig out** to free yourself in three seconds. To try escaping on skis or a snowboard, start riding at 0:14, push straight ahead for about 1.5 seconds, then keep pushing and steer right for three seconds.
 3. **Wait for patrol.** Stay still through the natural release. A full burial needs ski patrol. Wait eight seconds after the tumble, or press **E** or tap **Skip rescue**. You return in boots with your gear. Press **1** to ride again or **V** to replay the slide.
+4. **Inspect the slide path.** After escaping, switch to **Sunny** in Pause. Follow the fracture down the stripped snow to the debris fan. The loose layer is thinner near the top and thicker at the foot. Visit another region and return to check the same slope. New deposits cover the marks and can make the slope unstable again.
 
-These are the two avalanche zones in this build. The warning lasts 2.5 seconds. Local accumulation and slope determine the release, so wind and Auto weather change the timing. A spent slope needs more snow before it can slide again.
+The warning lasts 2.5 seconds. Nearby moving snow shakes the camera unless your device requests reduced motion. Sound and visibility fade during burial and return as the snow clears.
 
 ## v1.0-alpha.7.dev.3 · Blizzards and weather audio
 
@@ -233,7 +251,7 @@ Open the URL Vite prints. For a production build, run `npm run build` and serve 
 
 - Run `npm test` for the simulation, rendering and progression checks.
 - Run `npm run materials` to compare WebGL 2 and WebGPU on all three presets. The 51 comparisons include heavy snow, blizzards, drifts, sunset, moonlight, night snow and the village in the afternoon and at midnight.
-- Run `npm run playtest -- --avalanche` for natural and rider-triggered slides, escape, burial, rescue, replay and region changes. Add `--webgpu` to repeat on WebGPU.
+- Run `npm run playtest -- --avalanche` for natural and rider-triggered slides, escape, burial, patrol, replay, region changes, map danger and a night blizzard. Add `--webgpu` to repeat on WebGPU.
 - Run `npm run playtest -- --weather` for regional storms, the summit forecast, snow accumulation, travel and saved weather choices. Add `--webgpu` to repeat on WebGPU.
 - Run `npm run playtest -- --map` for rotation, zoom, discovery, travel after a reload and changing regions. Add `--webgpu` to run with WebGPU gameplay. The map uses a separate WebGL 2 canvas. The destination list remains available if the map renderer cannot start.
 - Run `npm run playtest` with Chrome installed to build and play through the production game using keyboard and emulated touch controls. Each run uses a fresh browser profile, Performance graphics and Private activity. It checks the full descent, gondola, flight, gear changes, recovery, replay and saved progress. Snowy runs cover West Shoulder, Kestrel Peak and Elk Peak. The test travels back to Zermatt and checks the saved region after a reload. It controls the game clock for repeatable inputs.
